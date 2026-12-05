@@ -909,7 +909,10 @@ let nBars=0;
 function oiIdx(T,t){if(!T.length)return 0;if(t<=T[0])return (t-T[0])/((T[1]-T[0])||1);const n=T.length-1;if(t>=T[n])return n+(t-T[n])/((T[n]-T[n-1])||1);let lo=0,hi=n;while(hi-lo>1){const m=(lo+hi)>>1;if(T[m]<=t)lo=m;else hi=m}return lo+(t-T[lo])/((T[hi]-T[lo])||1)}
 let xhLock=0,xhProg=0,xhMain=0;try{$('chart').addEventListener('pointerenter',()=>xhMain=1);$('chart').addEventListener('pointerleave',()=>{xhMain=0;xhSync(null,null)})}catch(e){}
 function xhAt(T,t){if(!T||!T.length||t==null||t<T[0]-1)return -1;let lo=0,hi=T.length-1;if(t>=T[hi])return hi;while(hi-lo>1){const m=(lo+hi)>>1;if(T[m]<=t)lo=m;else hi=m}return lo}
-function xhSync(t,src){if(xhLock)return;xhLock=1;xhProg=Date.now();try{for(const k in oc){const o=oc[k];if(o===src)continue;try{const i=xhAt(o.T,t);if(i<0||!o.D){o.ch.clearCrosshairPosition();continue}const d=o.D[i];o.ch.setCrosshairPosition(d.value!=null?d.value:d.close,o.T[i],o.se)}catch(e){}}
+// синхронизация перекрестия с окнами ОИ: только когда курсор перешёл на другую свечу и не чаще ~30 раз в секунду
+let xhLT,xhLS,xhAt0=0,xhTm=0,xhPend=null;
+function xhSync(t,src){if(xhLock)return;if(t===xhLT&&src===xhLS)return;const n=performance.now();if(n-xhAt0<33){xhPend=[t,src];if(!xhTm)xhTm=setTimeout(()=>{xhTm=0;const p=xhPend;xhPend=null;if(p)xhSync(p[0],p[1])},34-(n-xhAt0));return}xhAt0=n;xhLT=t;xhLS=src;xhSync0(t,src)}
+function xhSync0(t,src){if(xhLock)return;xhLock=1;xhProg=Date.now();try{for(const k in oc){const o=oc[k];if(o===src)continue;try{const i=xhAt(o.T,t);if(i<0||!o.D){o.ch.clearCrosshairPosition();continue}const d=o.D[i];o.ch.setCrosshairPosition(d.value!=null?d.value:d.close,o.T[i],o.se)}catch(e){}}
  if(src&&chart&&cs){try{if(t==null)chart.clearCrosshairPosition();else{const T=Object.keys(bars).map(Number).sort((a,b)=>a-b),i=xhAt(T,t);if(i<0)chart.clearCrosshairPosition();else chart.setCrosshairPosition(bars[T[i]][3],T[i],cs)}}catch(e){}}}finally{xhLock=0}}
 function oiFollow(o){try{const T=o.T;if(!T||T.length<2||!nBars)return;const lr=chart.timeScale().getVisibleLogicalRange();if(!lr)return;const ts=TSEC[tf],tAt=l=>lastT+(l-(nBars-1))*ts;
  o.ch.timeScale().setVisibleLogicalRange({from:oiIdx(T,tAt(lr.from)),to:oiIdx(T,tAt(lr.to))})}catch(e){}}
