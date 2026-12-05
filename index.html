@@ -1853,7 +1853,7 @@ async function pmPoll(){if(pmBusy||(!mkLead&&!(cfg.pmView&&!document.hidden))||d
  pmWq=0;try{const C=pmCand();for(let i=0;i<C.length;i++){if(window.bnBusy&&bnBusy())break;await pmDeep(C[i],i<5);if(cfg.pmView)pmRender();await sleep(150)}
   const now=Date.now();for(const s in PM)if(now-PM[s].seen>30*6e4)delete PM[s]}finally{pmBusy=0;pmLast=Date.now()}if(cfg.pmView)pmRender()}
 function pmLoop(){clearInterval(pmT);if(cfg.pmView||cfg.pmAl)pmT=setInterval(pmPoll,cfg.pmView?20000:40000)}
-function pmGo(s){setView('chart');if(sel!==s)pick(s);[300,1200,2500].forEach(ms=>setTimeout(()=>{try{marks()}catch(e){}},ms));const z=PMS[s];toast(z?`${s.replace('USDT','')}: жёлтая стрелка «старт» — начало пампа (${new Date(z.t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}, цена ${+z.p.toPrecision(6)})`:'Начало пампа ещё не определено',s,6000)}
+function pmGo(s){setView('chart');if(sel!==s)pick(s);[300,1200,2500].forEach(ms=>setTimeout(()=>{try{marks()}catch(e){}},ms))}
 function pmShow(v){cfg.pmView=v;$('pmv').hidden=!v;if(v){pmRender(1);pmPoll()}pmLoop();vSync()}
 function pmSpark(a,col){if(!a||a.length<2)return'';const mn=Math.min(...a),mx=Math.max(...a),r=mx-mn||1;return`<svg width="70" height="20" viewBox="0 0 70 20"><polyline fill="none" stroke="${col}" stroke-width="1.4" points="${a.map((v,i)=>(i/(a.length-1)*70).toFixed(1)+','+(18-(v-mn)/r*16).toFixed(1)).join(' ')}"/></svg>`}
 const pmPc=v=>v==null||!isFinite(v)?'<span class="mut">–</span>':`<span class="${v>=0?'up':'dn'}">${v>=0?'+':''}${v.toFixed(Math.abs(v)<10?1:0)}%</span>`;
