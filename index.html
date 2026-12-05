@@ -2195,7 +2195,7 @@ let ghMid='',ghMK=null,ghMBase=null,ghMG=null;
 function ghMEl(){let M=$('ghm');if(M)return M;M=document.createElement('div');M.id='ghm';M.hidden=true;M.innerHTML=`<div class="ghmb"><div class="ghmh"><button data-ghmn="-1" title="Предыдущая (←)">‹</button><button data-ghmn="1" title="Следующая (→)">›</button><b class="ghmt"></b><span class="ghj-sp"></span><button data-ghmtf="1" class="ghmtf"></button><button data-ghmpng="1">⬇ PNG</button><button data-ghmgo="1">📈 В скринере</button><button data-ghmx="1" title="Esc">✕</button></div><div class="ghmc"><canvas></canvas><div class="ghml">Загружаю свечи…</div></div><div class="ghmi"></div></div>`;document.body.appendChild(M);
  M.addEventListener('click',e=>{const t=e.target;if(t===M||t.closest('[data-ghmx]')){ghMClose();return}const n=t.closest('[data-ghmn]');if(n){ghMNav(+n.dataset.ghmn);return}if(t.closest('[data-ghmpng]')){ghMPng();return}if(t.closest('[data-ghmgo]')){const id=ghMid;ghMClose();ghGo(id);return}if(t.closest('[data-ghmtf]')){cfg.ghMtf=((cfg.ghMtf||0)+1)%4;save();ghMK=null;ghModal(ghMid);return}});
  M.querySelector('.ghmi').addEventListener('input',e=>{if(e.target.matches('textarea')){const x=ghFind(ghMid);if(x){x.note=e.target.value.slice(0,2000);clearTimeout(ghMEl.t);ghMEl.t=setTimeout(ghSave,600)}}});
- const cv=M.querySelector('canvas');cv.addEventListener('mousemove',ghMMove);cv.addEventListener('mouseleave',()=>{if(!ghDrag)ghMHover(null)});cv.addEventListener('wheel',ghMZoom,{passive:false});cv.addEventListener('mousedown',ghMDown);addEventListener('mouseup',ghMUp);cv.addEventListener('dblclick',()=>{if(ghMK){ghMK.v=null;ghMDraw()}});
+ const cv=M.querySelector('canvas');cv.addEventListener('mousemove',ghMMove);cv.addEventListener('mouseleave',()=>{if(!ghDrag)ghMHover(null)});cv.addEventListener('wheel',ghMZoom,{passive:false});cv.addEventListener('mousedown',ghMDown);addEventListener('mouseup',ghMUp);addEventListener('mousemove',e=>{if(ghDrag&&e.target!==cv)ghMMove(e)});cv.addEventListener('dblclick',()=>{if(ghMK){ghMK.v=null;ghMK.yo=0;ghMK.ys=1;ghMDraw()}});
  addEventListener('keydown',e=>{if(M.hidden)return;if(e.target.matches&&e.target.matches('textarea'))return;if(e.key==='Escape')ghMClose();else if(e.key==='ArrowLeft')ghMNav(-1);else if(e.key==='ArrowRight')ghMNav(1)});
  addEventListener('resize',()=>{if(!M.hidden&&ghMK)ghMDraw()});return M}
 function ghMClose(){const M=$('ghm');if(M)M.hidden=true;ghMid=''}
@@ -2224,14 +2224,13 @@ function ghMDraw(){const S=ghMK;if(!S)return;const M=$('ghm'),cv=M.querySelector
  const IX=t=>(t-K[0][0])/1000/S.s,X=t=>pl+(IX(t)-i0)*bw+bw/2,XI=i=>pl+(i-i0)*bw+bw/2,ia=Math.max(0,Math.floor(i0)),ib=Math.min(N,Math.ceil(i1));
  const ev=x.ev||[],stp=[],tkp=[];for(const e of ev){if(e.st!=null)stp.push([e.t,x.p0*(1+e.st/100*x.dir)]);if(e.tk!=null)tkp.push([e.t,x.p0*(1+e.tk/100*x.dir)])}
  let lo=Infinity,hi=-Infinity;for(let i=ia;i<ib;i++){lo=Math.min(lo,K[i][3]);hi=Math.max(hi,K[i][2])}if(!isFinite(lo)){lo=x.p0*.99;hi=x.p0*1.01}
- const inView=IX(x.t)<=i1&&IX(open?Date.now():t1)>=i0;if(inView)[x.p0,p1,...stp.map(z=>z[1]),...tkp.map(z=>z[1])].forEach(v=>{if(v>0){lo=Math.min(lo,v);hi=Math.max(hi,v)}});const pd=(hi-lo)*.06||hi*.01;lo-=pd;hi+=pd;
+ const inView=IX(x.t)<=i1&&IX(open?Date.now():t1)>=i0;if(inView)[x.p0,p1,...stp.map(z=>z[1]),...tkp.map(z=>z[1])].forEach(v=>{if(v>0){lo=Math.min(lo,v);hi=Math.max(hi,v)}});const pd=(hi-lo)*.06||hi*.01;lo-=pd;hi+=pd;{const md=(hi+lo)/2,hr=(hi-lo)/2*(S.ys||1),sh=(S.yo||0)*(hi-lo);lo=md-hr+sh;hi=md+hr+sh}
  const Y=v=>TP+(hi-v)/(hi-lo)*ph;
  c.fillStyle=BGc;c.fillRect(0,0,W,H);
  // сетка
  const dec=Math.max(0,Math.min(8,4-Math.floor(Math.log10(hi)))),stpv=(hi-lo)/6,mg=Math.pow(10,Math.floor(Math.log10(stpv))),sv=[1,2,2.5,5,10].map(q=>q*mg).find(q=>q>=stpv),lv=[];for(let v=Math.ceil(lo/sv)*sv;v<=hi;v+=sv)if(Y(v)<=TP+ph+4)lv.push(v);
  c.strokeStyle=GR;c.lineWidth=1;c.beginPath();for(const v of lv){c.moveTo(pl,Math.round(Y(v))+.5);c.lineTo(W-AX,Math.round(Y(v))+.5)}c.stroke();
  c.save();c.beginPath();c.rect(0,0,W-AX,H-BT);c.clip();
- c.fillStyle=al(r>=0?UP:DN,'14');c.fillRect(X(x.t),TP-6,Math.max(2,(open?W-AX:X(t1))-X(x.t)),ph+12);
  let vm=1;for(let i=ia;i<ib;i++)vm=Math.max(vm,K[i][5]);
  for(let i=ia;i<ib;i++){const k=K[i],u=k[4]>=k[1],cx=XI(i),vh=k[5]/vm*vH;c.fillStyle=al(u?CU:CD,'55');c.fillRect(cx-bw*.38,H-BT-vh,Math.max(1,bw*.76),vh)}
  for(let i=ia;i<ib;i++){const k=K[i],u=k[4]>=k[1],cx=XI(i);c.strokeStyle=c.fillStyle=u?CU:CD;c.lineWidth=1;c.beginPath();c.moveTo(Math.round(cx)+.5,Y(k[2]));c.lineTo(Math.round(cx)+.5,Y(k[3]));c.stroke();const y1=Y(Math.max(k[1],k[4])),y2=Y(Math.min(k[1],k[4]));c.fillRect(cx-bw*.36,y1,Math.max(1,bw*.72),Math.max(1,y2-y1))}
@@ -2240,7 +2239,7 @@ function ghMDraw(){const S=ghMK;if(!S)return;const M=$('ghm'),cv=M.querySelector
  const BUY='#22c55e',SELL='#d946ef',cin=x.dir>0?BUY:SELL,cout=x.dir>0?SELL:BUY,tags=[];
  const hl=(t,p,col)=>{c.strokeStyle=col;c.setLineDash([6,5]);c.lineWidth=1.3;c.beginPath();c.moveTo(X(t),Y(p));c.lineTo(W-AX,Y(p));c.stroke();c.setLineDash([]);tags.push([p,col])};
  hl(x.t,x.p0,cin);if(!open)hl(t1,p1,cout);
- c.font=`600 ${Math.round(H*.032)}px Inter,sans-serif`;c.textAlign='right';c.fillStyle=r>=0?UP:DN;c.fillText((r>=0?'+':'')+r.toFixed(2)+'%',W-AX-12,(Y(x.p0)+Y(p1))/2+H*.012);
+ {const tx=(r>=0?'+':'')+r.toFixed(2)+'%',fs=Math.round(Math.max(13,H*.03));c.font=`700 ${fs}px Inter,sans-serif`;const tw=c.measureText(tx).width+16,yy=Math.max(TP+fs,Math.min(TP+ph-fs,(Y(x.p0)+Y(p1))/2)),xx=W-AX-tw-8;c.fillStyle=r>=0?UP:DN;c.beginPath();c.roundRect?c.roundRect(xx,yy-fs*.8,tw,fs*1.6,6):c.rect(xx,yy-fs*.8,tw,fs*1.6);c.fill();c.fillStyle='#fff';c.textAlign='left';c.fillText(tx,xx+8,yy+fs*.36)}
  const chev=(t,p,buy)=>{const cx=X(t),s=Math.max(7,Math.min(13,bw*2.2)),i=Math.max(0,Math.min(N-1,Math.round(IX(t)))),k=K[i],y=buy?Y(Math.min(k[3],p))+s+6:Y(Math.max(k[2],p))-s-6;c.strokeStyle=buy?BUY:SELL;c.lineWidth=3;c.lineJoin='round';c.beginPath();for(const o of [0,s*.7]){const yy=y+(buy?o:-o);c.moveTo(cx-s,yy+(buy?s*.6:-s*.6));c.lineTo(cx,yy-(buy?s*.4:-s*.4));c.lineTo(cx+s,yy+(buy?s*.6:-s*.6))}c.stroke()};
  chev(x.t,x.p0,x.dir>0);if(!open)chev(t1,p1,x.dir<0);
  for(const e of ev){if(e.k==='in'||e.k==='out')continue;const cx=X(e.t),cy=Y(e.p);c.fillStyle=AC;c.beginPath();c.moveTo(cx,cy-5);c.lineTo(cx+5,cy);c.lineTo(cx,cy+5);c.lineTo(cx-5,cy);c.closePath();c.fill()}
@@ -2253,7 +2252,7 @@ function ghMDraw(){const S=ghMK;if(!S)return;const M=$('ghm'),cv=M.querySelector
  c.textAlign='left';c.fillStyle=C.t||'#fff';c.font=`500 ${Math.round(H*.07)}px Inter,sans-serif`;c.fillText(`${S.iv} ${x.dir>0?'LONG':'SHORT'} ${x.s}`,W*.022,H*.1);
  const bt=(r>=0?'+':'−')+Math.abs(r).toFixed(2).replace('.',',')+'%'+(open?' сейчас':'');c.font=`500 ${Math.round(H*.05)}px Inter,sans-serif`;const bw2=c.measureText(bt).width+H*.04,by=H*.135,bh=H*.075;c.fillStyle=r>=0?UP:DN;c.beginPath();c.roundRect?c.roundRect(W*.017,by,bw2,bh,6):c.rect(W*.017,by,bw2,bh);c.fill();c.fillStyle='#fff';c.fillText(bt,W*.017+H*.02,by+bh*.73);
  c.textAlign='right';c.fillStyle=al(AC,'c0');c.font=`700 ${Math.round(H*.03)}px Inter,sans-serif`;c.fillText('👻 MAMKUPI GHOST',W-AX-14,H*.07);c.font=`${Math.round(H*.022)}px Inter,sans-serif`;c.fillStyle=al(AC,'80');c.fillText(`${GHK[x.src]||x.src} · ${ghDT(x.t)}`,W-AX-14,H*.11);
- if(S.v.a>0||S.v.b<N){c.fillStyle=TX;c.font='11px Inter,sans-serif';c.fillText('двойной клик — показать всё',W-AX-14,H-BT-8)}
+ if(S.v.a>0||S.v.b<N||S.yo||(S.ys&&S.ys!==1)){c.fillStyle=TX;c.font='11px Inter,sans-serif';c.fillText('двойной клик — показать всё',W-AX-14,H-BT-8)}
  ghMBase=c.getImageData(0,0,cv.width,cv.height);ghMG={W,H,AX,BT,TP,ph,lo,hi,pl,bw,i0,dpr,N,TX}}
 function ghMHover(e){const S=ghMK,G=ghMG;if(!S||!G||!ghMBase)return;const cv=$('ghm').querySelector('canvas'),c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.putImageData(ghMBase,0,0);if(!e)return;c.setTransform(G.dpr,0,0,G.dpr,0,0);
  const b=cv.getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top;if(mx>G.W-G.AX||my>G.H-G.BT)return;const i=Math.max(0,Math.min(G.N-1,Math.floor((mx-G.pl)/G.bw+G.i0))),k=S.K[i],cx=G.pl+(i-G.i0)*G.bw+G.bw/2;
@@ -2262,10 +2261,10 @@ function ghMHover(e){const S=ghMK,G=ghMG;if(!S||!G||!ghMBase)return;const cv=$('
  const ch=(k[4]/k[1]-1)*100,t=`${new Date(k[0]).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}  O ${ghP(k[1])}  H ${ghP(k[2])}  L ${ghP(k[3])}  C ${ghP(k[4])}  ${ch>=0?'+':''}${ch.toFixed(2)}%  V ${fm(k[5])}$`;
  c.font='12px Inter,sans-serif';c.textAlign='left';const tw=c.measureText(t).width;c.fillStyle='rgba(20,20,20,.9)';c.fillRect(G.W*.022-6,G.H*.235-14,tw+12,20);c.fillStyle=ch>=0?(cfg.col.cu||'#e9e9e9'):(cfg.col.cdn||'#ff6b7a');c.fillText(t,G.W*.022,G.H*.235)}
 // масштаб колесом, перетаскивание, двойной клик — сброс
-function ghMZoom(e){const S=ghMK,G=ghMG;if(!S||!G)return;e.preventDefault();const b=e.currentTarget.getBoundingClientRect(),mx=e.clientX-b.left,{a,b:z}=S.v,span=z-a,at=a+(mx-G.pl)/G.bw,k=e.deltaY>0?1.15:1/1.15,ns=Math.max(15,Math.min(S.K.length,span*k));let na=at-(at-a)*ns/span;na=Math.max(0,Math.min(S.K.length-ns,na));S.v={a:na,b:na+ns};ghMDraw()}
+function ghMZoom(e){const S=ghMK,G=ghMG;if(!S||!G)return;e.preventDefault();const b=e.currentTarget.getBoundingClientRect(),mx=e.clientX-b.left;if(mx>G.W-G.AX){S.ys=Math.max(.2,Math.min(8,(S.ys||1)*(e.deltaY>0?1.12:1/1.12)));ghMDraw();return}const {a,b:z}=S.v,span=z-a,at=a+(mx-G.pl)/G.bw,k=e.deltaY>0?1.15:1/1.15,ns=Math.max(15,Math.min(S.K.length,span*k));let na=at-(at-a)*ns/span;na=Math.max(-ns*.8,Math.min(S.K.length-ns*.2,na));S.v={a:na,b:na+ns};ghMDraw()}
 let ghDrag=null;
-function ghMDown(e){if(!ghMK||!ghMG)return;ghDrag={x:e.clientX,v:{...ghMK.v}};e.currentTarget.style.cursor='grabbing'}
-function ghMMove(e){if(!ghDrag){ghMHover(e);return}const S=ghMK,G=ghMG,dx=(e.clientX-ghDrag.x)/G.bw,span=ghDrag.v.b-ghDrag.v.a;let na=Math.max(0,Math.min(S.K.length-span,ghDrag.v.a-dx));S.v={a:na,b:na+span};ghMDraw();ghMHover(e)}
+function ghMDown(e){if(!ghMK||!ghMG)return;e.preventDefault();ghDrag={x:e.clientX,y:e.clientY,v:{...ghMK.v},yo:ghMK.yo||0};e.currentTarget.style.cursor='grabbing'}
+function ghMMove(e){if(!ghDrag){ghMHover(e);return}const S=ghMK,G=ghMG,dx=(e.clientX-ghDrag.x)/G.bw,span=ghDrag.v.b-ghDrag.v.a;let na=Math.max(-span*.8,Math.min(S.K.length-span*.2,ghDrag.v.a-dx));S.v={a:na,b:na+span};S.yo=ghDrag.yo+(e.clientY-ghDrag.y)/G.ph;ghMDraw();ghMHover(e)}
 function ghMUp(e){if(ghDrag){ghDrag=null;const cv=$('ghm')&&$('ghm').querySelector('canvas');if(cv)cv.style.cursor=''}}
 // разбор сделки от призрака: что было до входа, максимум за сделку, что было после выхода
 function ghAuto(x,S){const K=S.K,ix=t=>Math.max(0,Math.min(K.length-1,Math.round((t-K[0][0])/1000/S.s))),dir=x.dir,open=!x.p1,ie=ix(x.t),io=open?K.length-1:ix(x.t1),pct=v=>(v>=0?'+':'')+v.toFixed(2)+'%',out=[];if(ie>=K.length-1&&!open)return '';
