@@ -34,7 +34,7 @@
 const W=window.Telegram&&Telegram.WebApp,API='https://mamkupi.maxim-d6.workers.dev',SITE='https://mamkupiscreener.github.io/mamkupiscreener/';
 try{W.ready();W.expand();W.setHeaderColor&&W.setHeaderColor('#121212');W.setBackgroundColor&&W.setBackgroundColor('#121212')}catch(e){}
 const INIT=W&&W.initData||'';
-const KN={imp:['⚡','Импульсы'],pd:['🔥','Пампы'],ps:['⤒','Прострелы'],rb:['🤖','Роботы'],al:['🔔','Алерты цены'],den:['🧱','Плотности']};
+const KN={wh:['🐋','Киты'],dex:['💧','DEX'],cex:['🏦','Заводы'],sm:['🧠','Умные кошельки'],imp:['⚡','Импульсы'],pd:['🔥','Пампы'],ps:['⤒','Прострелы'],rb:['🤖','Роботы'],al:['🔔','Алерты цены'],den:['🧱','Плотности']};
 let items=[],last=0,flt=localStorage.getItem('flt')||'all',prefs={},kinds=[],first=true;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
