@@ -41,7 +41,7 @@ CASES = [
     ('Подсказка над лучом кита', None),
     ('Список: нижние строки обновляются после прокрутки', """(()=>{const L=$('list');L._rh=26;const s=vis[vis.length-1],tr=RW[s],h0=tr._h;D[s].p*=1.37;D[s].ch=(D[s].ch||0)+0.01;render();const same=tr._h===h0;
         L.scrollTop=L.scrollHeight;render();const ch=tr._h!==h0;L.scrollTop=0;return ch||('после прокрутки не обновилась'+(same?'':' (обновилась ещё до прокрутки)'))})()"""),
-    ('Пыль китов не считается', """(()=>{const src=whPoll.toString();return /positionValue\)<1e4/.test(src)||'фильтр пыли пропал'})()"""),
+    ('Пыль китов не считается', """(()=>{const src=whPoll.toString();return src.includes('positionValue)<1e4')||'фильтр пыли пропал'})()"""),
     ('Одна ошибка не спамит', """(()=>{const T=$('toasts');T.innerHTML='';toast('Тест: биржа недоступна');T.innerHTML='';toast('Тест: биржа недоступна');return T.children.length===0||'показалась повторно'})()"""),   # отдельный сценарий с мышью — ниже
     ('Настройки → Telegram открываются', """(()=>{try{sec='tg';cfgUI();return /Журнал доставки/.test(document.body.textContent)||'нет журнала'}catch(e){return e.message}})()"""),
 ]
