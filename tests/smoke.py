@@ -39,6 +39,18 @@ CASES = [
         d.h=[];for(let i=45;i>=0;i--)d.h.push([now-i*4000,100*(1+(45-i)*.0006)]);d.p=d.h[d.h.length-1][1];d.tps=3;delete PMF[d.s];pmFastChk(d,now);await new Promise(r=>setTimeout(r,50));window.pmDeep=old;return hit===1||'проверок: '+hit})()"""),
     ('Журнал Telegram пишет причину', """(async()=>{const on=cfg.tgOn;cfg.tgOn=false;await tgSend('тест журнала');cfg.tgOn=on;const x=TGL[0];return (x&&!x.ok&&/выключено/.test(x.why))||JSON.stringify(x)})()"""),
     ('Подсказка над лучом кита', None),
+    ('Обучение: сливающий сигнал не берётся, каждый 4-й — разведка', """(()=>{cfg.ghMode='smart';cfg.ghLearn=true;GH.pos=[];GH.hist=[];GHL.cnt={};GHL.skip=[];const now=Date.now();
+        for(let i=0;i<16;i++)GH.hist.push({id:'L'+i,src:'rb',dir:-1,s:'BTCUSDT',t:now-i*36e5-6e4,t1:now-i*36e5,r:-.6,sl:.8,pk:.1,mn:-.8});
+        const S=['ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT'];S.forEach(s=>ghOpen('rb',s,-1,'тест',60));const n=GH.pos.length,sc=GH.pos.filter(p=>p.sc).length,sk=GHL.skip.length;GH.pos=[];GH.hist=[];
+        return (n===1&&sc===1&&sk===3)||('вошёл '+n+', разведка '+sc+', пропусков '+sk)})()"""),
+    ('Обучение: подбор стопа и тейка', """(()=>{cfg.ghMode='smart';GH.hist=[];const now=Date.now();for(let i=0;i<30;i++)GH.hist.push({id:'T'+i,src:'imp',dir:1,s:'BTCUSDT',t:now-i*6e5-6e4,t1:now-i*6e5,r:.2,sl:1,tp:1.4,pk:3.2,mn:-.3});
+        for(const k in GHTC)delete GHTC[k];const tu=ghTune('imp',1);GH.hist=[];return (tu&&tu.tpR>=2.5&&tu.e>tu.e0)||JSON.stringify(tu)})()"""),
+    ('Эволюция турнира заменяет худшего', """(()=>{const now=Date.now(),mk=(id,r)=>{GTS[id].hist=[];for(let i=0;i<20;i++)GTS[id].hist.push({id:id+i,s:'BTCUSDT',src:'imp',dir:1,t:now-i*36e5-6e4,t1:now-i*36e5,r})};
+        GTD.forEach(g=>{GTS[g.id].hist=[]});mk('sniper',.5);mk('scalp',-.4);mk('be',.1);const L0=GTE.log.length;gtEvolve(1);const g=GTD.find(x=>x.id==='scalp');const ok=GTE.log.length===L0+1&&/ v[0-9]/.test(g.n)&&GTS.scalp.hist.length===0;
+        GTD.forEach(g=>{GTS[g.id].hist=[]});return ok||('имя '+g.n)})()"""),
+    ('Арбитраж: кривые цены и вечный спред отсекаются', """(()=>{const now=Date.now(),q=(a,b)=>({a,b}),mk=(bu,se,sp,age)=>({s:'SOLUSDT',sp,age,bu:{x:q(bu,bu*.999)},se:{x:q(se*1.001,se)},L:[{x:q(100,99.98)},{x:q(100.02,100)},{x:q(bu,bu*.999)},{x:q(se*1.001,se)}]});
+        GH.ah=[];const good=ghArbSane(mk(99.6,100.3,.7,60000),now),bigsp=ghArbSane(mk(80,100,25,60000),now),old=ghArbSane(mk(99.6,100.3,.7,40*6e4),now);
+        return (good&&!bigsp&&!old)||('норм '+good+', кривая '+bigsp+', вечный '+old)})()"""),
     ('Дневник Пампера и график сделки', """(async()=>{GTS.pump.pos=[];GTS.pump.hist=[];pmGt({s:'ADAUSDT',st:'run',sc:66,c15:3,rv:2.2},D.ADAUSDT);const d=D.ADAUSDT,p0=d.p;d.p=p0*1.2;gtTick();d.p=p0;
         if(GTS.pump.hist.length!==1)return 'сделка не закрылась';cfg.ghTab='gt';ghShow(true);gtOpenRow='pump';ghRender();const row=document.querySelector('[data-gtj] [data-ghm]');if(!row)return 'нет строки в дневнике';
         row.click();await new Promise(r=>setTimeout(r,800));const M=document.getElementById('ghm');const ok=M&&!M.hidden;try{ghMClose()}catch(e){}ghShow(false);return ok||'график сделки не открылся'})()"""),
