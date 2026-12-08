@@ -38,7 +38,11 @@ CASES = [
     ('Быстрый детектор пампа срабатывает', """(async()=>{const d=D.DOGEUSDT,now=Date.now(),old=window.pmDeep;let hit=0;window.pmDeep=async()=>{hit++};cfg.gtOn=true;
         d.h=[];for(let i=45;i>=0;i--)d.h.push([now-i*4000,100*(1+(45-i)*.0006)]);d.p=d.h[d.h.length-1][1];d.tps=3;delete PMF[d.s];pmFastChk(d,now);await new Promise(r=>setTimeout(r,50));window.pmDeep=old;return hit===1||'проверок: '+hit})()"""),
     ('Журнал Telegram пишет причину', """(async()=>{const on=cfg.tgOn;cfg.tgOn=false;await tgSend('тест журнала');cfg.tgOn=on;const x=TGL[0];return (x&&!x.ok&&/выключено/.test(x.why))||JSON.stringify(x)})()"""),
-    ('Подсказка над лучом кита', None),   # отдельный сценарий с мышью — ниже
+    ('Подсказка над лучом кита', None),
+    ('Список: нижние строки обновляются после прокрутки', """(()=>{const L=$('list');L._rh=26;const s=vis[vis.length-1],tr=RW[s],h0=tr._h;D[s].p*=1.37;D[s].ch=(D[s].ch||0)+0.01;render();const same=tr._h===h0;
+        L.scrollTop=L.scrollHeight;render();const ch=tr._h!==h0;L.scrollTop=0;return ch||('после прокрутки не обновилась'+(same?'':' (обновилась ещё до прокрутки)'))})()"""),
+    ('Пыль китов не считается', """(()=>{const src=whPoll.toString();return /positionValue\)<1e4/.test(src)||'фильтр пыли пропал'})()"""),
+    ('Одна ошибка не спамит', """(()=>{const T=$('toasts');T.innerHTML='';toast('Тест: биржа недоступна');T.innerHTML='';toast('Тест: биржа недоступна');return T.children.length===0||'показалась повторно'})()"""),   # отдельный сценарий с мышью — ниже
     ('Настройки → Telegram открываются', """(()=>{try{sec='tg';cfgUI();return /Журнал доставки/.test(document.body.textContent)||'нет журнала'}catch(e){return e.message}})()"""),
 ]
 
