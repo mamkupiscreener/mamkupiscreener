@@ -1,0 +1,651 @@
+// mamkupiscreener — сервер бота: вход через Telegram, уведомления, настройки в боте
+// Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
+// Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
+
+const VERSION = 20;
+const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
+const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
+const MAX_AGE = 180 * 24 * 3600;
+
+// Какие уведомления можно включать и выключать в боте
+const KINDS = [
+  ['imp', '⚡ Импульсы'],
+  ['pd', '🔥 Пампы и дампы'],
+  ['ps', '⤒ Прострелы'],
+  ['rb', '🤖 Роботы'],
+  ['al', '🔔 Ценовые алерты'],
+  ['den', '🧱 Плотности'],
+  ['wh', '🐋 Киты'],
+  ['dex', '💧 DEX'],
+  ['cex', '🏦 Заводы/выводы'],
+  ['sm', '🧠 Умные кош.'],
+];
+const DEF = { imp: 1, pd: 1, ps: 1, rb: 1, al: 1, den: 1, wh: 1, dex: 1, cex: 1, sm: 1, pause: 0, quiet: 0, msg: 1 };
+
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function cors(req) {
+  const o = req.headers.get('Origin') || '';
+  return {
+    'Access-Control-Allow-Origin': ORIGINS.includes(o) ? o : ORIGINS[0],
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Vary': 'Origin',
+  };
+}
+const json = (req, data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...cors(req) } });
+
+async function api(env, method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
+  });
+  return r.json();
+}
+const send = (env, chat, text, kb) =>
+  api(env, 'sendMessage', { chat_id: chat, text: String(text).slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: true, ...(kb ? { reply_markup: kb } : {}) });
+
+// алерт картинкой: JPEG/PNG из скринера (data URL) → sendPhoto
+async function sendPhoto(env, chat, dataUrl, caption, kb) {
+  const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!m || m[2].length > 2_500_000) return { ok: false, description: 'bad image' };
+  const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  const f = new FormData();
+  f.append('chat_id', String(chat));
+  f.append('photo', new Blob([bin], { type: 'image/' + m[1] }), 'alert.' + (m[1] === 'png' ? 'png' : 'jpg'));
+  f.append('caption', String(caption || '').slice(0, 1024));
+  f.append('parse_mode', 'HTML');
+  if (kb) f.append('reply_markup', JSON.stringify(kb));
+  const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendPhoto`, { method: 'POST', body: f });
+  return r.json();
+}
+
+async function hookSecret(token) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('hook:' + token));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 48);
+}
+
+async function verify(auth, token) {
+  if (!auth || !auth.hash || !auth.id || !auth.auth_date) return false;
+  if (Date.now() / 1000 - Number(auth.auth_date) > MAX_AGE) return false;
+  const check = Object.keys(auth).filter((k) => k !== 'hash' && auth[k] !== undefined && auth[k] !== null && auth[k] !== '')
+    .sort().map((k) => `${k}=${auth[k]}`).join('\n');
+  const enc = new TextEncoder();
+  const secret = await crypto.subtle.digest('SHA-256', enc.encode(token));
+  const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(check));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('') === auth.hash;
+}
+
+// ---------- настройки пользователей (KV) ----------
+async function getPrefs(env, id) {
+  if (!env.KV) return { ...DEF };
+  try { return { ...DEF, ...(JSON.parse((await env.KV.get('u:' + id)) || '{}')) }; } catch { return { ...DEF }; }
+}
+async function setPrefs(env, id, p) { if (env.KV) await env.KV.put('u:' + id, JSON.stringify(p)); }
+
+// тихие часы: 23:00–08:00 по Берлину
+function isQuietNow() {
+  const h = Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', hour12: false }));
+  return h >= 23 || h < 8;
+}
+
+// ---------- экраны бота ----------
+const mainKb = () => ({ inline_keyboard: [
+  [{ text: '📱 Лента алертов', web_app: { url: APP_URL } }],
+  [{ text: '📈 Открыть скринер', url: SITE }],
+  [{ text: '⚙️ Настройки уведомлений', callback_data: 'set' }],
+  [{ text: 'ℹ️ Что умеет скринер', callback_data: 'about' }, { text: '❔ Как пользоваться', callback_data: 'help' }],
+] });
+
+function welcome(name) {
+  return `👋 Привет${name ? ', ' + esc(name) : ''}!\n\n<b>mamkupiscreener</b> — скринер для скальпинга криптофьючерсов. 🧪 <b>Бета, в активной разработке</b> — новые функции выходят почти каждый день.\n\n` +
+    `⚡ Импульсы, пампы и прострелы · 🤖 роботы в стаканах 9 бирж и досье на них · 🐋 киты Hyperliquid, закупки на DEX, заводы на биржи, умные кошельки · 👻 призрак и турнир — проверка сигналов на бумаге · 🧱 плотности · ⇄ арбитраж и спред · 📊 ОИ, лонги и шорты · 📱 алерты карточками сюда и лента в мини-приложении.\n\n` +
+    `<b>Как начать:</b>\n1. Откройте скринер на компьютере по кнопке ниже.\n2. Войдите через Telegram — и сигналы начнут приходить сюда.\n3. В «Настройках» выберите, какие уведомления получать.`;
+}
+
+function setText(p, kv) {
+  return `⚙️ <b>Настройки уведомлений</b>\n\nНажимайте на кнопки, чтобы включить ✅ или выключить ❌.\n\n` +
+    (p.pause ? '⏸ <b>Сейчас все уведомления на паузе.</b>\n\n' : '') +
+    (p.quiet ? '🌙 Тихие часы: с 23:00 до 08:00 (Берлин) уведомления не приходят.\n\n' : '') +
+    (kv ? '' : '⚠️ Хранилище настроек не подключено у владельца бота — изменения не сохранятся.\n\n') +
+    'Сами сигналы (порог импульса, монеты и т.п.) настраиваются в скринере: ⚙ → Сигналы.';
+}
+function setKb(p) {
+  const rows = [];
+  for (let i = 0; i < KINDS.length; i += 2) {
+    rows.push(KINDS.slice(i, i + 2).map(([k, n]) => ({ text: `${p[k] ? '✅' : '❌'} ${n}`, callback_data: 't:' + k })));
+  }
+  rows.push([{ text: p.pause ? '▶️ Возобновить всё' : '⏸ Пауза на всё', callback_data: 't:pause' }, { text: `${p.quiet ? '✅' : '❌'} 🌙 Тихие часы`, callback_data: 't:quiet' }]);
+  rows.push([{ text: '✅ Включить всё', callback_data: 'all:1' }, { text: '❌ Выключить всё', callback_data: 'all:0' }]);
+  rows.push([{ text: '📈 Открыть скринер', url: SITE }, { text: '← Назад', callback_data: 'home' }]);
+  return { inline_keyboard: rows };
+}
+const HELP = `❔ <b>Как пользоваться</b>\n\n` +
+  `• Скринер работает в браузере на компьютере. Сигналы приходят сюда, пока скринер открыт.\n` +
+  `• В каждом сигнале название монеты копируется одним нажатием, а кнопки открывают Binance, TradingView и сам скринер.\n` +
+  `• Какие сигналы присылать — в «Настройках» бота. Пороги и монеты — в настройках скринера.\n\n` +
+  `<b>Команды:</b>\n/start — главное меню\n/settings — настройки уведомлений\n/pause — пауза на все уведомления\n/resume — снять паузу\n/help — эта справка`;
+
+async function sendWelcome(env, chat, name) {
+  const r = await api(env, 'sendPhoto', { chat_id: chat, photo: SITE + 'welcome.jpg?v=1', caption: welcome(name).slice(0, 1024), parse_mode: 'HTML', reply_markup: mainKb() });
+  if (!r || !r.ok) return send(env, chat, welcome(name), mainKb());
+  return r;
+}
+
+// ---------- обработка сообщений бота ----------
+async function onUpdate(env, up) {
+  if (up.callback_query) {
+    const q = up.callback_query, id = q.from.id, chat = q.message && q.message.chat.id, mid = q.message && q.message.message_id, d = q.data || '';
+    let p = await getPrefs(env, id), note = '';
+    if (d.startsWith('t:')) { const k = d.slice(2); p[k] = p[k] ? 0 : 1; await setPrefs(env, id, p); note = p[k] ? 'Включено' : 'Выключено'; }
+    else if (d.startsWith('all:')) { const v = d === 'all:1' ? 1 : 0; KINDS.forEach(([k]) => (p[k] = v)); if (v) p.pause = 0; await setPrefs(env, id, p); note = v ? 'Всё включено' : 'Всё выключено'; }
+    await api(env, 'answerCallbackQuery', { callback_query_id: q.id, text: note });
+    if (!chat) return;
+    if (d === 'about') return sendWelcome(env, chat, q.from.first_name);
+    if (q.message && q.message.photo) { // карточка с картинкой — отвечаем новым сообщением
+      if (d === 'home') return send(env, chat, welcome(q.from.first_name), mainKb());
+      if (d === 'help') return send(env, chat, HELP, { inline_keyboard: [[{ text: '← Назад', callback_data: 'home' }]] });
+      return send(env, chat, setText(p, !!env.KV), setKb(p));
+    }
+    if (d === 'home') return api(env, 'editMessageText', { chat_id: chat, message_id: mid, text: welcome(q.from.first_name), parse_mode: 'HTML', reply_markup: mainKb() });
+    if (d === 'help') return api(env, 'editMessageText', { chat_id: chat, message_id: mid, text: HELP, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: '← Назад', callback_data: 'home' }]] } });
+    return api(env, 'editMessageText', { chat_id: chat, message_id: mid, text: setText(p, !!env.KV), parse_mode: 'HTML', reply_markup: setKb(p) });
+  }
+  const m = up.message;
+  if (!m || !m.chat || m.chat.type !== 'private') return;
+  const id = m.from.id, text = (m.text || '').trim(), cmd = text.split(/[\s@]/)[0].toLowerCase();
+  if (cmd === '/settings') { const p = await getPrefs(env, id); return send(env, id, setText(p, !!env.KV), setKb(p)); }
+  if (cmd === '/pause' || cmd === '/resume') { const p = await getPrefs(env, id); p.pause = cmd === '/pause' ? 1 : 0; await setPrefs(env, id, p); return send(env, id, p.pause ? '⏸ Все уведомления на паузе. /resume — включить обратно.' : '▶️ Уведомления снова включены.'); }
+  if (cmd === '/help') return send(env, id, HELP, mainKb());
+  if (cmd === '/id') return send(env, id, `Ваш Telegram ID: <code>${id}</code>`);
+  if (cmd === '/users' && String(id) !== String(env.OWNER_ID || '').trim()) return send(env, id, `⛔ /users — только для владельца бота.\nВаш ID: <code>${id}</code>. Если бот ваш — впишите этот ID в секрет <b>OWNER_ID</b> в Cloudflare (Workers → mamkupi → Settings → Variables and Secrets) и нажмите Deploy.`);
+  if (cmd === '/users') {
+    if (!env.KV) return send(env, id, 'Хранилище KV не подключено — статистики нет.');
+    const l = await env.KV.list({ prefix: 'seen:' });
+    const all = (await Promise.all(l.keys.slice(0, 100).map(async (k) => { try { return { id: k.name.slice(5), ...JSON.parse((await env.KV.get(k.name)) || '{}') }; } catch { return null; } }))).filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0));
+    const day = all.filter((x) => Date.now() - (x.t || 0) < 864e5).length;
+    const rows = all.slice(0, 20).map((x) => `• ${esc(x.n || '—')}${x.un ? ' @' + esc(x.un) : ''} — ${esc(new Date(x.t || 0).toLocaleString('ru-RU', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}`).join('\n');
+    return send(env, id, `👥 Всего людей (скринер + бот): <b>${l.keys.length}${l.list_complete ? '' : '+'}</b>\nЗаходили за сутки: <b>${day}</b>\n\n<b>Последние:</b>\n${rows || '—'}`);
+  }
+  // /start и любое другое сообщение — главное меню (на /start — карточка со всем функционалом)
+  if (cmd === '/start') await sendWelcome(env, id, m.from.first_name);
+  else await send(env, id, welcome(m.from.first_name), mainKb());
+  if (cmd === '/start') await notifyOwnerOnce(env, m.from, 'bot');
+}
+
+// уведомление владельцу — только о новых людях (если подключено хранилище), иначе каждый раз
+async function notifyOwnerOnce(env, u, where) {
+  if (!env.OWNER_ID || String(u.id) === String(env.OWNER_ID).trim()) return;
+  if (env.KV) {
+    const k = 'seen:' + u.id, was = await env.KV.get(k);
+    await env.KV.put(k, JSON.stringify({ t: Date.now(), un: u.username || '', n: u.first_name || '' }));
+    if (was) return;
+  }
+  const name = [u.first_name, u.last_name].filter(Boolean).join(' ');
+  const when = new Date().toLocaleString('ru-RU', { timeZone: 'Europe/Berlin' });
+  await send(env, String(env.OWNER_ID).trim(), `${where === 'bot' ? '🆕 <b>Новый человек в боте</b>' : '👤 <b>Новый вход в скринер</b>'}\n\nИмя: ${esc(name)}\n` +
+    (u.username ? `Ник: @${esc(u.username)}\n` : '') + `ID: <code>${esc(u.id)}</code>\n🕐 ${esc(when)}`);
+}
+
+
+// ===== Нейро-озвучка алертов (голоса Microsoft Neural: Светлана, Дария) =====
+const TTS_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
+const TTS_VER = '143.0.3650.75';
+async function sha256hex(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('').toUpperCase(); }
+async function edgeTts(text, voice, rate) {
+  let ticks = Math.floor(Date.now() / 1000) + 11644473600; ticks -= ticks % 300;
+  const gec = await sha256hex(String(BigInt(ticks) * 10000000n) + TTS_TOKEN);
+  const cid = crypto.randomUUID().replace(/-/g, '');
+  const url = `https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${TTS_TOKEN}&Sec-MS-GEC=${gec}&Sec-MS-GEC-Version=1-${TTS_VER}&ConnectionId=${cid}`;
+  const resp = await fetch(url, { headers: { Upgrade: 'websocket', Origin: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold', 'User-Agent': `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${TTS_VER.split('.')[0]}.0.0.0 Safari/537.36 Edg/${TTS_VER}`, Pragma: 'no-cache', 'Cache-Control': 'no-cache' } });
+  const ws = resp.webSocket; if (!ws) throw new Error('tts ws ' + resp.status);
+  ws.accept();
+  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const ts = new Date().toString();
+  const chunks = [];
+  const done = new Promise((res, rej) => {
+    const to = setTimeout(() => rej(new Error('tts timeout')), 8000);
+    ws.addEventListener('message', (e) => {
+      if (typeof e.data === 'string') { if (e.data.includes('Path:turn.end')) { clearTimeout(to); res(); } return; }
+      const b = new Uint8Array(e.data), hl = (b[0] << 8) | b[1], head = new TextDecoder().decode(b.slice(2, 2 + hl));
+      if (head.includes('Path:audio')) chunks.push(b.slice(2 + hl));
+    });
+    ws.addEventListener('close', () => { clearTimeout(to); res(); });
+    ws.addEventListener('error', () => { clearTimeout(to); rej(new Error('tts ws error')); });
+  });
+  ws.send(`X-Timestamp:${ts}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n`);
+  ws.send(`X-RequestId:${cid}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${ts}Z\r\nPath:ssml\r\n\r\n<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='ru-RU'><voice name='Microsoft Server Speech Text to Speech Voice (ru-RU, ${voice})'><prosody pitch='+0Hz' rate='${rate}' volume='+0%'>${esc(text)}</prosody></voice></speak>`);
+  await done; try { ws.close(); } catch (e) {}
+  const n = chunks.reduce((a, c) => a + c.length, 0); if (!n) throw new Error('tts empty');
+  const out = new Uint8Array(n); let o = 0; chunks.forEach((c) => { out.set(c, o); o += c.length; });
+  return out;
+}
+
+// ===== ПОСЛЕДНЯЯ СВЕЧА — симуляция боя (одинаковая в браузере и на сервере)
+// Только + - * / и Math.sqrt/floor/abs/min/max — чтобы результат был одинаковым в любом браузере.
+const GS = (() => {
+  const PI = 3.141592653589793;
+  function sn(x) { // свой синус (полином), детерминированный
+    x = x % (2 * PI); if (x > PI) x -= 2 * PI; if (x < -PI) x += 2 * PI;
+    const x2 = x * x; return x * (1 - x2 / 6 * (1 - x2 / 20 * (1 - x2 / 42 * (1 - x2 / 72 * (1 - x2 / 110)))));
+  }
+  const cs = (x) => sn(x + PI / 2);
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function hash(a, b) { let h = (a ^ Math.imul(b + 0x9E3779B9, 0x85EBCA6B)) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x7FEB352D) >>> 0; h = Math.imul(h ^ (h >>> 15), 0x846CA68B) >>> 0; return (h ^ (h >>> 16)) >>> 0; }
+  const CX = 320, CY = 300; // центр арены
+  // пуля: k 0 прямоугольник, 1 гор. луч, 2 верт. луч; c цвет 0 белый 1 красный 2 зелёный 3 золото 4 синий (бьёт, только если двигаешься) 5 оранжевый (бьёт, если стоишь)
+  function B(o) { return Object.assign({ k: 0, x: 0, y: 0, w: 8, h: 8, vx: 0, vy: 0, ax: 0, ay: 0, wt: 0, lt: -1, hm: 0, c: 0, fk: -1, d: 0 }, o); }
+
+  // ===== волны боссов. f(s,t) вызывается каждый тик (60 в секунду)
+  const BOSSES = {
+    1: { name: 'КУКЛОВОД', frame: 101, waves: [
+      { d: 640, box: [220, 170], f(s, t) { // нити: свечи падают, перед этим видна нить
+        const n = 26 - Math.min(14, (t / 60) | 0);
+        if (t % n === 0) { const x = s.freeX(10, 8) + 5, up = s.r() < .5; s.add(B({ x: x - 5, y: s.by0() - 40, w: 10, h: 26 + s.r() * 22, vy: 3.2 + t / 300, wt: 28, c: up ? 2 : 1 })); }
+      } },
+      { d: 700, box: [240, 170], f(s, t) { // стены-плотности с щелью, щель гуляет как на нитке
+        const n = 46 - Math.min(16, (t / 50) | 0);
+        if (t % n === 0) { const gh = 40, gy = s.by0() + 10 + (s.box.h - gh - 20) * (.5 + .45 * sn(t / 37 + s.ph)); s.wall(true, gy, gh, -3.4 - t / 400, 0); }
+      } },
+      { d: 640, box: [200, 200], f(s, t) { // переставляшки: блоки появляются там, где ты будешь
+        const n = 34 - Math.min(16, (t / 40) | 0);
+        if (t % n === 0) { const px = s.hx + s.mvx * 18, py = s.hy + s.mvy * 18; s.add(B({ x: px - 14, y: py - 14, w: 28, h: 28, wt: 30, lt: 26, c: 0 })); }
+        if (t % 90 === 45) { for (let i = 0; i < 4; i++) { const a = i * PI / 2 + t / 50; s.add(B({ x: s.hx + cs(a) * 140 - 5, y: s.hy + sn(a) * 140 - 5, w: 10, h: 10, hm: .055 + t / 30000, lt: 200, c: 1 })); } }
+      } },
+      { d: 700, box: [260, 160], f(s, t) { // спуфинг: синие стены — бьют, только если двигаешься; белые — всегда
+        const n = 40 - Math.min(12, (t / 60) | 0);
+        if (t % n === 0) { const k = (t / n) | 0, grp = (k / 5) | 0; if (k % 5 === 4) return; const fromL = grp % 2 === 0, blue = s.r() < .4, gh = 40, lim = s.box.h - gh - 16;
+          if (s.lg == null) s.lg = lim / 2; s.lg = Math.max(0, Math.min(lim, s.lg + (s.r() - .5) * 110)); const gy = s.by0() + 8 + s.lg;
+          if (blue) s.add(B({ x: fromL ? s.bx0() - 14 : s.bx1() + 2, y: s.by0(), w: 12, h: s.box.h, vx: fromL ? 3.6 : -3.6, c: 4 }));
+          else s.wall(!fromL, gy, gh, fromL ? 3.6 : -3.6, 0); }
+      } },
+      { d: 700, box: [220, 220], f(s, t) { // ценовые нити: лучи крест-накрест
+        const n = 50 - Math.min(22, (t / 40) | 0);
+        if (t % n === 0) { const k = 1 + (s.r() < .5 ? 1 : 0); for (let i = 0; i < 1 + (t > 300 ? 1 : 0); i++) { const hor = (i + (t / n | 0)) % 2 === 0;
+          if (hor) { const y = s.r() < .55 ? s.hy : s.by0() + s.r() * s.box.h; s.add(B({ k: 1, x: s.bx0(), y: y - 9, w: s.box.w, h: 18, wt: 34, lt: 16, c: k })); }
+          else { const x = s.r() < .55 ? s.hx : s.bx0() + s.r() * s.box.w; s.add(B({ k: 2, x: x - 9, y: s.by0(), w: 18, h: s.box.h, wt: 34, lt: 16, c: k })); } } }
+      } },
+      { d: 880, box: [230, 190], f(s, t) { // финал куклы: нити + переставляшки + стены
+        const sp = 1 + t / 840;
+        if (t % ((22 / sp) | 0) === 0) { const x = s.freeX(10, 8) + 5; s.add(B({ x: x - 5, y: s.by0() - 40, w: 10, h: 30, vy: 3.6 * sp, wt: 24, c: s.r() < .5 ? 2 : 1 })); }
+        if (t % 70 === 35) s.add(B({ x: s.hx - 14, y: s.hy - 14, w: 28, h: 28, wt: 28, lt: 22 }));
+        if (t > 300 && t % 110 === 0) { const gh = 46, gy = s.by0() + 10 + s.r() * (s.box.h - gh - 20); s.wall(true, gy, gh, -3 * sp, 0); }
+      } },
+    ] },
+    2: { name: 'ПАЛАЧ', frame: 102, waves: [
+      { d: 700, box: [260, 140], blue: 1, f(s, t) { // топор: свечи по полу — прыгай; высокие — пригнись
+        const n = 52 - Math.min(18, (t / 40) | 0);
+        if (t % n === 0) { const L = s.r() < .5, hi = s.r() < .3, h = hi ? s.box.h - 34 : 22 + s.r() * 12;
+          s.add(B({ x: L ? s.bx0() - 12 : s.bx1() + 2, y: hi ? s.by0() : s.by1() - h, w: 10, h, vx: (L ? 1 : -1) * (3.6 + t / 300), c: hi ? 4 : 1 })); }
+      } },
+      { d: 700, box: [230, 200], f(s, t) { // каскад ликвидаций: косой дождь, ветер меняется
+        const wind = sn(t / 90) * 2.2, n = 5 - Math.min(2, (t / 250) | 0);
+        if (t % n === 0) s.add(B({ x: s.bx0() - 30 + s.r() * (s.box.w + 60), y: s.by0() - 10, w: 6, h: 6, vx: wind, vy: 2.6 + s.r() * 1.4 + t / 500, c: 1 }));
+      } },
+      { d: 700, box: [240, 200], f(s, t) { // пробой уровней: лучи серией
+        const n = 34 - Math.min(12, (t / 50) | 0);
+        if (t % n === 0) { const hor = (t / n | 0) % 2 === 0; const v = hor ? s.hy + (s.r() - .5) * 30 : s.hx + (s.r() - .5) * 30;
+          s.add(hor ? B({ k: 1, x: s.bx0(), y: v - 10, w: s.box.w, h: 20, wt: 30, lt: 12, c: 1 }) : B({ k: 2, x: v - 10, y: s.by0(), w: 20, h: s.box.h, wt: 30, lt: 12, c: 1 })); }
+      } },
+      { d: 760, box: [300, 190], f(s, t) { // сжатие: арена сужается, сверху сыплются свечи
+        s.box.tw = 300 - Math.min(210, t * .35);
+        if (t % 9 === 0) s.add(B({ x: s.freeX(8, 6), y: s.by0() - 20, w: 8, h: 16, vy: 3.4 + t / 400, wt: 16, c: 1 }));
+      } },
+      { d: 760, box: [260, 150], blue: 1, f(s, t) { // маржин-колл: шипы из пола + свечи сбоку
+        if (t % 40 === 0) { const x = s.r() < .5 ? s.hx : s.bx0() + s.r() * s.box.w; s.add(B({ x: x - 16, y: s.by1() - 40, w: 32, h: 40, wt: 34, lt: 20, c: 1 })); }
+        if (t % 64 === 20) { const L = s.r() < .5; s.add(B({ x: L ? s.bx0() - 12 : s.bx1() + 2, y: s.by1() - 24, w: 10, h: 24, vx: (L ? 1 : -1) * 4.2, c: 1 })); }
+      } },
+      { d: 820, box: [240, 220], f(s, t) { // палач: самонаводящиеся топоры + дождь
+        if (t % 60 === 0) { const a = s.r() * PI * 2; s.add(B({ x: s.hx + cs(a) * 160 - 7, y: s.hy + sn(a) * 160 - 7, w: 14, h: 14, hm: .07 + t / 20000, lt: 240, c: 1 })); }
+        if (t % 7 === 0) s.add(B({ x: s.bx0() + s.r() * s.box.w - 3, y: s.by0() - 10, w: 6, h: 6, vy: 3 + t / 400, c: 0 }));
+      } },
+      { d: 1000, box: [250, 190], blue: 1, f(s, t) { // казнь: всё сразу
+        const sp = 1 + t / 900;
+        if (t % ((44 / sp) | 0) === 0) { const L = s.r() < .5; s.add(B({ x: L ? s.bx0() - 12 : s.bx1() + 2, y: s.by1() - 26, w: 10, h: 26, vx: (L ? 1 : -1) * 4 * sp, c: 1 })); }
+        if (t % 50 === 25) s.add(B({ k: 1, x: s.bx0(), y: s.by0() + 10 + s.r() * (s.box.h - 90), w: s.box.w, h: 18, wt: 30, lt: 14, c: 1 }));
+        if (t > 400 && t % 90 === 0) s.add(B({ x: s.hx - 16, y: s.by1() - 44, w: 32, h: 44, wt: 30, lt: 18, c: 1 }));
+      } },
+    ] },
+    3: { name: 'КОРОЛЬ-КИТ', frame: 103, waves: [
+      { d: 760, box: [240, 200], f(s, t) { // монетный фонтан: монеты летят дугой
+        const n = 9 - Math.min(4, (t / 180) | 0);
+        if (t % n === 0) { const x = s.bx0() + s.r() * s.box.w; s.add(B({ x: x - 5, y: s.by1() + 6, w: 10, h: 10, vx: (s.r() - .5) * 2.4, vy: -6.2 - s.r() * 1.6, ay: .13, c: 3 })); }
+      } },
+      { d: 760, box: [260, 160], blue: 1, f(s, t) { // памп/дамп: гравитация переворачивается
+        if (t % 150 === 0 && t > 0) s.grav = -s.grav;
+        if (t % 34 === 0) { const L = s.r() < .5, h = 20 + s.r() * 14, top = s.grav < 0; s.add(B({ x: L ? s.bx0() - 12 : s.bx1() + 2, y: top ? s.by0() : s.by1() - h, w: 10, h, vx: (L ? 1 : -1) * (3.8 + t / 300), c: 3 })); }
+      } },
+      { d: 820, box: [230, 230], f(s, t) { // волна объёма: кольца с дыркой сходятся к сердцу
+        if (t % 70 === 0) { const gap = s.r() * PI * 2, N = 18; for (let i = 0; i < N; i++) { const a = i * 2 * PI / N; let da = a - gap; da = da % (2 * PI); if (da < 0) da += 2 * PI; if (da < .55 || da > 2 * PI - .55) continue;
+          s.add(B({ x: CX + cs(a) * 170 - 5, y: CY + sn(a) * 170 - 5, w: 10, h: 10, vx: -cs(a) * (2.2 + t / 500), vy: -sn(a) * (2.2 + t / 500), lt: 150, c: 3 })); } }
+      } },
+      { d: 820, box: [250, 200], f(s, t) { // кит заглатывает: стены сверху и снизу смыкаются, щель гуляет
+        if (t % 44 === 0) { const gw = 44 - Math.min(10, t / 80), gx = s.bx0() + 12 + (s.box.w - gw - 24) * (.5 + .45 * sn(t / 61 + s.ph)); s.wall2(gx, gw, -3.6 - t / 300); }
+        if (t % 40 === 20) s.add(B({ x: s.bx0() - 10, y: s.by0() + s.r() * s.box.h, w: 8, h: 8, vx: 3, c: 0 }));
+      } },
+      { d: 880, box: [240, 210], f(s, t) { // золотой дождь + лучи-хаи
+        if (t % 6 === 0) s.add(B({ x: s.freeX(6, 4), y: s.by0() - 10, w: 6, h: 10, vy: 3.2 + s.r() * 1.2 + t / 500, c: 3 }));
+        if (t % 44 === 0) { const hor = s.r() < .5; s.add(hor ? B({ k: 1, x: s.bx0(), y: s.hy - 9, w: s.box.w, h: 18, wt: 28, lt: 14, c: 3 }) : B({ k: 2, x: s.hx - 9, y: s.by0(), w: 18, h: s.box.h, wt: 28, lt: 14, c: 3 })); }
+      } },
+      { d: 880, box: [260, 170], blue: 1, f(s, t) { // гравитация скачет чаще + шипы
+        if (t % 110 === 0 && t > 0) s.grav = -s.grav;
+        if (t % 38 === 0) { const top = s.grav < 0, x = s.r() < .5 ? s.hx : s.bx0() + s.r() * s.box.w; s.add(B({ x: x - 15, y: top ? s.by0() : s.by1() - 40, w: 30, h: 40, wt: 30, lt: 16, c: 3 })); }
+        if (t % 52 === 26) { const L = s.r() < .5, top = s.grav < 0; s.add(B({ x: L ? s.bx0() - 12 : s.bx1() + 2, y: top ? s.by0() : s.by1() - 24, w: 10, h: 24, vx: (L ? 1 : -1) * 4.4, c: 3 })); }
+      } },
+      { d: 2440, box: [230, 210], f(s, t) { // ФИНАЛ: 40 секунд выживания, всё быстрее
+        const sp = 1 + t / 2400, ph = (t / 600) | 0;
+        if (t % ((13 / sp) | 0 || 1) === 0) s.add(B({ x: s.freeX(7, 4), y: s.by0() - 12, w: 7, h: 10, vy: 3 * sp + s.r(), c: 3 }));
+        if (ph >= 1 && t % 100 === 0) { const gap = s.r() * PI * 2, N = 14; for (let i = 0; i < N; i++) { const a = i * 2 * PI / N; let da = (a - gap) % (2 * PI); if (da < 0) da += 2 * PI; if (da < .75 || da > 2 * PI - .75) continue; s.add(B({ x: CX + cs(a) * 160 - 5, y: CY + sn(a) * 160 - 5, w: 10, h: 10, vx: -cs(a) * 2.1 * sp, vy: -sn(a) * 2.1 * sp, lt: 140, c: 0 })); } }
+        if (ph >= 2 && t % 75 === 10) s.add(B({ k: (t / 55 | 0) % 2 ? 1 : 2, x: s.bx0(), y: s.by0(), w: 18, h: 18, wt: 30, lt: 14, c: 3, d: 1 }));
+        if (ph >= 3 && t % 130 === 40) { const a = s.r() * PI * 2; s.add(B({ x: s.hx + cs(a) * 150 - 7, y: s.hy + sn(a) * 150 - 7, w: 14, h: 14, hm: .06, lt: 200, c: 1 })); }
+      } },
+    ] },
+  };
+
+  class Sim {
+    constructor(boss, wave, seed, lives) {
+      lives = Math.max(0, Math.min(12, lives | 0)); let df = 1; for (let i = 0; i < lives; i++) df *= 1.5; this.df = df; this.sv = Math.sqrt(df); this.pt = 0; this.pk = 0;
+      const W = BOSSES[boss].waves[wave]; this.W = W; this.D = W.d; this.t = 0; this.rs = hash(seed >>> 0, boss * 100 + wave + lives * 1000); this.ph = this.r() * 6.28;
+      this.box = { w: W.box[0], h: W.box[1], tw: W.box[0], th: W.box[1] }; this.hx = CX; this.hy = CY; this.vy = 0; this.blue = !!W.blue; this.grav = 1; this.gnd = 0; this.mvx = 0; this.mvy = 0; this.moved = 0;
+      this.bs = []; this.dead = 0; this.jh = 0;
+      if (this.blue) this.hy = CY + this.box.h / 2 - 8;
+    }
+    r() { this.rs = (this.rs + 0x6D2B79F5) >>> 0; let t = this.rs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+    clone() { const c = Object.create(Sim.prototype); Object.assign(c, this); c.box = Object.assign({}, this.box); c.bs = this.bs.map((q) => Object.assign({}, q)); return c; }
+    bx0() { return CX - this.box.w / 2; } bx1() { return CX + this.box.w / 2; } by0() { return CY - this.box.h / 2; } by1() { return CY + this.box.h / 2; }
+    freeX(w, pad) { // место для свечи, чтобы свечи не падали одна на другую
+      const now = this.t; this.rx = (this.rx || []).filter((q) => now - q[1] < 26);
+      let x = 0; for (let k = 0; k < 8; k++) { x = this.bx0() + 4 + this.r() * (this.box.w - w - 8); if (!this.rx.some((q) => Math.abs(q[0] - x) < w + pad)) break; }
+      this.rx.push([x, now]); return x; }
+    add(b) { b.vx *= this.sv; b.vy *= this.sv; b.ay *= this.df; b.hm *= this.df; if (this.bs.length < 200) this.bs.push(b); }
+    wall(fromRight, gy, gh, vx, c) { const x = fromRight ? this.bx1() + 2 : this.bx0() - 14; this.add(B({ x, y: this.by0() - 4, w: 12, h: gy - this.by0() + 4, vx, c, gp: 1, gy, gh })); this.add(B({ x, y: gy + gh, w: 12, h: this.by1() - gy - gh + 4, vx, c })); }
+    wall2(gx, gw, vy) { const y = this.by1() + 2; this.add(B({ x: this.bx0() - 4, y, w: gx - this.bx0() + 4, h: 12, vy, gp: 2, gx, gw })); this.add(B({ x: gx + gw, y, w: this.bx1() - gx - gw + 4, h: 12, vy })); }
+    step(m) { // m: битовая маска 1 W, 2 A, 4 S, 8 D
+      if (this.dead || this.t >= this.D) return;
+      const b = this.box; b.w += (b.tw - b.w) * .08; b.h += (b.th - b.h) * .08;
+      const sp = 2.9, L = (m & 2) ? 1 : 0, R = (m & 8) ? 1 : 0, U = (m & 1) ? 1 : 0, Dn = (m & 4) ? 1 : 0, ox = this.hx, oy = this.hy;
+      this.hx += (R - L) * sp;
+      if (!this.blue) this.hy += (Dn - U) * sp;
+      else { const g = this.grav; this.vy += .3 * g; if (U && this.gnd) { this.vy = -5.6 * g; this.gnd = 0; this.jh = 1; } if (!U && this.jh && this.vy * g < -1.5) { this.vy = -1.5 * g; this.jh = 0; } if (this.vy * g > 7) this.vy = 7 * g; this.hy += this.vy; }
+      const x0 = this.bx0() + 7, x1 = this.bx1() - 7, y0 = this.by0() + 7, y1 = this.by1() - 7;
+      if (this.hx < x0) this.hx = x0; if (this.hx > x1) this.hx = x1;
+      this.gnd = 0;
+      if (this.hy > y1) { this.hy = y1; if (this.blue && this.grav > 0) { this.vy = 0; this.gnd = 1; this.jh = 0; } }
+      if (this.hy < y0) { this.hy = y0; if (this.blue && this.grav < 0) { this.vy = 0; this.gnd = 1; this.jh = 0; } else if (this.blue) this.vy = 0; }
+      this.mvx = this.hx - ox; this.mvy = this.hy - oy; this.moved = (this.mvx !== 0 || (!this.blue && this.mvy !== 0)) ? 1 : 0;
+      if (this.t >= 40) { this.pt += this.sv; while (this.pk < this.pt) { this.W.f(this, this.pk); this.pk++; } } // 2/3 секунды, чтобы осмотреться; при возрождении атаки идут чаще
+      const hx = this.hx, hy = this.hy, hr = 4, out = [];
+      for (const q of this.bs) {
+        if (q.k === 1) { q.x = this.bx0(); q.w = this.box.w; } else if (q.k === 2) { q.y = this.by0(); q.h = this.box.h; }
+        if (q.d && q.wt > 16) { if (q.k === 1) q.y = hy - 9; else q.x = hx - 9; }
+        if (q.wt > 0) { q.wt--; out.push(q); continue; }
+        if (q.hm) { const dx = hx - (q.x + q.w / 2), dy = hy - (q.y + q.h / 2), dd = Math.sqrt(dx * dx + dy * dy) || 1; q.vx += dx / dd * q.hm; q.vy += dy / dd * q.hm; const v = Math.sqrt(q.vx * q.vx + q.vy * q.vy), mx = 3.2 * this.sv; if (v > mx) { q.vx *= mx / v; q.vy *= mx / v; } }
+        q.vx += q.ax; q.vy += q.ay; q.x += q.vx; q.y += q.vy; if (q.lt > 0) q.lt--;
+        const hit = hx + hr > q.x && hx - hr < q.x + q.w && hy + hr > q.y && hy - hr < q.y + q.h;
+        if (hit && (q.c === 4 ? this.moved : q.c === 5 ? !this.moved : 1)) this.dead = 1;
+        const far = q.x > 700 || q.x + q.w < -60 || q.y > 640 || q.y + q.h < -80;
+        if (q.lt !== 0 && !far) out.push(q);
+      }
+      this.bs = out; this.t++;
+    }
+  }
+  // запись ввода: [маска,кол-во, маска,кол-во ...]
+  function rle(a) { const o = []; for (const m of a) { if (o.length && o[o.length - 2] === m && o[o.length - 1] < 65535) o[o.length - 1]++; else o.push(m, 1); } return o; }
+  function verify(boss, wave, seed, rec, lives) { const s = new Sim(boss, wave, seed, lives); let n = 0; for (let i = 0; i + 1 < rec.length; i += 2) { const m = rec[i] & 15, c = rec[i + 1]; for (let k = 0; k < c; k++) { if (s.t >= s.D) break; s.step(m); n++; if (s.dead) return { ok: false, t: s.t }; } } return { ok: s.t >= s.D && !s.dead, t: s.t }; }
+  return { BOSSES, Sim, rle, verify, CX, CY, sn, cs };
+})();
+
+
+// ===== Игра «Последняя свеча»: проверка прохождения на сервере (рамки нельзя накрутить)
+async function gSig(env, s) { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('game:' + env.BOT_TOKEN), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); const b = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+async function gXp(env, id) { try { return JSON.parse((await env.KV.get('xp:' + id)) || '{}'); } catch { return {}; } }
+async function gGame(env, url, data, a) {
+  if (!env.KV) return { ok: false, error: 'нет хранилища' };
+  const id = String(a.id), now = Date.now(), v = await gXp(env, id), gf = Array.isArray(v.gf) ? v.gf : [];
+  if (url.pathname === '/game/status') return { ok: true, gf };
+  const boss = Math.max(1, Math.min(3, Number(data.boss) | 0)), BS = GS.BOSSES[boss];
+  if (url.pathname === '/game/start') {
+    if (boss > 1 && !gf.includes(GS.BOSSES[boss - 1].frame)) return { ok: false, error: 'Сначала пройдите предыдущий уровень' };
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0], t = now, sig = await gSig(env, `${id}|${boss}|${seed}|${t}`);
+    await env.KV.put('gs:' + id, JSON.stringify({ boss, seed, t, w: 0, off: 0, st: null, tk: 0, lives: 0 }), { expirationTtl: 4 * 3600 });
+    return { ok: true, seed, t, sig };
+  }
+  if (url.pathname === '/game/revive') { // возрождение: та же волна заново, всё дальше в 1.5 раза сложнее
+    let g; try { g = JSON.parse((await env.KV.get('gs:' + id)) || 'null'); } catch { g = null; }
+    if (!g || g.boss !== boss || g.seed !== (Number(data.seed) >>> 0)) return { ok: false, error: 'Бой не найден — начните заново' };
+    g.lives = Math.min(12, (g.lives || 0) + 1); g.off = 0; g.st = null;
+    await env.KV.put('gs:' + id, JSON.stringify(g), { expirationTtl: 4 * 3600 }); return { ok: true, lives: g.lives, w: g.w };
+  }
+  if (url.pathname === '/game/wave') {
+    let g; try { g = JSON.parse((await env.KV.get('gs:' + id)) || 'null'); } catch { g = null; }
+    if (!g || g.boss !== boss || g.seed !== (Number(data.seed) >>> 0) || data.sig !== (await gSig(env, `${id}|${boss}|${g.seed}|${g.t}`))) return { ok: false, error: 'Бой не найден — начните заново' };
+    const w = Number(data.w) | 0; if (w !== g.w) return { ok: false, error: 'Не та волна', need: g.w };
+    const rec = Array.isArray(data.rec) ? data.rec.slice(0, 20000).map((x) => Number(x) | 0) : [];
+    const sim = new GS.Sim(boss, w, g.seed, g.lives || 0); if (g.st) Object.assign(sim, g.st, { box: g.st.box, bs: g.st.bs });
+    let i = 0, used = 0; const LIM = 700; let ok = true;
+    for (; i + 1 < rec.length && sim.t < sim.D; i += 2) { const m = rec[i] & 15, c = rec[i + 1]; for (let k = 0; k < c; k++) { used++; if (used <= g.off) continue; if (sim.t >= sim.D) break; sim.step(m); if (sim.dead) { ok = false; break; } if (used - g.off >= LIM) break; } if (!ok || used - g.off >= LIM) break; }
+    if (!ok) { await env.KV.delete('gs:' + id); return { ok: false, error: 'Запись боя не сошлась — сердце было задето' }; }
+    if (sim.t < sim.D) {
+      if (used - g.off < LIM) return { ok: false, error: 'Запись волны неполная' };
+      g.off = used; const st = {}; for (const k of ['t', 'pt', 'pk', 'rs', 'ph', 'box', 'hx', 'hy', 'vy', 'blue', 'grav', 'gnd', 'mvx', 'mvy', 'moved', 'bs', 'dead', 'jh', 'lg', 'rx']) st[k] = sim[k]; g.st = st;
+      await env.KV.put('gs:' + id, JSON.stringify(g), { expirationTtl: 4 * 3600 }); return { ok: true, more: true };
+    }
+    g.tk += sim.D; g.w++; g.off = 0; g.st = null;
+    if ((now - g.t) / 1000 < g.tk / 60 * 0.85) { await env.KV.delete('gs:' + id); return { ok: false, error: 'Слишком быстро для живого человека' }; }
+    if (g.w >= BS.waves.length) {
+      await env.KV.delete('gs:' + id);
+      if (!gf.includes(BS.frame)) { gf.push(BS.frame); v.gf = gf; v.gw = Object.assign(v.gw || {}, { [boss]: now });
+        let meta = {}; try { const l = await env.KV.getWithMetadata('xp:' + id); meta = l.metadata || {}; } catch {}
+        await env.KV.put('xp:' + id, JSON.stringify(v), { metadata: meta });
+        try { await send(env, String(env.OWNER_ID || '').trim(), `🎮 <b>${esc([a.first_name, a.last_name].filter(Boolean).join(' '))}</b> победил босса «${BS.name}» в игре и получил рамку!${g.lives ? ` (возрождений: ${g.lives})` : ' Без единой смерти!'}`); } catch {} }
+      return { ok: true, done: true, win: true, gf, lives: g.lives || 0 };
+    }
+    await env.KV.put('gs:' + id, JSON.stringify(g), { expirationTtl: 4 * 3600 });
+    return { ok: true, done: true, next: g.w };
+  }
+  return { ok: false, error: 'нет такого метода' };
+}
+
+
+// ===== Мини-приложение в Telegram: лента алертов (база D1, привязка DB)
+const APP_URL = SITE + 'app.html';
+let dbReady = false;
+async function dbInit(env) { if (!env.DB || dbReady) return !!env.DB; await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS al (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, t INTEGER, kind TEXT, text TEXT, kb TEXT)'), env.DB.prepare('CREATE INDEX IF NOT EXISTS al_u ON al(uid, id)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS sy (uid TEXT PRIMARY KEY, t INTEGER, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS gb (uid TEXT PRIMARY KEY, n TEXT, t INTEGER, data TEXT)')]); dbReady = true; return true; }
+async function alSave(env, uid, kind, text, kb) {
+  try { if (!(await dbInit(env))) return; await env.DB.prepare('INSERT INTO al (uid,t,kind,text,kb) VALUES (?,?,?,?,?)').bind(String(uid), Date.now(), kind || '', String(text).slice(0, 4000), kb ? JSON.stringify(kb).slice(0, 2000) : null).run();
+    if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM al WHERE uid=? AND id < (SELECT id FROM al WHERE uid=? ORDER BY id DESC LIMIT 1 OFFSET 600)').bind(String(uid), String(uid)).run(); } catch (e) {}
+}
+async function webAppUser(env, init) { // проверка подписи Telegram WebApp initData
+  try { const P = new URLSearchParams(init || ''), hash = P.get('hash'); if (!hash) return null; P.delete('hash');
+    const dcs = [...P.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => k + '=' + v).join('\n'), enc = new TextEncoder();
+    const k1 = await crypto.subtle.importKey('raw', enc.encode('WebAppData'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), sec = await crypto.subtle.sign('HMAC', k1, enc.encode(env.BOT_TOKEN));
+    const k2 = await crypto.subtle.importKey('raw', sec, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', k2, enc.encode(dcs)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (sig !== hash) return null; if (Date.now() / 1000 - Number(P.get('auth_date') || 0) > 30 * 86400) return null; return JSON.parse(P.get('user') || 'null'); } catch { return null; }
+}
+async function appApi(env, url, data) {
+  const u = await webAppUser(env, data.init); if (!u) return { ok: false, error: 'auth' };
+  if (url.pathname === '/app/prefs') { const p = await getPrefs(env, u.id); for (const k of [...KINDS.map((x) => x[0]), 'pause', 'quiet', 'msg']) if (data.prefs && data.prefs[k] != null) p[k] = data.prefs[k] ? 1 : 0; await setPrefs(env, u.id, p); return { ok: true, prefs: p }; }
+  const prefs = await getPrefs(env, u.id);
+  if (!env.DB) return { ok: false, error: 'nodb', prefs };
+  await dbInit(env); const after = Number(data.after) || 0;
+  const r = await env.DB.prepare('SELECT id,t,kind,text,kb FROM al WHERE uid=? AND id>? ORDER BY id DESC LIMIT 120').bind(String(u.id), after).all();
+  return { ok: true, items: (r.results || []).map((x) => ({ ...x, kb: x.kb ? JSON.parse(x.kb) : null })), prefs, kinds: KINDS, me: { id: u.id, n: [u.first_name, u.last_name].filter(Boolean).join(' ') } };
+}
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
+    const url = new URL(req.url);
+
+    if (req.method === 'GET' && url.pathname === '/') return json(req, { ok: true, service: 'mamkupiscreener', version: VERSION, kv: !!env.KV, db: !!env.DB });
+
+    if (url.pathname === '/botinfo') {
+      if (!env.BOT_TOKEN) return json(req, { ok: false });
+      const r = await api(env, 'getMe');
+      return json(req, { ok: !!r.ok, username: r.result && r.result.username });
+    }
+
+    // Прокси для открытого интереса: только публичные данные бирж из белого списка
+    // Озвучка: /tts?t=текст&v=SvetlanaNeural&r=+5%
+    if (url.pathname === '/tts') {
+      const t = (url.searchParams.get('t') || '').slice(0, 300), v = ['SvetlanaNeural', 'DariyaNeural', 'DmitryNeural'].includes(url.searchParams.get('v')) ? url.searchParams.get('v') : 'SvetlanaNeural';
+      const r = /^[+-]\d{1,2}%$/.test(url.searchParams.get('r') || '') ? url.searchParams.get('r') : '+5%';
+      if (!t) return json(req, { ok: false, error: 'нет текста' }, 400);
+      const ck = new Request('https://tts.cache/' + v + '/' + r + '/' + encodeURIComponent(t)), cache = caches.default;
+      let hit = await cache.match(ck);
+      if (hit) return new Response(hit.body, { headers: { 'Content-Type': 'audio/mpeg', ...cors(req) } });
+      let audio;
+      try { audio = await edgeTts(t, v, r); } catch (e) {
+        const g = await fetch('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ru&q=' + encodeURIComponent(t), { headers: { 'User-Agent': 'Mozilla/5.0', Referer: 'https://translate.google.com/' } });
+        if (!g.ok) return json(req, { ok: false, error: 'tts: ' + e.message }, 502);
+        audio = new Uint8Array(await g.arrayBuffer());
+      }
+      const res = new Response(audio, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=2592000' } });
+      try { await cache.put(ck, res.clone()); } catch (e) {}
+      return new Response(audio, { headers: { 'Content-Type': 'audio/mpeg', ...cors(req) } });
+    }
+
+    if (url.pathname === '/px') {
+      let t; try { t = new URL(url.searchParams.get('u') || ''); } catch { return json(req, { ok: false, error: 'bad url' }, 400); }
+      const HOSTS = ['fapi.binance.com', 'api.bybit.com', 'www.okx.com', 'api.gateio.ws', 'api.bitget.com', 'open-api.bingx.com', 'contract.mexc.com',
+        'api-futures.kucoin.com', 'api.hbdm.com', 'fapi.asterdex.com', 'futures.kraken.com', 'api.hyperliquid.xyz',
+        'stats-data.hyperliquid.xyz', 'api.dexscreener.com', 'api.geckoterminal.com', 'api.etherscan.io'];
+      if (t.protocol !== 'https:' || !HOSTS.includes(t.hostname)) return json(req, { ok: false, error: 'host not allowed' }, 403);
+      const init = req.method === 'POST' ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: await req.text() } : { cf: { cacheTtl: 10, cacheEverything: true } };
+      const r = await fetch(t.toString(), init);
+      return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', ...cors(req) } });
+    }
+
+    if (url.pathname === '/app/feed' || url.pathname === '/app/prefs') { let d = {}; try { d = await req.json(); } catch {} return json(req, await appApi(env, url, d)); }
+
+    // Настройка бота (один раз после обновления кода): https://<воркер>/setup?k=<OWNER_ID>
+    if (url.pathname === '/setup') {
+      if (!env.BOT_TOKEN || !env.OWNER_ID || url.searchParams.get('k') !== String(env.OWNER_ID)) return json(req, { ok: false, error: 'нет доступа' }, 403);
+      const out = {};
+      out.webhook = await api(env, 'setWebhook', { url: url.origin + '/tg', secret_token: await hookSecret(env.BOT_TOKEN), allowed_updates: ['message', 'callback_query'], drop_pending_updates: true });
+      out.commands = await api(env, 'setMyCommands', { commands: [
+        { command: 'start', description: 'Главное меню и ссылка на скринер' },
+        { command: 'settings', description: 'Какие уведомления присылать' },
+        { command: 'pause', description: 'Пауза на все уведомления' },
+        { command: 'resume', description: 'Снять паузу' },
+        { command: 'help', description: 'Как пользоваться' },
+      ] });
+      out.menu = await api(env, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'Алерты', web_app: { url: APP_URL } } });
+      out.desc = await api(env, 'setMyDescription', { description: 'mamkupiscreener — скринер для скальпинга криптофьючерсов: импульсы, пампы и дампы, прострелы, плотности, роботы. Нажмите «Старт», чтобы получить ссылку и настроить уведомления.' });
+      out.short = await api(env, 'setMyShortDescription', { short_description: 'Скринер для скальпинга: ' + SITE });
+      out.info = await api(env, 'getWebhookInfo');
+      return json(req, { ok: !!(out.webhook && out.webhook.ok), version: VERSION, kv: !!env.KV, db: !!env.DB, ...out });
+    }
+
+    // Сообщения боту от Telegram
+    if (url.pathname === '/tg' && req.method === 'POST') {
+      if (!env.BOT_TOKEN || req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== (await hookSecret(env.BOT_TOKEN))) return new Response('forbidden', { status: 403 });
+      let up; try { up = await req.json(); } catch { return new Response('ok'); }
+      try { await onUpdate(env, up); } catch (e) { /* не роняем вебхук */ }
+      return new Response('ok');
+    }
+
+    // Таблица лидеров по времени в скринере
+    if (url.pathname === '/top') {
+      if (!env.KV) return json(req, { ok: false, error: 'нет хранилища' });
+      const l = await env.KV.list({ prefix: 'xp:', limit: 1000 });
+      const top = l.keys.filter((k) => k.metadata).map((k) => ({ id: k.name.slice(3), n: k.metadata.n || '', s: k.metadata.s || 0 }))
+        .sort((a, b) => b.s - a.s).slice(0, 25);
+      l.keys.forEach((k) => { const t = top.find((x) => 'xp:' + x.id === k.name); if (t) { t.fr = k.metadata.fr || 0; t.ti = k.metadata.ti || 0; t.ph = k.metadata.ph || ''; } });
+      return json(req, { ok: true, top });
+    }
+
+    // Публичный профиль пользователя (для просмотра из топа)
+    if (url.pathname === '/pf') {
+      if (!env.KV) return json(req, { ok: false, error: 'нет хранилища' });
+      const id = (url.searchParams.get('id') || '').replace(/\D/g, '');
+      const raw = id && (await env.KV.get('xp:' + id));
+      if (!raw) return json(req, { ok: false, error: 'не найден' }, 404);
+      let v = {}; try { v = JSON.parse(raw); } catch {}
+      return json(req, { ok: true, id, s: v.s || 0, n: v.n || '', pf: v.pf || {}, gf: Array.isArray(v.gf) ? v.gf : [], own: id === String(env.OWNER_ID || '').trim() });
+    }
+
+    if (req.method !== 'POST') return json(req, { ok: false, error: 'method' }, 405);
+    if (!env.BOT_TOKEN) return json(req, { ok: false, error: 'BOT_TOKEN не задан' }, 500);
+    let data; try { data = await req.json(); } catch { return json(req, { ok: false, error: 'bad json' }, 400); }
+    if (!(await verify(data.auth, env.BOT_TOKEN))) return json(req, { ok: false, error: 'Подпись Telegram не сошлась' }, 401);
+    const a = data.auth;
+
+    // Синхронизация данных скринера между устройствами (сжатый снимок, хранится в D1)
+    if (url.pathname === '/sync/info' || url.pathname === '/sync/get' || url.pathname === '/sync/put') {
+      if (!(await dbInit(env))) return json(req, { ok: false, error: 'нет базы D1 (привязка DB)' });
+      const uid = String(a.id);
+      if (url.pathname === '/sync/put') {
+        const d = String(data.data || ''); if (!d || d.length > 1_900_000) return json(req, { ok: false, error: 'слишком большой снимок' }, 413);
+        const t = Date.now(); await env.DB.prepare('INSERT OR REPLACE INTO sy (uid,t,data) VALUES (?,?,?)').bind(uid, t, d).run();
+        return json(req, { ok: true, t, size: d.length });
+      }
+      const r = await env.DB.prepare(url.pathname === '/sync/get' ? 'SELECT t,data FROM sy WHERE uid=?' : 'SELECT t,length(data) AS size FROM sy WHERE uid=?').bind(uid).first();
+      return json(req, r ? { ok: true, ...r } : { ok: true, none: true });
+    }
+
+    // Турнир призраков: общий рейтинг друзей
+    if (url.pathname === '/gt/push' || url.pathname === '/gt/board') {
+      if (!(await dbInit(env))) return json(req, { ok: false, error: 'нет базы D1 (привязка DB)' });
+      if (url.pathname === '/gt/push') {
+        const g = Array.isArray(data.g) ? data.g.slice(0, 12).map((x) => ({ id: String(x.id || '').slice(0, 12), n: String(x.n || '').slice(0, 24), ic: String(x.ic || '').slice(0, 4), c: +x.c || 0, w: +x.w || 0, pf: +x.pf || 0, s: +x.s || 0 })) : [];
+        const n = (String(data.name || '') || [a.first_name, a.last_name].filter(Boolean).join(' ')).slice(0, 32);
+        await env.DB.prepare('INSERT OR REPLACE INTO gb (uid,n,t,data) VALUES (?,?,?,?)').bind(String(a.id), n, Date.now(), JSON.stringify(g)).run();
+        return json(req, { ok: true });
+      }
+      const { results } = await env.DB.prepare('SELECT uid,n,t,data FROM gb WHERE t>? ORDER BY t DESC LIMIT 300').bind(Date.now() - 3 * 864e5).all();
+      return json(req, { ok: true, me: String(a.id), board: (results || []).map((r) => { let g = []; try { g = JSON.parse(r.data); } catch {} return { uid: r.uid, n: r.n, t: r.t, g }; }) });
+    }
+
+    if (url.pathname === '/login') {
+      await notifyOwnerOnce(env, a, 'site');
+      return json(req, { ok: true });
+    }
+
+    // Время в скринере для уровней профиля (считает сервер, чтобы нельзя было накрутить)
+    if (url.pathname === '/xp') {
+      if (!env.KV) return json(req, { ok: false, error: 'нет хранилища' });
+      const key = 'xp:' + a.id, now = Date.now();
+      let v = { s: 0, lt: 0 };
+      try { v = JSON.parse((await env.KV.get(key)) || '{}'); v.s = v.s || 0; v.lt = v.lt || 0; } catch {}
+      let add = Math.max(0, Math.min(630, Number(data.add) || 0));
+      if (v.lt) add = Math.min(add, Math.max(0, (now - v.lt) / 1000 + 5));
+      const pf = data.pf && typeof data.pf === 'object' ? data.pf : null;
+      if (add > 0 || !v.lt || pf) {
+        v.s = Math.round(v.s + add); v.lt = now;
+        const n = [a.first_name, a.last_name].filter(Boolean).join(' ').slice(0, 40);
+        v.n = n;
+        if (pf) {
+          const num = (x, m) => Math.max(0, Math.min(m, Math.round(Number(x) || 0)));
+          const gfr = Number(pf.fr) > 100 && Array.isArray(v.gf) && v.gf.includes(Number(pf.fr)) ? Number(pf.fr) : num(pf.fr, 100);
+          v.pf = { fr: gfr, ti: num(pf.ti, 100), bn: num(pf.bn, 100), un: String(a.username || '').slice(0, 40), ph: String(a.photo_url || '').slice(0, 300),
+            ach: Array.isArray(pf.ach) ? pf.ach.slice(0, 60).map((x) => String(x).slice(0, 12)) : [], coins: num(pf.coins, 100000), streak: num(pf.streak, 10000),
+            st: Object.fromEntries(['imp', 'pd', 'ps', 'rb', 'al', 'den'].map((k) => [k, num(pf.st && pf.st[k], 1e7)])) };
+        }
+        const P = v.pf || {};
+        await env.KV.put(key, JSON.stringify(v), { metadata: { s: v.s, n, fr: P.fr || 0, ti: P.ti || 0, ph: (P.ph || '').slice(0, 300) } });
+      }
+      return json(req, { ok: true, sec: v.s, gf: Array.isArray(v.gf) ? v.gf : [], own: String(a.id) === String(env.OWNER_ID || '').trim() });
+    }
+
+    if (url.pathname.startsWith('/game/')) return json(req, await gGame(env, url, data, a));
+    if (url.pathname === '/notify') {
+      if (!data.text) return json(req, { ok: false, error: 'нет текста' }, 400);
+      const p = await getPrefs(env, a.id), k = data.kind;
+      if (k !== 'test') {
+        if (p.pause) return json(req, { ok: true, skipped: 'pause' });
+        if (k && p[k] === 0) return json(req, { ok: true, skipped: k });
+        if (p.quiet && isQuietNow()) return json(req, { ok: true, skipped: 'quiet' });
+      }
+      if (k !== 'test') await alSave(env, a.id, k, data.text, data.kb);
+      if (k !== 'test' && p.msg === 0) return json(req, { ok: true, skipped: 'app-only' });
+      let r = null;
+      if (data.img) { try { r = await sendPhoto(env, a.id, data.img, data.cap || data.text, data.kb); } catch (e) { r = null; } }
+      if (!r || !r.ok) r = await send(env, a.id, data.text, data.kb);
+      return json(req, { ok: !!r.ok, error: r.ok ? undefined : r.description });
+    }
+
+    return json(req, { ok: false, error: 'not found' }, 404);
+  },
+};
