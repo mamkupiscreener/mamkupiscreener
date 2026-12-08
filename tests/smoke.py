@@ -39,6 +39,13 @@ CASES = [
         d.h=[];for(let i=45;i>=0;i--)d.h.push([now-i*4000,100*(1+(45-i)*.0006)]);d.p=d.h[d.h.length-1][1];d.tps=3;delete PMF[d.s];pmFastChk(d,now);await new Promise(r=>setTimeout(r,50));window.pmDeep=old;return hit===1||'проверок: '+hit})()"""),
     ('Журнал Telegram пишет причину', """(async()=>{const on=cfg.tgOn;cfg.tgOn=false;await tgSend('тест журнала');cfg.tgOn=on;const x=TGL[0];return (x&&!x.ok&&/выключено/.test(x.why))||JSON.stringify(x)})()"""),
     ('Подсказка над лучом кита', None),
+    ('Дневник Пампера и график сделки', """(async()=>{GTS.pump.pos=[];GTS.pump.hist=[];pmGt({s:'ADAUSDT',st:'run',sc:66,c15:3,rv:2.2},D.ADAUSDT);const d=D.ADAUSDT,p0=d.p;d.p=p0*1.2;gtTick();d.p=p0;
+        if(GTS.pump.hist.length!==1)return 'сделка не закрылась';cfg.ghTab='gt';ghShow(true);gtOpenRow='pump';ghRender();const row=document.querySelector('[data-gtj] [data-ghm]');if(!row)return 'нет строки в дневнике';
+        row.click();await new Promise(r=>setTimeout(r,800));const M=document.getElementById('ghm');const ok=M&&!M.hidden;try{ghMClose()}catch(e){}ghShow(false);return ok||'график сделки не открылся'})()"""),
+    ('Лента алертов и «только сильные»', """(()=>{arch('imp','SOLUSDT','тест ленты',1);feedToggle(true);const n1=document.querySelectorAll('#feedp .fr').length;cfg.strong=true;let shown=0;const T=$('toasts');T.innerHTML='';
+        window._gv=ghVerdict;ghVerdict=()=>({v:-1,t:'x'});toast('слабый',D.SOLUSDT?'SOLUSDT':null,1000,{src:'imp',dir:1});shown=T.children.length;ghVerdict=window._gv;cfg.strong=false;feedToggle(false);
+        return (n1>=1&&shown===0)||('строк '+n1+', слабый показан '+shown)})()"""),
+    ('Режим для новичков прячет вкладки', """(()=>{cfg.easy=true;easyApply();const b=document.querySelector('#views [data-v=dmap]'),hid=!b||getComputedStyle(b).display==='none',ch=getComputedStyle(document.querySelector('#views [data-v=chart]')).display!=='none';cfg.easy=false;easyApply();return (hid&&ch)||('dmap скрыт '+hid+', график виден '+ch)})()"""),
     ('Список: нижние строки обновляются после прокрутки', """(()=>{const L=$('list');L._rh=26;const s=vis[vis.length-1],tr=RW[s],h0=tr._h;D[s].p*=1.37;D[s].ch=(D[s].ch||0)+0.01;render();const same=tr._h===h0;
         L.scrollTop=L.scrollHeight;render();const ch=tr._h!==h0;L.scrollTop=0;return ch||('после прокрутки не обновилась'+(same?'':' (обновилась ещё до прокрутки)'))})()"""),
     ('Пыль китов не считается', """(()=>{const src=whPoll.toString();return src.includes('positionValue)<1e4')||'фильтр пыли пропал'})()"""),
