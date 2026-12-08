@@ -39,6 +39,7 @@ CASES = [
         d.h=[];for(let i=45;i>=0;i--)d.h.push([now-i*4000,100*(1+(45-i)*.0006)]);d.p=d.h[d.h.length-1][1];d.tps=3;delete PMF[d.s];pmFastChk(d,now);await new Promise(r=>setTimeout(r,50));window.pmDeep=old;return hit===1||'проверок: '+hit})()"""),
     ('Журнал Telegram пишет причину', """(async()=>{const on=cfg.tgOn;cfg.tgOn=false;await tgSend('тест журнала');cfg.tgOn=on;const x=TGL[0];return (x&&!x.ok&&/выключено/.test(x.why))||JSON.stringify(x)})()"""),
     ('Подсказка над лучом кита', None),
+    ('Спреда BingX нет', """(()=>!document.querySelector('[data-v=spread],[data-rv=spread]')||'вкладка осталась')()"""),
     ('Обучение: сливающий сигнал не берётся, каждый 4-й — разведка', """(()=>{cfg.ghMode='smart';cfg.ghLearn=true;GH.pos=[];GH.hist=[];GHL.cnt={};GHL.skip=[];const now=Date.now();
         for(let i=0;i<16;i++)GH.hist.push({id:'L'+i,src:'rb',dir:-1,s:'BTCUSDT',t:now-i*36e5-6e4,t1:now-i*36e5,r:-.6,sl:.8,pk:.1,mn:-.8});
         const S=['ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT'];S.forEach(s=>ghOpen('rb',s,-1,'тест',60));const n=GH.pos.length,sc=GH.pos.filter(p=>p.sc).length,sk=GHL.skip.length;GH.pos=[];GH.hist=[];
