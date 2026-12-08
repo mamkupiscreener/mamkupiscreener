@@ -39,6 +39,9 @@ CASES = [
         d.h=[];for(let i=45;i>=0;i--)d.h.push([now-i*4000,100*(1+(45-i)*.0006)]);d.p=d.h[d.h.length-1][1];d.tps=3;delete PMF[d.s];pmFastChk(d,now);await new Promise(r=>setTimeout(r,50));window.pmDeep=old;return hit===1||'проверок: '+hit})()"""),
     ('Журнал Telegram пишет причину', """(async()=>{const on=cfg.tgOn;cfg.tgOn=false;await tgSend('тест журнала');cfg.tgOn=on;const x=TGL[0];return (x&&!x.ok&&/выключено/.test(x.why))||JSON.stringify(x)})()"""),
     ('Подсказка над лучом кита', None),
+    ('Метки роботов не спамят график', """(()=>{cfg.rbMk=true;cfg.rbOn=true;cfg.rbConf=50;const now=Date.now(),old=[...RB.entries()];RB.clear();
+        for(let r=0;r<12;r++){const tr=[];for(let i=0;i<40;i++)tr.push({t:now-(60-r*3-i)*6e4,p:100,u:500});RB.set('t'+r,{id:'t'+r,s:sel,side:r%2?'BUY':'SELL',type:'buyer',conf:80,tr,ex:'bf',q:1,usd:500})}
+        marks();const n=cs.markers().filter(m=>/🤖/.test(m.text||'')).length;RB.clear();old.forEach(([k,v])=>RB.set(k,v));marks();return (n>0&&n<=12)||('меток '+n)})()"""),
     ('Спреда BingX нет', """(()=>!document.querySelector('[data-v=spread],[data-rv=spread]')||'вкладка осталась')()"""),
     ('Обучение: сливающий сигнал не берётся, каждый 4-й — разведка', """(()=>{cfg.ghMode='smart';cfg.ghLearn=true;GH.pos=[];GH.hist=[];GHL.cnt={};GHL.skip=[];const now=Date.now();
         for(let i=0;i<16;i++)GH.hist.push({id:'L'+i,src:'rb',dir:-1,s:'BTCUSDT',t:now-i*36e5-6e4,t1:now-i*36e5,r:-.6,sl:.8,pk:.1,mn:-.8});
