@@ -101,7 +101,7 @@ async def main():
             await pg.goto(f'http://localhost:{PORT}/'); await pg.wait_for_timeout(4000)
             await pg.evaluate("document.querySelectorAll('#news').forEach(e=>e.remove())")
             await pg.evaluate("window.alert=()=>{};window.confirm=()=>false;window.prompt=()=>null;document.querySelectorAll('#news').forEach(e=>e.remove());window.open=()=>null")
-            views=['chart','grid','mtf','dmap','arb','robots','dos','pump','ghost','chain','archive']
+            views=['chart','radar','grid','mtf','dmap','arb','robots','dos','pump','ghost','chain','archive']
             report=[]
             async def sweep(label,root_sel):
                 n0=len(errs)
@@ -116,7 +116,7 @@ async def main():
                     await pg.evaluate(f"setView('{v}')");await pg.wait_for_timeout(1200)
                 except Exception as e:
                     errs.append(f'setView {v}: {e}'); continue
-                root={'chart':'#cw','grid':'#cw','mtf':'#cw','dmap':'#cw','arb':'#abv','robots':'#rbv','dos':'#dosv','pump':'#pmv','ghost':'#ghv','chain':'#ocv','archive':'#arv'}[v]
+                root={'radar':'#rdv','chart':'#cw','grid':'#cw','mtf':'#cw','dmap':'#cw','arb':'#abv','robots':'#rbv','dos':'#dosv','pump':'#pmv','ghost':'#ghv','chain':'#ocv','archive':'#arv'}[v]
                 await sweep('вкладка '+v,root)
                 if v=='ghost':
                     for tb in ['deals','gt','arb','stat']:

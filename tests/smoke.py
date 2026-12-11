@@ -25,7 +25,7 @@ def kl(n, iv, seed):
 CASES = [
     ('Список монет заполнен', "document.querySelectorAll('#tb tr[data-s]').length>=5||'строк: '+document.querySelectorAll('#tb tr[data-s]').length"),
     ('График нарисован', "(()=>{try{return cs.data().length>50||'свечей: '+cs.data().length}catch(e){return e.message}})()"),
-    ('Вкладки открываются', """(()=>{const F=['ghShow','pmShow','rbShow','ocShow','dosShow','arShow','abShow','spxShow'],bad=[];try{wbShow(Object.keys(WEB)[0]);wbShow('')}catch(e){bad.push('wbShow: '+e.message)}
+    ('Вкладки открываются', """(()=>{const F=['rdShow','ghShow','pmShow','rbShow','ocShow','dosShow','arShow','abShow','spxShow'],bad=[];try{wbShow(Object.keys(WEB)[0]);wbShow('')}catch(e){bad.push('wbShow: '+e.message)}
         for(const f of F){if(typeof window[f]!=='function'){bad.push(f+' нет');continue}try{window[f](true);window[f](false)}catch(e){bad.push(f+': '+e.message)}}return bad.length?bad.join('; '):true})()"""),
     ('Призрак: вход и выход по тейку', """(()=>{cfg.ghOff=false;cfg.ghMode='fix';GH.pos=[];GH.hist=[];const d=D.SOLUSDT,p0=d.p;ghOpen('imp','SOLUSDT',1,'тест',60);const p=GH.pos[0];if(!p)return 'не вошёл';
         d.p=p0*(1+(p.tp||1)*2/100);ghTick();d.p=p0;return GH.hist.length===1&&GH.hist[0].r>0||'не закрылся в плюс: '+JSON.stringify({p:{tp:p.tp,sl:p.sl,stop:p.stop,done:p.done,mode:cfg.ghMode},h:GH.hist.map(x=>x.r),n:GH.pos.length})})()"""),
@@ -39,6 +39,9 @@ CASES = [
         d.h=[];for(let i=45;i>=0;i--)d.h.push([now-i*4000,100*(1+(45-i)*.0006)]);d.p=d.h[d.h.length-1][1];d.tps=3;delete PMF[d.s];pmFastChk(d,now);await new Promise(r=>setTimeout(r,50));window.pmDeep=old;return hit===1||'проверок: '+hit})()"""),
     ('Журнал Telegram пишет причину', """(async()=>{const on=cfg.tgOn;cfg.tgOn=false;await tgSend('тест журнала');cfg.tgOn=on;const x=TGL[0];return (x&&!x.ok&&/выключено/.test(x.why))||JSON.stringify(x)})()"""),
     ('Подсказка над лучом кита', None),
+    ('Радар: горячая монета сверху, клик открывает график', """(async()=>{const d=D.XRPUSDT,now=Date.now();d.h=[];for(let i=300;i>=0;i-=4)d.h.push([now-i*1000,100*(1+(300-i)/300*.04)]);d.p=d.h[d.h.length-1][1];d.tps=4;
+        arch('imp','XRPUSDT','Импульс ▲ 4%',1);setView('radar');await new Promise(r=>setTimeout(r,300));const first=document.querySelector('#rdv tr[data-rd]');if(!first)return 'нет строк';const top=first.dataset.rd;
+        first.click();await new Promise(r=>setTimeout(r,300));const ok=top==='XRPUSDT'&&sel==='XRPUSDT'&&!cfg.rdView;return ok||('сверху '+top+', выбрана '+sel+', радар '+cfg.rdView)})()"""),
     ('Переполнение памяти не теряет настройки и турнир', """(()=>{const big='x'.repeat(1e5);let k=0;try{for(;k<60;k++)localStorage.setItem('fill'+k,big)}catch(e){}for(let i=0;i<5;i++)localStorage.removeItem('fill'+(--k));
         const ev=[{t:1,p:1,k:'in',x:'y'.repeat(300)}];for(const g in GTS){GTS[g].hist=[];for(let i=0;i<1500;i++)GTS[g].hist.push({id:g+i,s:'BTCUSDT',src:'imp',dir:1,t:1,t1:2,r:.1,ex:'тейк',why:'z'.repeat(80),ev})}
         gtSave();const saved=(JSON.parse(localStorage.getItem('ghT')||'{}').scalp||{hist:[]}).hist.length;cfg._probe=Date.now();save();const okc=JSON.parse(localStorage.getItem('cfg')).probe!==undefined||JSON.parse(localStorage.getItem('cfg'))._probe===cfg._probe;
