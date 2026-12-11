@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 24;
+const VERSION = 25;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -613,7 +613,7 @@ async function qcCard(d, W = 640, dpr = 2) {
   const H = cardH(d);
   const chart = `{type:'line',data:{labels:[0,1],datasets:[{data:[0,0],borderColor:'rgba(0,0,0,0)',backgroundColor:'rgba(0,0,0,0)',pointRadius:0,fill:false}]},options:{legend:{display:false},tooltips:{enabled:false},animation:false,events:[],layout:{padding:0},scales:{xAxes:[{display:false}],yAxes:[{display:false}]}},plugins:[{afterDraw:function(c){var g=c.ctx;g.save();(${MK_DRAW})(g,c.width,c.height,${JSON.stringify(d)});g.restore();}}]}`;
   const r = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#0d0e11', width: W, height: H, devicePixelRatio: dpr, format: 'png', chart }) });
-  const ct = r.headers.get('content-type') || ''; if (!r.ok || !ct.includes('image')) return { err: 'qc ' + r.status + ' ' + ct };
+  const ct = r.headers.get('content-type') || ''; if (!r.ok || !ct.includes('image')) return { err: 'qc ' + r.status + ' ' + (r.headers.get('x-quickchart-error') || ct).slice(0, 300) };
   const b = new Uint8Array(await r.arrayBuffer()); return b.length < 15000 ? { err: 'пустая карточка ' + b.length } : { png: b };
 }
 async function srvCardNew(x, ex, fmtP) { const d = await srvCardData(x, ex, fmtP); if (!d) return { err: 'нет данных для карточки' }; const c = await qcCard(d); if (c.png) c.mode = 'pump'; return c; }
@@ -621,7 +621,10 @@ async function srvScan(env) {
   if (!env.DB || !env.KV) return;
   await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS px (m INTEGER PRIMARY KEY, ex TEXT, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvd (k TEXT PRIMARY KEY, t INTEGER)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvlog (t INTEGER, s TEXT, ok INTEGER, info TEXT)')]);
   const T = await srvTickers(); if (!T) return;
-  try { if ((await env.KV.get('cardTest')) !== String(VERSION)) { await env.KV.put('cardTest', String(VERSION)); const top = T.L.filter((r) => r[2] > 0).sort((a, b) => b[2] - a[2])[3]; if (top) { const x = { k: 'pd', s: top[0], p: top[1], c1: 0.2, c5: 1.1, c15: 3.2, rv: 2.5 }; const c = await srvCardNew(x, T.ex, String(top[1])).catch((e) => ({ err: String(e && e.message || e) })); await srvLog(env, 'TEST:' + top[0], !!c.png, c.err || c.mode + ' png ' + c.png.length); } } } catch {}
+  try { if ((await env.KV.get('cardTest')) !== String(VERSION)) { await env.KV.put('cardTest', String(VERSION)); const top = T.L.filter((r) => r[2] > 0).sort((a, b) => b[2] - a[2])[3]; if (top) { const x = { k: 'pd', s: top[0], p: top[1], c1: 0.2, c5: 1.1, c15: 3.2, rv: 2.5 }; const c = await srvCardNew(x, T.ex, String(top[1])).catch((e) => ({ err: String(e && e.message || e) })); await srvLog(env, 'TEST:' + top[0], !!c.png, c.err || c.mode + ' png ' + c.png.length);
+        const mini = "{type:'line',data:{labels:[0,1],datasets:[{data:[0,1]}]},options:{legend:{display:false}},plugins:[{afterDraw:function(c){var g=c.ctx;g.fillStyle='#f00';g.fillRect(0,0,c.width/2,c.height/2);}}]}";
+        const r2 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', width: 300, height: 200, format: 'png', chart: mini }) });
+        await srvLog(env, 'TESTMINI', r2.ok ? 1 : 0, r2.status + ' ' + (r2.headers.get('x-quickchart-error') || r2.headers.get('content-type') || '').slice(0, 300) + ' ' + (await r2.arrayBuffer()).byteLength); } } } catch {}
   const m = Math.floor(Date.now() / 60e3), cur = {};
   for (const [s, p, v] of T.L) if (p > 0 && v >= SRV.minVol) cur[s] = [p, v];
   await env.DB.prepare('INSERT OR REPLACE INTO px (m,ex,data) VALUES (?,?,?)').bind(m, T.ex, JSON.stringify(cur)).run();
