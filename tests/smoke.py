@@ -56,7 +56,7 @@ CASES = [
         return (n1>=3&&n===n1&&t===1&&WT.n()<400)||('тиков '+n1+'→'+n+', таймаут '+t+', живых '+WT.n())})()"""),
     ('Плавный зум колесом', """(async()=>{setView('chart');const ts=chart.timeScale(),r0=ts.getVisibleLogicalRange(),w0=r0.to-r0.from,el=$('chart'),cv=el.querySelector('canvas'),rc=el.getBoundingClientRect();
         cv.dispatchEvent(new WheelEvent('wheel',{deltaY:200,clientX:rc.left+rc.width/2,clientY:rc.top+rc.height/2,bubbles:true,cancelable:true}));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-        const r1=ts.getVisibleLogicalRange(),w1=r1.to-r1.from;await new Promise(r=>WT.native.setTimeout(r,900));const r2=ts.getVisibleLogicalRange(),w2=r2.to-r2.from,want=w0*Math.exp(200*.0018);ts.setVisibleLogicalRange(r0);
+        const r1=ts.getVisibleLogicalRange(),w1=r1.to-r1.from;await new Promise(r=>WT.native.setTimeout(r,1300));const r2=ts.getVisibleLogicalRange(),w2=r2.to-r2.from,want=w0*Math.exp(200*zoomPar().k);ts.setVisibleLogicalRange(r0);
         return (w1>w0&&w1<w2-0.5&&Math.abs(w2/want-1)<.12)||('ширина '+w0.toFixed(1)+' → '+w1.toFixed(1)+' → '+w2.toFixed(1)+', ждали '+want.toFixed(1))})()"""),
     ('Стрелка «Всё о монете» в углу шкал', """(()=>{setView('chart');cigoPos();const g=$('cigo'),C=$('chart').getBoundingClientRect(),r=g.getBoundingClientRect(),pw=chart.priceScale('right').width(),th=chart.timeScale().height();
         const inX=r.left>=C.right-pw-1&&r.right<=C.right+1,inY=r.top>=C.bottom-th-1&&r.bottom<=C.bottom+1;return (inX&&inY)||('стрелка '+JSON.stringify([r.left,r.top,r.right,r.bottom])+' угол '+JSON.stringify([C.right-pw,C.bottom-th,C.right,C.bottom]))})()"""),
