@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 21;
+const VERSION = 22;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -81,7 +81,7 @@ async function verify(auth, token) {
 // ---------- настройки пользователей (KV) ----------
 async function getPrefs(env, id) {
   if (!env.KV) return { ...DEF };
-  try { return { ...DEF, ...(JSON.parse((await env.KV.get('u:' + id)) || '{}')) }; } catch { return { ...DEF }; }
+  try { return { ...DEF, ...(JSON.parse((await env.KV.get('u:' + id)) || '{}')), msg: 1 }; } catch { return { ...DEF }; }
 }
 async function setPrefs(env, id, p) { if (env.KV) await env.KV.put('u:' + id, JSON.stringify(p)); }
 
@@ -696,7 +696,6 @@ export default {
         if (p.quiet && isQuietNow()) return json(req, { ok: true, skipped: 'quiet' });
       }
       if (k !== 'test') await alSave(env, a.id, k, data.text, data.kb);
-      if (k !== 'test' && p.msg === 0) return json(req, { ok: true, skipped: 'app-only' });
       let r = null;
       if (data.img) { try { r = await sendPhoto(env, a.id, data.img, data.cap || data.text, data.kb); } catch (e) { r = null; } }
       if (!r || !r.ok) r = await send(env, a.id, data.text, data.kb);

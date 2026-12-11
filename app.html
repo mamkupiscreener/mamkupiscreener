@@ -62,7 +62,7 @@ setInterval(poll,4000);poll();setInterval(()=>document.querySelectorAll('.tm[dat
 $('ch').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;flt=b.dataset.f;localStorage.setItem('flt',flt);try{W.HapticFeedback.selectionChanged()}catch(_){}render()};
 $('ls').onclick=e=>{const a=e.target.closest('[data-u]');if(!a)return;e.preventDefault();try{W.openLink(a.dataset.u)}catch(_){open(a.dataset.u,'_blank')}};
 $('nw').onclick=()=>{scrollTo({top:0,behavior:'smooth'});$('nw').hidden=true};addEventListener('scroll',()=>{if(scrollY<100)$('nw').hidden=true});
-function sheet(){const rows=[['msg','💬 Дублировать в чат','Если выключить — алерты будут только здесь, без сообщений в чате'],...(kinds.length?kinds:Object.keys(KN).map(k=>[k,KN[k][0]+' '+KN[k][1]])).map(k=>[k[0],k[1],'']),['quiet','🌙 Тихий режим','Ночью без уведомлений'],['pause','⏸ Пауза на всё','']];
+function sheet(){const rows=[...(kinds.length?kinds:Object.keys(KN).map(k=>[k,KN[k][0]+' '+KN[k][1]])).map(k=>[k[0],k[1],'']),['quiet','🌙 Тихий режим','Ночью без уведомлений'],['pause','⏸ Пауза на всё','']];
  $('sl').innerHTML=rows.map(([k,n,s])=>`<div class="rw" data-k="${k}"><div>${esc(n)}${s?`<small>${esc(s)}</small>`:''}</div><div class="sw ${(k==='msg'?prefs.msg!==0:!!prefs[k])?'on':''}"></div></div>`).join('');$('sh').hidden=false}
 $('bset').onclick=sheet;$('sh').onclick=async e=>{if(e.target.id==='sh'){$('sh').hidden=true;return}const r=e.target.closest('[data-k]');if(!r)return;const k=r.dataset.k,cur=k==='msg'?prefs.msg!==0:!!prefs[k];prefs[k]=cur?0:1;r.querySelector('.sw').classList.toggle('on',!cur);try{W.HapticFeedback.impactOccurred('light')}catch(_){}try{const x=await api('/app/prefs',{prefs:{[k]:prefs[k]}});if(x.prefs)prefs=x.prefs}catch(_){}};
 </script></body></html>
