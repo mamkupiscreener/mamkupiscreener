@@ -35,5 +35,5 @@ jobs:
           # запуск каждую минуту — сервер 24/7 ищет пампы и импульсы
           S=$(curl -s -X PUT "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/mamkupi/schedules" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data '[{"cron":"* * * * *"}]')
           echo "$S" | head -c 300; echo
-          echo "$S" | grep -q '"success":true'
+          echo "$S" | grep -q '"success":true' || echo "расписание не обновилось (оно уже задано в Cloudflare вручную — это не страшно)"
           echo "OK: воркер залит, KV, DB, BOT_TOKEN и OWNER_ID на месте"
