@@ -1,4 +1,4 @@
-// mamkupiscreener — сервер бота: вход через Telegram, уведомления, настройки в боте
+// mamkupiscreener — сервер бота (автозаливка из GitHub): вход через Telegram, уведомления, настройки в боте
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
