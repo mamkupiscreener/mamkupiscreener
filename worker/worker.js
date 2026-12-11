@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 27;
+const VERSION = 28;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -698,7 +698,9 @@ async function srvScan(env) {
   const T = await srvTickers(); if (!T) return;
   try { if ((await env.KV.get('cardTest')) !== String(VERSION)) { await env.KV.put('cardTest', String(VERSION)); const top = T.L.filter((r) => r[2] > 0).sort((a, b) => b[2] - a[2])[3]; if (top) { const x = { k: 'pd', s: top[0], p: top[1], c1: 0.2, c5: 1.1, c15: 3.2, rv: 2.5 }; const c = await srvCardNew(x, T.ex, String(top[1])).catch((e) => ({ err: String(e && e.message || e) })); await srvLog(env, 'TEST:' + top[0], !!c.png, c.err || c.mode + ' png ' + c.png.length);
         // та же карточка в SVG: по числу нарисованных букв видно, что QuickChart вывел все надписи
-        if (c.d) { const { H, chart } = qcCardCfg(c.d, 640); const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, format: 'svg', chart }) }); const sv = await r3.text(); await srvLog(env, 'TESTSVG', r3.ok ? 1 : 0, r3.status + ' bytes ' + sv.length + ' use ' + (sv.match(/<use/g) || []).length + ' text ' + (sv.match(/<text/g) || []).length + ' path ' + (sv.match(/<path/g) || []).length + ' MAMKUPI ' + sv.includes('MAMKUPI')); } } } } catch {}
+        if (c.d) { const { H, chart } = qcCardCfg(c.d, 640); const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, format: 'svg', chart }) }); const sv = await r3.text(), tg = {}; for (const m of sv.matchAll(/<([a-zA-Z]+)/g)) tg[m[1]] = (tg[m[1]] || 0) + 1; await srvLog(env, 'TESTSVG', r3.ok ? 1 : 0, r3.status + ' bytes ' + sv.length + ' ' + JSON.stringify(tg).slice(0, 200));
+          // без надписей: если размер почти тот же — надписи QuickChart не рисует
+          chart.data.datasets = chart.data.datasets.filter((x) => x.xAxisID === 'xs'); const r4 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, devicePixelRatio: 2, format: 'png', chart }) }); await srvLog(env, 'TESTNOLAB', r4.ok ? 1 : 0, r4.status + ' png ' + (await r4.arrayBuffer()).byteLength); } } } } catch {}
   const m = Math.floor(Date.now() / 60e3), cur = {};
   for (const [s, p, v] of T.L) if (p > 0 && v >= SRV.minVol) cur[s] = [p, v];
   await env.DB.prepare('INSERT OR REPLACE INTO px (m,ex,data) VALUES (?,?,?)').bind(m, T.ex, JSON.stringify(cur)).run();
