@@ -1040,15 +1040,14 @@ function tgStrip(s){return String(s).replace(/<[^>]+>/g,'').replace(/&lt;/g,'<')
 // mamkupi: карточка алерта для Telegram в стиле карточек вкладки «Пампы». Чистый Canvas 2D, без внешних библиотек —
 // один и тот же код рисует карточку в браузере (скринер) и на сервере (QuickChart, плагин Chart.js).
 function mkCardDraw(g, W, H, d) {
-  var FF = d.ff || 'Inter, "Segoe UI", "DejaVu Sans", sans-serif', P = 22, R = 20;
+  var FF = d.ff || 'Inter, "Segoe UI", "DejaVu Sans", sans-serif', P = d.bleed ? 24 : 22, R = d.bleed ? 0 : 20;
   var rr = function (x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   var fit = function (t, w) { t = String(t); if (g.measureText(t).width <= w) return t; while (t.length > 1 && g.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; };
   var wrap = function (t, w, max) { var words = String(t).split(' '), out = [], cur = ''; for (var i = 0; i < words.length; i++) { var s = cur ? cur + ' ' + words[i] : words[i]; if (g.measureText(s).width > w && cur) { out.push(cur); cur = words[i]; } else cur = s; } if (cur) out.push(cur); if (out.length > max) { out = out.slice(0, max); out[max - 1] = fit(out[max - 1] + ' …', w); } return out; };
   // фон и сама карточка
-  g.fillStyle = '#0d0e11'; g.fillRect(0, 0, W, H);
-  var cx = 14, cy = 14, cw = W - 28, ch = H - 28;
-  g.fillStyle = '#17181d'; rr(cx, cy, cw, ch, R); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1.5; rr(cx + .75, cy + .75, cw - 1.5, ch - 1.5, R); g.stroke();
+  g.fillStyle = d.bleed ? '#17181d' : '#0d0e11'; g.fillRect(0, 0, W, H);
+  var m = d.bleed ? 0 : 14, cx = m, cy = m, cw = W - 2 * m, ch = H - 2 * m;
+  if (!d.bleed) { g.fillStyle = '#17181d'; rr(cx, cy, cw, ch, R); g.fill(); g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1.5; rr(cx + .75, cy + .75, cw - 1.5, ch - 1.5, R); g.stroke(); }
   if (d.accent) { g.save(); rr(cx, cy, cw, ch, R); g.clip(); g.fillStyle = d.accent; g.fillRect(cx, cy, 5, ch); g.restore(); }
   var x0 = cx + P, x1 = cx + cw - P, y = cy + P;
   // шапка: плашка стадии · монета · оценка
@@ -1121,8 +1120,8 @@ async function tgImg(t,s,kind){const K0=await j(`${F}/fapi/v1/klines?symbol=${s}
  const gl=L.find(x=>x.startsWith('👻'));if(gl)lines.push({ic:'dot',c:/✅/.test(gl)?G:/❌/.test(gl)?Rd:'#e7b84a',t:clean(gl),max:2});
  const data={tag,coin,badge,spark:k.slice(-90).map(x=>x.c),sparkCol:dir<0?Rd:dir>0?G:'#9a9488',sparkFill:dir<0?'rgba(246,70,93,0.2)':dir>0?'rgba(61,220,151,0.2)':'rgba(154,148,136,0.25)',sparkLbl:pc(c15),sparkSub:'· 15м',sparkLblC:cc(c15),price:String(+last.toPrecision(6)),
   tiles:[['1ч',pc(c1h),cc(c1h)],['4ч',pc(c4h),cc(c4h)],['Объём',rv!=null?'×'+rv.toFixed(1):'–'],['Покупки',buy!=null?Math.round(buy)+'%':'–',buy==null?M:buy>=55?G:buy<45?Rd:'#ffffff'],['ОИ 1ч',pc(oi),cc(oi)],['Фандинг',d.fr!=null?(d.fr*100).toFixed(3)+'%':'–',d.fr!=null&&d.fr<0?Rd:M]],
-  lines:lines.slice(0,4),foot:new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · Binance Futures'};
- const W=640,c0=document.createElement('canvas');c0.width=W;c0.height=1400;const H=Math.ceil(mkCardDraw(c0.getContext('2d'),W,1400,data)+46);
+  lines:lines.slice(0,4),bleed:true,foot:new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · Binance Futures'};
+ const W=640,c0=document.createElement('canvas');c0.width=W;c0.height=1400;const H=Math.ceil(mkCardDraw(c0.getContext('2d'),W,1400,data)+36);
  const c=document.createElement('canvas');c.width=W*2;c.height=H*2;const g=c.getContext('2d');g.scale(2,2);mkCardDraw(g,W,H,data);return c.toDataURL('image/jpeg',.9)}
 // журнал доставки в Telegram: что отправилось, что нет и почему (последние 60, хранится в этом браузере)
 let TGL=[];try{TGL=JSON.parse(localStorage.getItem('tgl')||'[]')}catch(e){}
