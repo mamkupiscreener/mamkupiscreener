@@ -31,7 +31,7 @@ CASES = [
         d.p=p0*(1+(p.tp||1)*2/100);ghTick();d.p=p0;return GH.hist.length===1&&GH.hist[0].r>0||'не закрылся в плюс: '+JSON.stringify({p:{tp:p.tp,sl:p.sl,stop:p.stop,done:p.done,mode:cfg.ghMode},h:GH.hist.map(x=>x.r),n:GH.pos.length})})()"""),
     ('Призрак: частичное закрытие', """(()=>{cfg.ghMode='smart';cfg.ghPart=1;GH.pos=[];GH.hist=[];const d=D.ETHUSDT,p0=d.p;ghOpen('imp','ETHUSDT',1,'тест',60);const p=GH.pos[0];if(!p)return 'не вошёл';
         d.p=p0*(1+p.sl*1.05/100);ghTick();const ok=(p.rem??1)<1&&p.pt>=1;d.p=p0;GH.pos=[];return ok||'нет частичного: rem='+p.rem})()"""),
-    ('Турнир: Пампер берёт разгон', """(()=>{GTS.pump.pos=[];pmGt({s:'XRPUSDT',st:'run',sc:65,c15:3.1,rv:2.4},D.XRPUSDT);return GTS.pump.pos.length===1||'позиций: '+GTS.pump.pos.length})()"""),
+    ('Турнир: Пампер берёт разгон', """(()=>{GTS.pump.pos=[];pmGt({s:'XRPUSDT',st:'run',sc:65,c15:3.1,rv:2.4},D.XRPUSDT);const q=GTS.pump.pos[0];return (GTS.pump.pos.length===1&&q.sl===10&&q.tp===200)||('позиций '+GTS.pump.pos.length+', стоп '+(q&&q.sl)+', тейк '+(q&&q.tp))})()"""),
     ('Стрелка «разгон»: одна на памп', """(()=>{const K=[];let p=100;const add=(up,q,tb)=>{p*=up;K.push([K.length*3e5,0,p*1.001,p*.999,p,0,0,q,0,0,tb])};
         for(let i=0;i<200;i++)add(1,1000,500);for(let i=0;i<8;i++)add(1.015,4000,2600);for(let i=0;i<20;i++)add(.997,1000,450);for(let i=0;i<8;i++)add(1.015,5000,3000);for(let i=0;i<30;i++)add(1,1000,500);
         const a=pmRunCalc(K).length;for(let i=0;i<40;i++)add(.985,1000,400);for(let i=0;i<8;i++)add(1.02,6000,3500);const b=pmRunCalc(K).length;return (a===1&&b===2)||('догон '+a+', после возврата '+b)})()"""),
@@ -59,7 +59,7 @@ CASES = [
     ('Арбитраж: кривые цены и вечный спред отсекаются', """(()=>{const now=Date.now(),q=(a,b)=>({a,b}),mk=(bu,se,sp,age)=>({s:'SOLUSDT',sp,age,bu:{x:q(bu,bu*.999)},se:{x:q(se*1.001,se)},L:[{x:q(100,99.98)},{x:q(100.02,100)},{x:q(bu,bu*.999)},{x:q(se*1.001,se)}]});
         GH.ah=[];const good=ghArbSane(mk(99.6,100.3,.7,60000),now),bigsp=ghArbSane(mk(80,100,25,60000),now),old=ghArbSane(mk(99.6,100.3,.7,40*6e4),now);
         return (good&&!bigsp&&!old)||('норм '+good+', кривая '+bigsp+', вечный '+old)})()"""),
-    ('Дневник Пампера и график сделки', """(async()=>{GTS.pump.pos=[];GTS.pump.hist=[];pmGt({s:'ADAUSDT',st:'run',sc:66,c15:3,rv:2.2},D.ADAUSDT);const d=D.ADAUSDT,p0=d.p;d.p=p0*1.2;gtTick();d.p=p0;
+    ('Дневник Пампера и график сделки', """(async()=>{GTS.pump.pos=[];GTS.pump.hist=[];pmGt({s:'ADAUSDT',st:'run',sc:66,c15:3,rv:2.2},D.ADAUSDT);const d=D.ADAUSDT,p0=d.p;d.p=p0*.85;gtTick();d.p=p0;
         if(GTS.pump.hist.length!==1)return 'сделка не закрылась';cfg.ghTab='gt';ghShow(true);gtOpenRow='pump';ghRender();const row=document.querySelector('[data-gtj] [data-ghm]');if(!row)return 'нет строки в дневнике';
         row.click();await new Promise(r=>setTimeout(r,800));const M=document.getElementById('ghm');const ok=M&&!M.hidden;try{ghMClose()}catch(e){}ghShow(false);return ok||'график сделки не открылся'})()"""),
     ('Лента алертов и «только сильные»', """(()=>{arch('imp','SOLUSDT','тест ленты',1);feedToggle(true);const n1=document.querySelectorAll('#feedp .fr').length;cfg.strong=true;let shown=0;const T=$('toasts');T.innerHTML='';
