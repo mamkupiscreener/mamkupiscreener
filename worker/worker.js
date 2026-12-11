@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 22;
+const VERSION = 23;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -489,14 +489,79 @@ async function srvTickers() {
   try { const r = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'OKX', L: a.filter((x) => x.instId.endsWith('-USDT-SWAP')).map((x) => [x.instId.replace('-USDT-SWAP', 'USDT'), +x.last, +x.volCcy24h * +x.last]) }; } } catch {}
   return null;
 }
+
+// ---------- карточки для алертов сервера 24/7: картинка с графиком за 1.5 часа, как у алертов из скринера ----------
+// Картинку рисует QuickChart (обычный Chart.js 2.9.4, свечи — «плавающими» столбиками); если не вышло — уходит текстом, как раньше
+// конфиг карточки для QuickChart: обычный Chart.js 2.9.4 (версия по умолчанию в QuickChart), свечи — «плавающими» столбиками
+function srvCardCfg(K, line1, line2, tzOff) {
+  const up = '#2ebd85', dn = '#f6465d';
+  const lab = K.map((k) => { const d = new Date(k.t + tzOff); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); });
+  const col = K.map((k) => (k.c >= k.o ? up : dn));
+  const lo = Math.min(...K.map((k) => k.l)), hi = Math.max(...K.map((k) => k.h)), span = hi - lo || hi * 0.004;
+  const dec = Math.max(2, Math.min(8, 4 - Math.floor(Math.log10(Math.max(1e-9, hi))))), r = (v) => +v.toFixed(dec);
+  const vmax = Math.max(...K.map((k) => k.v || 0), 1);
+  const grid = { color: 'rgba(255,255,255,0.06)', zeroLineColor: 'rgba(255,255,255,0.06)', drawBorder: false };
+  return {
+    type: 'bar',
+    data: {
+      labels: lab,
+      datasets: [
+        { yAxisID: 'p', data: K.map((k) => [r(k.l), r(k.h)]), backgroundColor: col, barThickness: 1.4, order: 2 },
+        { yAxisID: 'p', data: K.map((k) => { const a = Math.min(k.o, k.c), b = Math.max(k.o, k.c); return [r(a), r(Math.max(b, a + span * 0.004))]; }), backgroundColor: col, barThickness: 5, order: 1 },
+        { yAxisID: 'v', data: K.map((k) => k.v || 0), backgroundColor: K.map((k) => (k.c >= k.o ? 'rgba(46,189,133,0.28)' : 'rgba(246,70,93,0.28)')), barThickness: 5, order: 3 },
+      ],
+    },
+    options: {
+      legend: { display: false }, animation: { duration: 0 }, tooltips: { enabled: false },
+      title: { display: true, text: [line1, line2], fontColor: '#e9ebf0', fontSize: 18, fontStyle: 'bold', padding: 14, lineHeight: 1.4 },
+      layout: { padding: { left: 12, right: 6, top: 6, bottom: 4 } },
+      scales: {
+        xAxes: [{ stacked: true, gridLines: grid, ticks: { fontColor: '#8a90a0', fontSize: 12, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 } }],
+        yAxes: [
+          { id: 'p', position: 'right', gridLines: grid, ticks: { fontColor: '#8a90a0', fontSize: 12, suggestedMin: r(lo - span * 0.35), suggestedMax: r(hi + span * 0.04), maxTicksLimit: 6 } },
+          { id: 'v', display: false, ticks: { min: 0, max: vmax * 4 } },
+        ],
+      },
+    },
+  };
+}
+
+function berlinOff() { try { const d = new Date(), s = d.toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }); return Date.parse(s.replace(' ', 'T') + 'Z') - Math.floor(d.getTime() / 1000) * 1000; } catch { return 3600e3; } }
+async function srvKlines(ex, s) {
+  const get = {
+    Binance: async () => { const a = await (await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${s}&interval=1m&limit=90`)).json(); return a.map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[7] })); },
+    Bybit: async () => { const j = await (await fetch(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${s}&interval=1&limit=90`)).json(); return (j.result.list || []).map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[6] })).reverse(); },
+    OKX: async () => { const j = await (await fetch(`https://www.okx.com/api/v5/market/candles?instId=${s.replace('USDT', '')}-USDT-SWAP&bar=1m&limit=90`)).json(); return (j.data || []).map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[7] || +k[6] || 0 })).reverse(); },
+  };
+  for (const e of [...new Set([ex, 'OKX', 'Bybit', 'Binance'])]) { try { const K = await get[e](); if (K && K.length >= 20 && K.every((k) => k.h > 0 && k.l > 0)) return K; } catch {} }
+  return null;
+}
+async function srvCard(x, ex, fmtP) {
+  const K = await srvKlines(ex, x.s); if (!K) return { err: 'нет свечей' };
+  const coin = x.s.replace('USDT', ''), l1 = x.k === 'pd' ? `${coin}   Памп +${x.c15.toFixed(1)}% за 15 мин` : `${coin}   Импульс ${x.c5 > 0 ? '+' : ''}${x.c5.toFixed(1)}% за 5 мин`;
+  const l2 = `${fmtP} · объём ×${x.rv.toFixed(1)} к обычному · ${ex} · сервер 24/7`;
+  const body = { version: '2.9.4', backgroundColor: '#101216', width: 720, height: 400, devicePixelRatio: 2, format: 'png', chart: srvCardCfg(K, l1, l2, berlinOff()) };
+  const r = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const ct = r.headers.get('content-type') || '';
+  if (!r.ok || !ct.includes('image')) return { err: 'quickchart ' + r.status + ' ' + ct };
+  const b = new Uint8Array(await r.arrayBuffer()); if (b.length < 2000) return { err: 'картинка ' + b.length + ' байт' };
+  return { png: b };
+}
+async function sendPhotoAny(env, chat, photo, caption, kb) {
+  const f = new FormData(); f.append('chat_id', String(chat));
+  if (typeof photo === 'string') f.append('photo', photo); else f.append('photo', new Blob([photo], { type: 'image/png' }), 'card.png');
+  f.append('caption', String(caption || '').slice(0, 1024)); f.append('parse_mode', 'HTML'); if (kb) f.append('reply_markup', JSON.stringify(kb));
+  return (await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendPhoto`, { method: 'POST', body: f })).json();
+}
+async function srvLog(env, s, ok, info) { try { await env.DB.prepare('INSERT INTO srvlog (t,s,ok,info) VALUES (?,?,?,?)').bind(Date.now(), s, ok ? 1 : 0, String(info).slice(0, 300)).run(); } catch {} }
 async function srvScan(env) {
   if (!env.DB || !env.KV) return;
-  await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS px (m INTEGER PRIMARY KEY, ex TEXT, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvd (k TEXT PRIMARY KEY, t INTEGER)')]);
+  await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS px (m INTEGER PRIMARY KEY, ex TEXT, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvd (k TEXT PRIMARY KEY, t INTEGER)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvlog (t INTEGER, s TEXT, ok INTEGER, info TEXT)')]);
   const T = await srvTickers(); if (!T) return;
   const m = Math.floor(Date.now() / 60e3), cur = {};
   for (const [s, p, v] of T.L) if (p > 0 && v >= SRV.minVol) cur[s] = [p, v];
   await env.DB.prepare('INSERT OR REPLACE INTO px (m,ex,data) VALUES (?,?,?)').bind(m, T.ex, JSON.stringify(cur)).run();
-  if (m % 10 === 0) await env.DB.prepare('DELETE FROM px WHERE m < ?').bind(m - 20).run();
+  if (m % 10 === 0) { await env.DB.prepare('DELETE FROM px WHERE m < ?').bind(m - 20).run(); await env.DB.prepare('DELETE FROM srvlog WHERE t < ?').bind(Date.now() - 3 * 864e5).run(); }
   const { results } = await env.DB.prepare('SELECT m,ex,data FROM px WHERE m IN (?,?,?) ').bind(m - 1, m - 5, m - 15).all();
   const snap = {}; for (const r of results || []) if (r.ex === T.ex) snap[m - r.m] = JSON.parse(r.data);
   if (!snap[5] || !snap[15]) return; // копим историю первые 15 минут
@@ -512,6 +577,7 @@ async function srvScan(env) {
   if (!sig.length) return;
   sig.sort((a, b) => Math.abs(b.c15) - Math.abs(a.c15));
   const now = Date.now();
+  let cards = 0;
   for (const x of sig.slice(0, 5)) {
     const key = x.k + ':' + x.s, seen = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind(key).first();
     if (seen && now - seen.t < SRV.cool) continue;
@@ -519,11 +585,18 @@ async function srvScan(env) {
     const fmtP = x.p >= 100 ? x.p.toFixed(2) : x.p >= 1 ? x.p.toFixed(4) : x.p.toPrecision(4);
     const text = `${x.t}\n${fmtP} · 1м ${x.c1 >= 0 ? '+' : ''}${x.c1.toFixed(1)}% · 5м ${x.c5 >= 0 ? '+' : ''}${x.c5.toFixed(1)}% · 15м ${x.c15 >= 0 ? '+' : ''}${x.c15.toFixed(1)}%\nОбъём ×${x.rv.toFixed(1)} к обычному · ${T.ex}\n<i>Сервер 24/7 — работает, даже когда скринер закрыт</i>`;
     const kb = { inline_keyboard: [[{ text: '📈 Скринер', url: SITE + '#' + x.s }, { text: 'Binance', url: 'https://www.binance.com/ru/futures/' + x.s }]] };
+    let card = null, fid = null;
     for (const u of users) {
       const pr = await getPrefs(env, u);
       if (pr.pause || pr[x.k] === 0 || (pr.quiet && isQuietNow())) continue;
       await alSave(env, u, x.k, text, kb);
-      if (pr.msg !== 0) { try { await send(env, u, text, kb); } catch {} }
+      try {
+        // картинка рисуется один раз на алерт (не больше трёх за минуту), остальным получателям уходит тот же файл по file_id
+        if (card === null) { card = cards < 3 ? await srvCard(x, T.ex, fmtP).catch((e) => ({ err: String(e && e.message || e) })) : { err: 'лимит карточек' }; cards++; await srvLog(env, x.s, !!card.png, card.err || 'png ' + card.png.length); }
+        let ok = false;
+        if (card.png) { const res = await sendPhotoAny(env, u, fid || card.png, text, kb); ok = !!(res && res.ok); if (ok && !fid) { try { const ph = res.result.photo; fid = ph[ph.length - 1].file_id; } catch {} } if (!ok) await srvLog(env, x.s, 0, 'sendPhoto: ' + (res && res.description)); }
+        if (!ok) await send(env, u, text, kb);
+      } catch {}
     }
   }
 }
@@ -535,7 +608,7 @@ export default {
     const url = new URL(req.url);
 
     if (req.method === 'GET' && url.pathname === '/') return json(req, { ok: true, service: 'mamkupiscreener', version: VERSION, kv: !!env.KV, db: !!env.DB });
-    if (req.method === 'GET' && url.pathname === '/srv') { let n = 0, ex = '', last = 0; try { const r = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(m) AS m, (SELECT ex FROM px ORDER BY m DESC LIMIT 1) AS ex FROM px').first(); n = r.n; last = r.m * 60e3; ex = r.ex; } catch {} return json(req, { ok: true, version: VERSION, snapshots: n, last, ex, ago: last ? Math.round((Date.now() - last) / 1000) : null }); }
+    if (req.method === 'GET' && url.pathname === '/srv') { let n = 0, ex = '', last = 0, cards = []; try { const r = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(m) AS m, (SELECT ex FROM px ORDER BY m DESC LIMIT 1) AS ex FROM px').first(); n = r.n; last = r.m * 60e3; ex = r.ex; } catch {} try { cards = (await env.DB.prepare('SELECT t,s,ok,info FROM srvlog ORDER BY t DESC LIMIT 10').all()).results || []; } catch {} return json(req, { ok: true, version: VERSION, snapshots: n, last, ex, ago: last ? Math.round((Date.now() - last) / 1000) : null, cards }); }
 
     if (url.pathname === '/botinfo') {
       if (!env.BOT_TOKEN) return json(req, { ok: false });
