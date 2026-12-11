@@ -42,6 +42,18 @@ CASES = [
     ('Разбор открытой сделки не пропадает', """(async()=>{cfg.ghMode='smart';GH.pos=[];GH.hist=[];ghOpen('imp','SOLUSDT',1,'тест',60);const p=GH.pos[0];ghModal(p.id);await new Promise(r=>setTimeout(r,1500));
         const a=document.querySelector('#ghm .ghan').textContent;ghMInfo(p);const b=document.querySelector('#ghm .ghan').textContent;ghMClose();GH.pos=[];return (!/пишет разбор/.test(b)&&a===b)||('до: '+a.slice(0,40)+' | после: '+b.slice(0,40))})()"""),
     ('Мульти-ОИ: пустые копящиеся окна спрятаны', """(()=>{const k=Object.keys(oc)[0];if(!k)return true;const o=oc[k],old=o.a;o.a=Object.assign([[Date.now()-6e4,1],[Date.now(),2]],{hist:false});oiDraw(o);const hid=o.el.style.display==='none'&&o.wait;o.a=old;o.wait=false;o.el.style.display='';return hid||'окно видно'})()"""),
+    ('Поток: виджет и алерт против шорта', """(async()=>{setView('chart');cfg.flowOn=true;const s=sel,now=Date.now();FL.s='';FL.alT=0;cfg.flP={};cfg.flP[s]={d:-1,t:now};
+        for(let i=0;i<400;i++)flAdd({s,p:100,q:1+Math.random()*5,m:i%2===0,T:now-20000+i*10});
+        for(let i=0;i<6;i++)flAdd({s,p:100,q:900,m:false,T:now-3000+i*200});FL.thrT=0;const n0=ARC.length;flRender();await new Promise(r=>setTimeout(r,50));
+        const W=$('flw'),vis=W&&!W.hidden,txt=W?W.textContent:'',hit=ARC.length>n0&&ARC[0].k==='flow';cfg.flP={};FL.ag=false;
+        return (vis&&/Покупки/.test(txt)&&/Поток против шорта/.test(txt)&&hit)||('виден '+vis+', алерт '+hit+', текст: '+txt.slice(0,120))})()"""),
+    ('Статистика алертов считает и выключает тип', """(async()=>{const s='SOLUSDT',d=D[s],p0=d.p;ALS.q=[];delete ALS.st.imp;ALS.last={};arch('imp',s,'тест статистики',1);const o=ALS.q[ALS.q.length-1];if(!o)return 'не записалось';
+        o.t-=16*6e4;d.p=p0*1.01;alsTick();d.p=p0;const c5=ALS.st.imp&&ALS.st.imp[5],c15=ALS.st.imp&&ALS.st.imp[15];if(!(c5&&c5.w===1&&c15&&c15.w===1))return 'не посчиталось: '+JSON.stringify(ALS.st.imp);
+        cfg.alMute={imp:1};$('ctoasts').innerHTML='';arch('imp','ETHUSDT','тест выкл',1);toast('Импульс ETH','ETHUSDT',5000);const shown=$('ctoasts').children.length;cfg.alMute={};
+        setView('chart');$('cigo').click();await new Promise(r=>setTimeout(r,700));const t=$('cinfo').textContent;$('cw').scrollTop=0;
+        return (shown===0&&/Насколько работают алерты/.test(t)&&/Импульс/.test(t))||('всплывашек '+shown+', карточка '+/Насколько работают алерты/.test(t))})()"""),
+    ('Таймеры тикают из фонового потока', """(async()=>{if(!window.WT||!WT.on())return 'Web Worker не запущен';let n=0;const i=setInterval(()=>n++,120);let t=0;setTimeout(()=>t=1,150);await new Promise(r=>WT.native.setTimeout(r,700));clearInterval(i);const n1=n;await new Promise(r=>WT.native.setTimeout(r,300));
+        return (n1>=3&&n===n1&&t===1&&WT.n()<400)||('тиков '+n1+'→'+n+', таймаут '+t+', живых '+WT.n())})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
