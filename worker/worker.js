@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 31;
+const VERSION = 32;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -703,7 +703,9 @@ async function srvScan(env) {
   const T = await srvTickers(); if (!T) return;
   try { if ((await env.KV.get('cardTest')) !== String(VERSION)) { await env.KV.put('cardTest', String(VERSION)); const TL = T.L.filter((r) => r[2] > 0).sort((a, b) => b[2] - a[2]); let top = TL[3], x, c; for (const cand of [TL[3], TL[0]]) { if (!cand) continue; top = cand; x = { k: 'pd', s: top[0], p: top[1], c1: 0.2, c5: 1.1, c15: 3.2, rv: 2.5 }; c = await srvCardNew(x, T.ex, String(top[1])).catch((e) => ({ err: String(e && e.message || e) })); if (c.png) break; await srvLog(env, 'TEST:' + top[0], 0, c.err + ' · ' + T.ex); } if (top && c) { await srvLog(env, 'TEST:' + top[0], !!c.png, c.err || c.mode + ' png ' + c.png.length);
         // уменьшенная копия карточки — в базу, чтобы проверить, как её нарисовал QuickChart
-        if (c.d) { const { H, chart } = qcCardCfg(c.d, 640); const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, devicePixelRatio: 0.75, format: 'webp', chart }) });
+        if (c.d) { const ds = []; for (let i = 0; i < 10; i++) ds.push({ data: [{ x: 60, y: 30 + i * 36, label: 'D' + i }], pointRadius: 0, datalabels: { display: true, color: '#fff', font: { size: 20, weight: 700 }, backgroundColor: 'rgba(255,0,0,0.5)', padding: 4 } });
+          ds.push({ data: Array.from({ length: 10 }, (_, i) => ({ x: 250, y: 30 + i * 36, label: 'P' + i })), pointRadius: 0, datalabels: { display: true, color: Array.from({ length: 10 }, (_, i) => i % 2 ? '#ff0' : '#0ff'), font: Array.from({ length: 10 }, (_, i) => ({ size: 14 + i, weight: 700 })), backgroundColor: 'rgba(0,0,255,0.5)', padding: 4 } });
+          const H = 400, chart = { type: 'scatter', data: { datasets: ds }, options: { animation: false, legend: { display: false }, layout: { padding: 0 }, plugins: { datalabels: { display: false } }, scales: { xAxes: [{ id: 'x-axis-1', type: 'linear', display: false, ticks: { min: 0, max: 400 } }], yAxes: [{ id: 'y-axis-1', type: 'linear', display: false, ticks: { min: 0, max: 400, reverse: true } }] } } }; const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 400, height: H, devicePixelRatio: 1, format: 'webp', chart }) });
           const b = new Uint8Array(await r3.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
           await env.DB.prepare('CREATE TABLE IF NOT EXISTS srvimg (k TEXT PRIMARY KEY, b TEXT)').run(); await env.DB.prepare('INSERT OR REPLACE INTO srvimg (k,b) VALUES (?,?)').bind('test', btoa(s)).run(); await srvLog(env, 'TESTIMG', r3.ok ? 1 : 0, r3.status + ' ' + (r3.headers.get('content-type') || '') + ' ' + b.length); } } } } catch {}
   const m = Math.floor(Date.now() / 60e3), cur = {};
