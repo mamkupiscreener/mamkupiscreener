@@ -39,6 +39,7 @@ CASES = [
         d.h=[];for(let i=45;i>=0;i--)d.h.push([now-i*4000,100*(1+(45-i)*.0006)]);d.p=d.h[d.h.length-1][1];d.tps=3;delete PMF[d.s];pmFastChk(d,now);await new Promise(r=>setTimeout(r,50));window.pmDeep=old;return hit===1||'проверок: '+hit})()"""),
     ('Журнал Telegram пишет причину', """(async()=>{const on=cfg.tgOn;cfg.tgOn=false;await tgSend('тест журнала');cfg.tgOn=on;const x=TGL[0];return (x&&!x.ok&&/выключено/.test(x.why))||JSON.stringify(x)})()"""),
     ('Подсказка над лучом кита', None),
+    ('Мульти-ОИ: пустые копящиеся окна спрятаны', """(()=>{const k=Object.keys(oc)[0];if(!k)return true;const o=oc[k],old=o.a;o.a=Object.assign([[Date.now()-6e4,1],[Date.now(),2]],{hist:false});oiDraw(o);const hid=o.el.style.display==='none'&&o.wait;o.a=old;o.wait=false;o.el.style.display='';return hid||'окно видно'})()"""),
     ('Радар: горячая монета сверху, клик открывает график', """(async()=>{const d=D.XRPUSDT,now=Date.now();d.h=[];for(let i=300;i>=0;i-=4)d.h.push([now-i*1000,100*(1+(300-i)/300*.04)]);d.p=d.h[d.h.length-1][1];d.tps=4;
         arch('imp','XRPUSDT','Импульс ▲ 4%',1);setView('radar');await new Promise(r=>setTimeout(r,300));const first=document.querySelector('#rdv tr[data-rd]');if(!first)return 'нет строк';const top=first.dataset.rd;
         first.click();await new Promise(r=>setTimeout(r,300));const ok=top==='XRPUSDT'&&sel==='XRPUSDT'&&!cfg.rdView;return ok||('сверху '+top+', выбрана '+sel+', радар '+cfg.rdView)})()"""),
