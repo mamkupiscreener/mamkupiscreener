@@ -39,6 +39,10 @@ CASES = [
         d.h=[];for(let i=45;i>=0;i--)d.h.push([now-i*4000,100*(1+(45-i)*.0006)]);d.p=d.h[d.h.length-1][1];d.tps=3;delete PMF[d.s];pmFastChk(d,now);await new Promise(r=>setTimeout(r,50));window.pmDeep=old;return hit===1||'проверок: '+hit})()"""),
     ('Журнал Telegram пишет причину', """(async()=>{const on=cfg.tgOn;cfg.tgOn=false;await tgSend('тест журнала');cfg.tgOn=on;const x=TGL[0];return (x&&!x.ok&&/выключено/.test(x.why))||JSON.stringify(x)})()"""),
     ('Подсказка над лучом кита', None),
+    ('Переполнение памяти не теряет настройки и турнир', """(()=>{const big='x'.repeat(1e5);let k=0;try{for(;k<60;k++)localStorage.setItem('fill'+k,big)}catch(e){}for(let i=0;i<5;i++)localStorage.removeItem('fill'+(--k));
+        const ev=[{t:1,p:1,k:'in',x:'y'.repeat(300)}];for(const g in GTS){GTS[g].hist=[];for(let i=0;i<1500;i++)GTS[g].hist.push({id:g+i,s:'BTCUSDT',src:'imp',dir:1,t:1,t1:2,r:.1,ex:'тейк',why:'z'.repeat(80),ev})}
+        gtSave();const saved=(JSON.parse(localStorage.getItem('ghT')||'{}').scalp||{hist:[]}).hist.length;cfg._probe=Date.now();save();const okc=JSON.parse(localStorage.getItem('cfg')).probe!==undefined||JSON.parse(localStorage.getItem('cfg'))._probe===cfg._probe;
+        for(let i=0;i<k;i++)localStorage.removeItem('fill'+i);for(const g in GTS)GTS[g].hist=[];gtSave();delete cfg._probe;save();return (saved>0&&okc)||('турнир сохранил '+saved+', настройки '+okc)})()"""),
     ('Виджет «Лонги» перетаскивается', """(()=>{const W=$('lsw');W.hidden=false;W.innerHTML='<div class=\"lsh\"><b>Лонги · X</b><button>✕</button></div><div style=\"height:120px\"></div>';const hd=W.querySelector('.lsh'),r=hd.getBoundingClientRect();
         const ev=(t,x,y,el)=>(el||document).dispatchEvent(new MouseEvent(t,{bubbles:true,clientX:x,clientY:y}));ev('mousedown',r.left+20,r.top+5,hd);ev('mousemove',r.left+320,r.top+305);ev('mouseup',0,0);
         const r2=W.getBoundingClientRect(),ok=Math.abs(r2.left-r.left-300)<40&&Math.abs(r2.top-r.top-300)<40;hd.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));const back=!cfg.lsPos;W.hidden=true;return (ok&&back)||('сдвиг '+(r2.left-r.left)+','+(r2.top-r.top)+', сброс '+back)})()"""),
