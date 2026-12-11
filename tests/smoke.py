@@ -39,6 +39,9 @@ CASES = [
         d.h=[];for(let i=45;i>=0;i--)d.h.push([now-i*4000,100*(1+(45-i)*.0006)]);d.p=d.h[d.h.length-1][1];d.tps=3;delete PMF[d.s];pmFastChk(d,now);await new Promise(r=>setTimeout(r,50));window.pmDeep=old;return hit===1||'проверок: '+hit})()"""),
     ('Журнал Telegram пишет причину', """(async()=>{const on=cfg.tgOn;cfg.tgOn=false;await tgSend('тест журнала');cfg.tgOn=on;const x=TGL[0];return (x&&!x.ok&&/выключено/.test(x.why))||JSON.stringify(x)})()"""),
     ('Подсказка над лучом кита', None),
+    ('Виджет «Лонги» перетаскивается', """(()=>{const W=$('lsw');W.hidden=false;W.innerHTML='<div class=\"lsh\"><b>Лонги · X</b><button>✕</button></div><div style=\"height:120px\"></div>';const hd=W.querySelector('.lsh'),r=hd.getBoundingClientRect();
+        const ev=(t,x,y,el)=>(el||document).dispatchEvent(new MouseEvent(t,{bubbles:true,clientX:x,clientY:y}));ev('mousedown',r.left+20,r.top+5,hd);ev('mousemove',r.left+320,r.top+305);ev('mouseup',0,0);
+        const r2=W.getBoundingClientRect(),ok=Math.abs(r2.left-r.left-300)<40&&Math.abs(r2.top-r.top-300)<40;hd.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));const back=!cfg.lsPos;W.hidden=true;return (ok&&back)||('сдвиг '+(r2.left-r.left)+','+(r2.top-r.top)+', сброс '+back)})()"""),
     ('Роботы: кнопка «без звука»', """(()=>{rbShow(true);const b=$('rbsnd');if(!b)return 'нет кнопки';cfg.rbSnd=true;cfg.rbVoice=true;b.click();const off=!cfg.rbSnd&&!cfg.rbVoice&&cfg.rbOn!==false;b.click();const on=cfg.rbSnd&&cfg.rbVoice;rbShow(false);return (off&&on)||('выкл '+off+', вкл '+on)})()"""),
     ('Метки роботов не спамят график', """(()=>{cfg.rbMk=true;cfg.rbOn=true;cfg.rbConf=50;const now=Date.now(),old=[...RB.entries()];RB.clear();
         for(let r=0;r<12;r++){const tr=[];for(let i=0;i<40;i++)tr.push({t:now-(60-r*3-i)*6e4,p:100,u:500});RB.set('t'+r,{id:'t'+r,s:sel,side:r%2?'BUY':'SELL',type:'buyer',conf:80,tr,ex:'bf',q:1,usd:500})}
