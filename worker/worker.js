@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 29;
+const VERSION = 30;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -532,15 +532,16 @@ async function srvKlines(ex, s, n = 90) {
   const get = {
     Binance: async () => { const a = await (await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${s}&interval=1m&limit=${n}`)).json(); return a.map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[7] })); },
     Bybit: async () => { const r = await fetch(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${s}&interval=1&limit=${n}`), x = await r.text(); let j; try { j = JSON.parse(x); } catch { throw new Error('HTTP ' + r.status + ' ' + x.slice(0, 40)); } if (!j.result || !j.result.list) throw new Error('bybit ' + j.retCode + ' ' + j.retMsg); return (j.result.list || []).map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[6] })).reverse(); },
-    OKX: async () => { const r = await fetch(`https://www.okx.com/api/v5/market/candles?instId=${s.replace('USDT', '')}-USDT-SWAP&bar=1m&limit=${Math.min(n, 300)}`), x = await r.text(); let j; try { j = JSON.parse(x); } catch { throw new Error('HTTP ' + r.status + ' ' + x.slice(0, 40)); } if (!j.data || !j.data.length) throw new Error('okx ' + j.code + ' ' + j.msg); return (j.data || []).map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[7] || +k[6] || 0 })).reverse(); },
+    OKX: async () => { let j = null, last = ''; for (const [path, w] of [['candles', 0], ['history-candles', 0], ['candles', 800], ['mark-price-candles', 0]]) { if (w) await nap(w); const r = await fetch(`https://www.okx.com/api/v5/market/${path}?instId=${s.replace('USDT', '')}-USDT-SWAP&bar=1m&limit=${Math.min(n, 300)}`), x = await r.text(); try { j = JSON.parse(x); } catch { last = path + ' HTTP ' + r.status; j = null; continue; } if (j.data && j.data.length) break; last = path + ' ' + j.code + ' ' + j.msg; j = null; } if (!j) throw new Error('okx ' + last); return (j.data || []).map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[7] || +k[6] || 0 })).reverse(); },
   };
   const why = [];
-  for (const e of [...new Set([ex, 'OKX', 'Bybit', 'Binance'])]) { try { const K = await get[e](); if (K && K.length >= 20 && K.every((k) => k.h > 0 && k.l > 0)) return K; why.push(e + ' ' + (K ? K.length : 0)); } catch (er) { why.push(e + ' ' + String(er && er.message || er).slice(0, 60)); } }
+  // тикеры берутся по порядку Binance → Bybit → OKX: если сейчас ответила только OKX, остальные в этом запуске закрыты
+  for (const e of ex === 'Binance' ? ['Binance', 'Bybit', 'OKX'] : ex === 'Bybit' ? ['Bybit', 'OKX'] : ['OKX', 'Bybit']) { try { const K = await get[e](); if (K && K.length >= 20 && K.every((k) => k.h > 0 && k.l > 0)) return K; why.push(e + ' ' + (K ? K.length : 0)); } catch (er) { why.push(e + ' ' + String(er && er.message || er).slice(0, 60)); } }
   klErr = why.join('; ');
   return null;
 }
-async function srvCard(x, ex, fmtP) {
-  const K = await srvKlines(ex, x.s); if (!K) return { err: 'нет свечей' };
+async function srvCard(x, ex, fmtP, K0) {
+  const K = K0 ? K0.slice(-90) : await srvKlines(ex, x.s); if (!K) return { err: 'нет свечей' };
   const coin = x.s.replace('USDT', ''), l1 = x.k === 'pd' ? `${coin}   Памп +${x.c15.toFixed(1)}% за 15 мин` : `${coin}   Импульс ${x.c5 > 0 ? '+' : ''}${x.c5.toFixed(1)}% за 5 мин`;
   const l2 = `${fmtP} · объём ×${x.rv.toFixed(1)} к обычному · ${ex} · сервер 24/7`;
   const body = { version: '2.9.4', backgroundColor: '#101216', width: 720, height: 400, devicePixelRatio: 2, format: 'png', chart: srvCardCfg(K, l1, l2, berlinOff()) };
@@ -635,7 +636,11 @@ function qcCardCfg(d, W = 640) {
     scales: { xAxes: [ax('x', { min: 0, max: W }), ax('xs', xs)], yAxes: [ax('y', { min: 0, max: H }, 1), ax('ys', ys)] } } } };
 }
 
-async function jf(url, ms = 4000) { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms); try { const r = await fetch(url, { signal: ac.signal }); return await r.json(); } finally { clearTimeout(tm); } }
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const rateLimited = (j) => j && (j.code === '50011' || j.retCode === 10006 || j.retCode === 10018);
+async function jf(url, ms = 4000) {
+  for (let a = 0; a < 2; a++) { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms); try { const j = await (await fetch(url, { signal: ac.signal })).json(); if (!rateLimited(j) || a) return j; } finally { clearTimeout(tm); } await nap(700); }
+}
 async function srvTrades(ex, s, dir) {
   let T = [];
   if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${s}&limit=500`); T = ((j.result && j.result.list) || []).map((t) => ({ u: +t.price * +t.size, b: t.side === 'Buy' })); }
@@ -681,7 +686,7 @@ async function srvCardData(x, ex, fmtP) {
     tag: { t: isP ? 'Памп' : 'Импульс', c: isP ? '#f5b544' : col }, coin: x.s.replace('USDT', ''),
     badge: { t: pc(ch), c: col, bg: dir > 0 ? 'rgba(61,220,151,0.16)' : 'rgba(246,70,93,0.16)' },
     spark: K.slice(-90).map((k) => k.c), sparkCol: col, sparkFill: dir > 0 ? 'rgba(61,220,151,0.09)' : 'rgba(246,70,93,0.09)', sparkLbl: pc(x.c15), sparkSub: '· 15м', sparkLblC: cc(x.c15), price: fmtP,
-    tiles: [['1ч', pc(c1h), cc(c1h)], ['4ч', pc(c4h), cc(c4h)], ['Объём', '×' + x.rv.toFixed(1)], ['Покупки', buy == null ? '–' : Math.round(buy) + '%', buy == null ? M : buy >= 55 ? G : buy < 45 ? Rd : '#ffffff'], ['ОИ 1ч', pc(oi), cc(oi)], ['Фандинг', fr == null || !isFinite(fr) ? '–' : (fr * 100).toFixed(3) + '%', fr != null && fr < 0 ? Rd : M]],
+    K, tiles: [['1ч', pc(c1h), cc(c1h)], ['4ч', pc(c4h), cc(c4h)], ['Объём', '×' + x.rv.toFixed(1)], ['Покупки', buy == null ? '–' : Math.round(buy) + '%', buy == null ? M : buy >= 55 ? G : buy < 45 ? Rd : '#ffffff'], ['ОИ 1ч', pc(oi), cc(oi)], ['Фандинг', fr == null || !isFinite(fr) ? '–' : (fr * 100).toFixed(3) + '%', fr != null && fr < 0 ? Rd : M]],
     lines, foot: `${berlinTime()} · ${ex} · сервер 24/7`,
   };
 }
@@ -691,7 +696,7 @@ async function qcCard(d, W = 640, dpr = 2) {
   const ct = r.headers.get('content-type') || ''; if (!r.ok || !ct.includes('image')) return { err: 'qc ' + r.status + ' ' + (r.headers.get('x-quickchart-error') || ct).slice(0, 300) };
   const b = new Uint8Array(await r.arrayBuffer()); return b.length < 15000 ? { err: 'пустая карточка ' + b.length } : { png: b };
 }
-async function srvCardNew(x, ex, fmtP) { const d = await srvCardData(x, ex, fmtP); if (!d) return { err: 'нет свечей: ' + klErr }; const c = await qcCard(d); if (c.png) c.mode = 'pump'; c.d = d; return c; }
+async function srvCardNew(x, ex, fmtP) { const d = await srvCardData(x, ex, fmtP); if (!d) return { err: 'нет свечей: ' + klErr, noK: 1 }; const c = await qcCard(d); if (c.png) c.mode = 'pump'; c.d = d; c.K = d.K; return c; }
 async function srvScan(env) {
   if (!env.DB || !env.KV) return;
   await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS px (m INTEGER PRIMARY KEY, ex TEXT, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvd (k TEXT PRIMARY KEY, t INTEGER)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvlog (t INTEGER, s TEXT, ok INTEGER, info TEXT)')]);
@@ -735,7 +740,7 @@ async function srvScan(env) {
       await alSave(env, u, x.k, text, kb);
       try {
         // картинка рисуется один раз на алерт (не больше трёх за минуту), остальным получателям уходит тот же файл по file_id
-        if (card === null) { if (cards < 2) { card = await srvCardNew(x, T.ex, fmtP).catch((e) => ({ err: String(e && e.message || e) })); if (!card.png) { const e1 = card.err; card = await srvCard(x, T.ex, fmtP).catch((e) => ({ err: String(e && e.message || e) })); if (card.png) card.mode = 'candles (' + e1 + ')'; } } else card = { err: 'лимит карточек' }; cards++; await srvLog(env, x.s, !!card.png, card.err || card.mode + ' png ' + card.png.length); }
+        if (card === null) { if (cards < 2) { card = await srvCardNew(x, T.ex, fmtP).catch((e) => ({ err: String(e && e.message || e) })); if (!card.png && !card.noK) { const e1 = card.err; card = await srvCard(x, T.ex, fmtP, card.K).catch((e) => ({ err: String(e && e.message || e) })); if (card.png) card.mode = 'candles (' + e1 + ')'; } } else card = { err: 'лимит карточек' }; cards++; await srvLog(env, x.s, !!card.png, card.err || card.mode + ' png ' + card.png.length); }
         let ok = false;
         if (card.png) { const res = await sendPhotoAny(env, u, fid || card.png, text, kb); ok = !!(res && res.ok); if (ok && !fid) { try { const ph = res.result.photo; fid = ph[ph.length - 1].file_id; } catch {} } if (!ok) await srvLog(env, x.s, 0, 'sendPhoto: ' + (res && res.description)); }
         if (!ok) await send(env, u, text, kb);
