@@ -63,7 +63,7 @@ CASES = [
     ('Размер шрифта меняет список', """(()=>{const f0=cfg.fs,q=s=>parseFloat(getComputedStyle(document.querySelector(s)).fontSize);cfg.fs=11;applyTheme();const a=[q('#list .nm'),q('#list td:nth-child(2)'),document.querySelector('#list tbody tr').offsetHeight];
         cfg.fs=16;applyTheme();const b=[q('#list .nm'),q('#list td:nth-child(2)'),document.querySelector('#list tbody tr').offsetHeight];cfg.fs=f0;applyTheme();
         return (a[0]===11&&b[0]===16&&b[1]>a[1]&&b[2]>a[2])||('11: '+a.join('/')+' · 16: '+b.join('/'))})()"""),
-    ('Зум у предела не катается', """(async()=>{setView('chart');const ts=chart.timeScale(),r0=ts.getVisibleLogicalRange(),W=ts.width(),el=$('chart'),cv=el.querySelector('canvas'),rc=el.getBoundingClientRect(),mn=chart.options().timeScale.minBarSpacing||.5;
+    ('Зум у предела не катается', """(async()=>{setView('chart');const ts=chart.timeScale(),r0=ts.getVisibleLogicalRange(),W=ts.width(),el=$('chart'),cv=el.querySelector('canvas'),rc=el.getBoundingClientRect(),mn=Math.max(chart.options().timeScale.minBarSpacing||.5,W/(cs.data().length*1.15+12));
         ts.setVisibleLogicalRange({from:r0.to-W/mn,to:r0.to});await new Promise(r=>requestAnimationFrame(r));const a=ts.getVisibleLogicalRange();
         for(let i=0;i<5;i++)cv.dispatchEvent(new WheelEvent('wheel',{deltaY:300,clientX:rc.left+rc.width*.3,clientY:rc.top+100,bubbles:true,cancelable:true}));
         const seen=[];for(let i=0;i<10;i++){await new Promise(r=>requestAnimationFrame(r));const x=ts.getVisibleLogicalRange();seen.push(x.from,x.to)}const b=ts.getVisibleLogicalRange();ts.setVisibleLogicalRange(r0);
