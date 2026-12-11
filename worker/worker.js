@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 20;
+const VERSION = 21;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -19,8 +19,9 @@ const KINDS = [
   ['dex', '💧 DEX'],
   ['cex', '🏦 Заводы/выводы'],
   ['sm', '🧠 Умные кош.'],
+  ['srv', '🛰 Сервер 24/7'],
 ];
-const DEF = { imp: 1, pd: 1, ps: 1, rb: 1, al: 1, den: 1, wh: 1, dex: 1, cex: 1, sm: 1, pause: 0, quiet: 0, msg: 1 };
+const DEF = { imp: 1, pd: 1, ps: 1, rb: 1, al: 1, den: 1, wh: 1, dex: 1, cex: 1, sm: 1, srv: 0, pause: 0, quiet: 0, msg: 1 };
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -109,7 +110,8 @@ function setText(p, kv) {
     (p.pause ? '⏸ <b>Сейчас все уведомления на паузе.</b>\n\n' : '') +
     (p.quiet ? '🌙 Тихие часы: с 23:00 до 08:00 (Берлин) уведомления не приходят.\n\n' : '') +
     (kv ? '' : '⚠️ Хранилище настроек не подключено у владельца бота — изменения не сохранятся.\n\n') +
-    'Сами сигналы (порог импульса, монеты и т.п.) настраиваются в скринере: ⚙ → Сигналы.';
+    'Сами сигналы (порог импульса, монеты и т.п.) настраиваются в скринере: ⚙ → Сигналы.\n\n' +
+    '🛰 <b>Сервер 24/7</b> — пампы и импульсы ищет сам сервер каждую минуту, даже когда скринер закрыт и компьютер выключен. Приходят с пометкой 🛰.';
 }
 function setKb(p) {
   const rows = [];
@@ -138,8 +140,8 @@ async function onUpdate(env, up) {
   if (up.callback_query) {
     const q = up.callback_query, id = q.from.id, chat = q.message && q.message.chat.id, mid = q.message && q.message.message_id, d = q.data || '';
     let p = await getPrefs(env, id), note = '';
-    if (d.startsWith('t:')) { const k = d.slice(2); p[k] = p[k] ? 0 : 1; await setPrefs(env, id, p); note = p[k] ? 'Включено' : 'Выключено'; }
-    else if (d.startsWith('all:')) { const v = d === 'all:1' ? 1 : 0; KINDS.forEach(([k]) => (p[k] = v)); if (v) p.pause = 0; await setPrefs(env, id, p); note = v ? 'Всё включено' : 'Всё выключено'; }
+    if (d.startsWith('t:')) { const k = d.slice(2); p[k] = p[k] ? 0 : 1; await setPrefs(env, id, p); note = p[k] ? 'Включено' : 'Выключено'; if (k === 'srv') { await srvUsers(env, id, p.srv); if (p.srv) note = 'Сервер 24/7 включён: пампы и импульсы будут приходить, даже когда скринер закрыт'; } }
+    else if (d.startsWith('all:')) { const v = d === 'all:1' ? 1 : 0; KINDS.forEach(([k]) => (p[k] = v)); if (v) p.pause = 0; await setPrefs(env, id, p); await srvUsers(env, id, p.srv); note = v ? 'Всё включено' : 'Всё выключено'; }
     await api(env, 'answerCallbackQuery', { callback_query_id: q.id, text: note });
     if (!chat) return;
     if (d === 'about') return sendWelcome(env, chat, q.from.first_name);
@@ -473,12 +475,67 @@ async function appApi(env, url, data) {
   return { ok: true, items: (r.results || []).map((x) => ({ ...x, kb: x.kb ? JSON.parse(x.kb) : null })), prefs, kinds: KINDS, me: { id: u.id, n: [u.first_name, u.last_name].filter(Boolean).join(' ') } };
 }
 
+// ---------- СЕРВЕР 24/7: каждую минуту смотрим все USDT-фьючерсы и ищем пампы и импульсы ----------
+async function srvUsers(env, id, on) {
+  if (!env.KV) return; let L = []; try { L = JSON.parse((await env.KV.get('srvU')) || '[]'); } catch {}
+  const s = String(id), has = L.includes(s); if (on && !has) L.push(s); else if (!on && has) L = L.filter((x) => x !== s); else return;
+  await env.KV.put('srvU', JSON.stringify(L));
+}
+const SRV = { minVol: 5e6, pump15: 3, pumpRv: 2, imp5: 2.5, impRv: 1.5, cool: 30 * 60e3 };
+async function srvTickers() {
+  // Binance → Bybit → OKX: сервер Cloudflare может оказаться в стране, где одна из бирж закрыта
+  try { const r = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr'); if (r.ok) { const a = await r.json(); if (Array.isArray(a) && a.length) return { ex: 'Binance', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.quoteVolume]) }; } } catch {}
+  try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) return { ex: 'Bybit', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.turnover24h]) }; } } catch {}
+  try { const r = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'OKX', L: a.filter((x) => x.instId.endsWith('-USDT-SWAP')).map((x) => [x.instId.replace('-USDT-SWAP', 'USDT'), +x.last, +x.volCcy24h * +x.last]) }; } } catch {}
+  return null;
+}
+async function srvScan(env) {
+  if (!env.DB || !env.KV) return;
+  await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS px (m INTEGER PRIMARY KEY, ex TEXT, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvd (k TEXT PRIMARY KEY, t INTEGER)')]);
+  const T = await srvTickers(); if (!T) return;
+  const m = Math.floor(Date.now() / 60e3), cur = {};
+  for (const [s, p, v] of T.L) if (p > 0 && v >= SRV.minVol) cur[s] = [p, v];
+  await env.DB.prepare('INSERT OR REPLACE INTO px (m,ex,data) VALUES (?,?,?)').bind(m, T.ex, JSON.stringify(cur)).run();
+  if (m % 10 === 0) await env.DB.prepare('DELETE FROM px WHERE m < ?').bind(m - 20).run();
+  const { results } = await env.DB.prepare('SELECT m,ex,data FROM px WHERE m IN (?,?,?) ').bind(m - 1, m - 5, m - 15).all();
+  const snap = {}; for (const r of results || []) if (r.ex === T.ex) snap[m - r.m] = JSON.parse(r.data);
+  if (!snap[5] || !snap[15]) return; // копим историю первые 15 минут
+  let users = []; try { users = JSON.parse((await env.KV.get('srvU')) || '[]'); } catch {}
+  if (!users.length && env.OWNER_ID) users = [String(env.OWNER_ID).trim()];
+  const sig = [];
+  for (const s in cur) {
+    const [p, v] = cur[s], a5 = snap[5][s], a15 = snap[15][s], a1 = snap[1] && snap[1][s]; if (!a5 || !a15) continue;
+    const c1 = a1 ? (p / a1[0] - 1) * 100 : 0, c5 = (p / a5[0] - 1) * 100, c15 = (p / a15[0] - 1) * 100, avg5 = v / 288, rv = avg5 > 0 ? Math.max(0, (v - a5[1]) / avg5 + 1) : 0;
+    if (c15 >= SRV.pump15 && rv >= SRV.pumpRv && c5 > 0) sig.push({ k: 'pd', s, p, c1, c5, c15, rv, t: `🛰🔥 <b>Памп</b> <code>${s.replace('USDT', '')}</code> +${c15.toFixed(1)}% за 15 мин` });
+    else if (Math.abs(c5) >= SRV.imp5 && rv >= SRV.impRv) sig.push({ k: 'imp', s, p, c1, c5, c15, rv, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c5 > 0 ? '▲ +' : '▼ '}${c5.toFixed(1)}% за 5 мин` });
+  }
+  if (!sig.length) return;
+  sig.sort((a, b) => Math.abs(b.c15) - Math.abs(a.c15));
+  const now = Date.now();
+  for (const x of sig.slice(0, 5)) {
+    const key = x.k + ':' + x.s, seen = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind(key).first();
+    if (seen && now - seen.t < SRV.cool) continue;
+    await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?)').bind(key, now).run();
+    const fmtP = x.p >= 100 ? x.p.toFixed(2) : x.p >= 1 ? x.p.toFixed(4) : x.p.toPrecision(4);
+    const text = `${x.t}\n${fmtP} · 1м ${x.c1 >= 0 ? '+' : ''}${x.c1.toFixed(1)}% · 5м ${x.c5 >= 0 ? '+' : ''}${x.c5.toFixed(1)}% · 15м ${x.c15 >= 0 ? '+' : ''}${x.c15.toFixed(1)}%\nОбъём ×${x.rv.toFixed(1)} к обычному · ${T.ex}\n<i>Сервер 24/7 — работает, даже когда скринер закрыт</i>`;
+    const kb = { inline_keyboard: [[{ text: '📈 Скринер', url: SITE + '#' + x.s }, { text: 'Binance', url: 'https://www.binance.com/ru/futures/' + x.s }]] };
+    for (const u of users) {
+      const pr = await getPrefs(env, u);
+      if (pr.pause || pr[x.k] === 0 || (pr.quiet && isQuietNow())) continue;
+      await alSave(env, u, x.k, text, kb);
+      if (pr.msg !== 0) { try { await send(env, u, text, kb); } catch {} }
+    }
+  }
+}
+
 export default {
+  async scheduled(ev, env, ctx) { ctx.waitUntil(srvScan(env).catch(() => {})); },
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
     const url = new URL(req.url);
 
     if (req.method === 'GET' && url.pathname === '/') return json(req, { ok: true, service: 'mamkupiscreener', version: VERSION, kv: !!env.KV, db: !!env.DB });
+    if (req.method === 'GET' && url.pathname === '/srv') { let n = 0, ex = '', last = 0; try { const r = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(m) AS m, (SELECT ex FROM px ORDER BY m DESC LIMIT 1) AS ex FROM px').first(); n = r.n; last = r.m * 60e3; ex = r.ex; } catch {} return json(req, { ok: true, version: VERSION, snapshots: n, last, ex, ago: last ? Math.round((Date.now() - last) / 1000) : null }); }
 
     if (url.pathname === '/botinfo') {
       if (!env.BOT_TOKEN) return json(req, { ok: false });

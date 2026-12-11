@@ -32,4 +32,8 @@ jobs:
           # проверяем, что привязки и секреты на месте
           B=$(curl -s "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/mamkupi/settings" -H "Authorization: Bearer $TOKEN")
           for n in KV DB BOT_TOKEN OWNER_ID; do echo "$B" | grep -q "\"name\":\"$n\"" || { echo "нет привязки $n"; exit 1; }; done
+          # запуск каждую минуту — сервер 24/7 ищет пампы и импульсы
+          S=$(curl -s -X PUT "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/mamkupi/schedules" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data '[{"cron":"* * * * *"}]')
+          echo "$S" | head -c 300; echo
+          echo "$S" | grep -q '"success":true'
           echo "OK: воркер залит, KV, DB, BOT_TOKEN и OWNER_ID на месте"
