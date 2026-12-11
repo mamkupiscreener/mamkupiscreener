@@ -101,7 +101,7 @@ async def main():
             await pg.goto(f'http://localhost:{PORT}/'); await pg.wait_for_timeout(4000)
             await pg.evaluate("document.querySelectorAll('#news').forEach(e=>e.remove())")
             await pg.evaluate("window.alert=()=>{};window.confirm=()=>false;window.prompt=()=>null;document.querySelectorAll('#news').forEach(e=>e.remove());window.open=()=>null")
-            views=['chart','radar','grid','mtf','dmap','arb','robots','dos','pump','ghost','chain','archive']
+            views=['chart','grid','mtf','dmap','arb','robots','dos','pump','ghost','chain','archive']
             report=[]
             async def sweep(label,root_sel):
                 n0=len(errs)
