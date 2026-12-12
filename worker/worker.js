@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 44;
+const VERSION = 45;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -26,9 +26,10 @@ const KINDS = [
   ['ice', '🧊 Айсберги'],
   ['fr', '💸 Фандинг'],
   ['lst', '🆕 Листинги'],
+  ['mg', '🧲 Магнит'],
   ['srv', '🛰 Сервер 24/7'],
 ];
-const DEF = { imp: 1, pd: 1, ps: 1, rb: 1, al: 1, den: 1, wh: 1, dex: 1, cex: 1, sm: 1, lc: 1, ice: 1, fr: 1, lst: 1, srv: 0, pause: 0, quiet: 0, msg: 1 };
+const DEF = { imp: 1, pd: 1, ps: 1, rb: 1, al: 1, den: 1, wh: 1, dex: 1, cex: 1, sm: 1, lc: 1, ice: 1, fr: 1, lst: 1, mg: 1, srv: 0, pause: 0, quiet: 0, msg: 1 };
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
