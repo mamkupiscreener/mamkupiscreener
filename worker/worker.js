@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 49;
+const VERSION = 50;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -809,6 +809,10 @@ async function srvFunding(env, T, users) {
   for (const [s, fr, nft] of L) {
     const key = 'fr:' + s + ':' + nft, seen = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind(key).first(); if (seen) continue;
     await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?)').bind(key, now).run();
+    // по одной монете — не чаще раза в 4 часа, если перекос не вырос в полтора раза (у монет с часовым фандингом алерт шёл каждый час)
+    { const lk = 'frl:' + s, vk = 'frv:' + s, last = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind(lk).first(), lv = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind(vk).first(), a = Math.round(Math.abs(fr) * 1e6);
+      if (last && lv && now - last.t < 4 * 36e5 && a < lv.t * 1.5) continue;
+      await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?)').bind(lk, now).run(); await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?)').bind(vk, a).run(); }
     const c = s.replace('USDT', ''), neg = fr < 0, m = Math.max(1, Math.round((nft - now) / 6e4));
     const text = `🛰💸 <b>Перекос фандинга</b> <code>${c}</code> ${(fr * 100).toFixed(3)}% — выплата через ${m} мин\n${neg ? 'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх' : 'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив'}\n<i>${T.ex} · сервер 24/7</i>`;
     const kb = { inline_keyboard: [[{ text: '📈 Открыть в скринере', url: SITE + '#' + s }]] };
@@ -819,6 +823,8 @@ async function srvFunding(env, T, users) {
 async function srvScan(env) {
   if (!env.DB || !env.KV) return;
   await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS px (m INTEGER PRIMARY KEY, ex TEXT, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvd (k TEXT PRIMARY KEY, t INTEGER)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvlog (t INTEGER, s TEXT, ok INTEGER, info TEXT)')]);
+  // старые отметки «уже присылали» — чистим изредка (frv: хранит не время, а размер фандинга)
+  if (Math.random() < 0.02) { try { await env.DB.prepare("DELETE FROM srvd WHERE t < ? AND k NOT LIKE 'frv:%'").bind(Date.now() - 2 * 864e5).run(); } catch {} }
   const T = await srvTickers();
   if (!T) { try { const k = 'pxfail', last = +(await env.KV.get(k)) || 0; if (Date.now() - last > 6e5) { await env.KV.put(k, String(Date.now())); await env.DB.prepare('INSERT INTO srvlog (t,s,ok,info) VALUES (?,?,?,?)').bind(Date.now(), 'PX', 0, 'ни одна биржа не отдала цены — минута пропущена: ' + TKERR.join('; ')).run(); } } catch {} return; }
   try { if ((await env.KV.get('cardTest')) !== String(VERSION)) { await env.KV.put('cardTest', String(VERSION)); const TL = T.L.filter((r) => r[2] > 0).sort((a, b) => b[2] - a[2]); let top = TL[3], x, c; for (const cand of [TL[3], TL[0]]) { if (!cand) continue; top = cand; x = { k: 'pd', s: top[0], p: top[1], c1: 0.2, c5: 1.1, c15: 3.2, rv: 2.5 }; c = await srvCardNew(x, T.ex, String(top[1])).catch((e) => ({ err: String(e && e.message || e) })); if (c.png) break; await srvLog(env, 'TEST:' + top[0], 0, c.err + ' · ' + T.ex); } if (top && c) { await srvLog(env, 'TEST:' + top[0], !!c.png, c.err || c.mode + ' png ' + c.png.length);
