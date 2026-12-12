@@ -124,7 +124,7 @@ CASES = [
  const ok0=cexList().includes(s0);for(let i=0;i<4;i++)await cexStep();const ok=ok0&&ESNO.has('bsc')&&!cexList().includes(s0)&&cexList().includes(s1)&&!ocErr.cex;
  window.jx=jx0;ESNO.clear();localStorage.removeItem('esno');OC.dm[s0]=dm0;OC.dm[s1]=dm1;cfg.esKey=k;fav=fv;return ok||JSON.stringify({ok0,esno:[...ESNO],err:ocErr.cex,n})})()"""),
     ('Магнит: подход к уровню — одно сообщение со всем, что там стоит', """(()=>{const s=sel,d=D[s],now=Date.now(),p0=d.p,h0=d.h,dn=d.dens,tg=window.tgSend;let sent=[];window.tgSend=(t,a,b,k)=>{sent.push([k,t]);return Promise.resolve(true)};
- d.p=100;d.h=[[now-6e5,99],[now-3e5,99.2],[now-1e4,99.9]];d.dens=[{p:100.3,usd:5e7,side:-1,dist:.3,t0:now}];MGC[s]={t:now,L:new Map(),S:new Map([[Math.round(100.35/.25),7e5]]),st:.25,hod:100.32,lod:95,pdh:null,pdl:null};for(const k in MGAL)delete MGAL[k];mgN=[];
+ mkLead=true;d.p=100;d.h=[[now-6e5,99],[now-3e5,99.2],[now-1e4,99.9]];d.dens=[{p:100.3,usd:5e7,side:-1,dist:.3,t0:now}];MGC[s]={t:now,L:new Map(),S:new Map([[Math.round(100.35/.25),7e5]]),st:.25,hod:100.32,lod:95,pdh:null,pdl:null};for(const k in MGAL)delete MGAL[k];mgN=[];
  mgCheck();const a=ARC[0],ok1=a&&a.k==='mg'&&a.s===s&&/плотность продажи/.test(a.txt)&&/хай дня/.test(a.txt)&&/ликвидации шортов/.test(a.txt)&&sent.some(x=>x[0]==='mg');const n1=ARC.filter(x=>x.k==='mg').length;mgCheck();const n2=ARC.filter(x=>x.k==='mg').length;
  d.dens=[];MGC[s]={t:now,L:new Map(),S:new Map(),st:.25};for(const k in MGAL)delete MGAL[k];mgN=[];d.p=99.95;mgCheck();const n3=ARC.filter(x=>x.k==='mg').length;
  d.p=p0;d.h=h0;d.dens=dn;window.tgSend=tg;delete MGC[s];return (ok1&&n2===n1&&n3===n2)||JSON.stringify({a:a&&[a.k,a.txt],n1,n2,n3,sent:sent.length})})()"""),
@@ -138,6 +138,12 @@ CASES = [
  const T5=T0+31*36e5;for(let i=0;i<20;i++){k.push([T5+i*3e5,52,52.05,51.95,52,1,0,1e6,0,0,5e5]);oi.push({timestamp:T5+(i+1)*3e5,sumOpenInterestValue:String(1.6e7+i*1e4)})}
  const a=lqmCalc(oi,k),b=lqmCalc(oi,k,[o1,k1]),has=(r,x)=>[...r.L.keys()].some(q=>Math.abs(q*r.st-x)<.2);const lb=b.LB&&b.LB.size>0;
  return (!has(a,45)&&has(b,45)&&has(b,49.5)&&lb)||JSON.stringify({a:[...a.L.keys()].map(q=>+(q*a.st).toFixed(1)),b:[...b.L.keys()].map(q=>+(q*b.st).toFixed(1)),lb})})()"""),
+    ('Карта ликвидаций сверяется с реальными ликвидациями', """(()=>{const keep={s:LQM.s,st:LQM.st,L:LQM.L,S:LQM.S,pp:LQM.pp},acc=JSON.stringify(LQACC),p0=D[sel].p,on=cfg.lqmOn;cfg.lqmOn=true;
+ Object.assign(LQM,{s:sel,st:1,L:new Map([[95,1e6],[80,2e5]]),S:new Map([[110,9e5]]),pp:96,chk:[],mk:[],rl:[]});D[sel].p=94.5;lqmTick();const n1=LQM.chk.length,gone=!LQM.L.has(95);
+ LQM.chk[0].t-=61000;lqmLiq(sel,'SELL',5e4,LQM.chk[0].t+2000);lqmTick();const m=LQM.mk[0];
+ D[sel].p=111;LQM.pp=109;lqmTick();LQM.chk[0].t-=61000;lqmTick();const m2=LQM.mk[1];
+ Object.assign(LQM,keep,{chk:[],mk:[],rl:[]});D[sel].p=p0;LQACC=JSON.parse(acc);try{localStorage.setItem('lqmAcc',acc)}catch(e){}cfg.lqmOn=on;
+ return (n1===1&&gone&&m&&m.ok&&m.sum===5e4&&m2&&!m2.ok)||JSON.stringify({n1,gone,m,m2})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
