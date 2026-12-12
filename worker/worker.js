@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 34;
+const VERSION = 35;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -708,9 +708,20 @@ async function srvScan(env) {
   const T = await srvTickers(); if (!T) return;
   try { if ((await env.KV.get('cardTest')) !== String(VERSION)) { await env.KV.put('cardTest', String(VERSION)); const TL = T.L.filter((r) => r[2] > 0).sort((a, b) => b[2] - a[2]); let top = TL[3], x, c; for (const cand of [TL[3], TL[0]]) { if (!cand) continue; top = cand; x = { k: 'pd', s: top[0], p: top[1], c1: 0.2, c5: 1.1, c15: 3.2, rv: 2.5 }; c = await srvCardNew(x, T.ex, String(top[1])).catch((e) => ({ err: String(e && e.message || e) })); if (c.png) break; await srvLog(env, 'TEST:' + top[0], 0, c.err + ' · ' + T.ex); } if (top && c) { await srvLog(env, 'TEST:' + top[0], !!c.png, c.err || c.mode + ' png ' + c.png.length);
         // уменьшенная копия карточки — в базу, чтобы проверить, как её нарисовал QuickChart
-        if (c.d) { const { H, chart } = qcCardCfg(c.d, 640); const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, devicePixelRatio: 0.75, format: 'webp', chart }) });
-          const b = new Uint8Array(await r3.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
-          await env.DB.prepare('CREATE TABLE IF NOT EXISTS srvimg (k TEXT PRIMARY KEY, b TEXT)').run(); await env.DB.prepare('INSERT OR REPLACE INTO srvimg (k,b) VALUES (?,?)').bind('test', btoa(s)).run(); await srvLog(env, 'TESTIMG', r3.ok ? 1 : 0, r3.status + ' ' + (r3.headers.get('content-type') || '') + ' ' + b.length); } } } } catch {}
+        if (c.d) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS srvimg (k TEXT PRIMARY KEY, b TEXT)').run();
+          // пробы: какая подпись ломает рисование у QuickChart
+          const L0 = (ch) => ch.data.datasets[0], drop = (ch, f) => { const D = L0(ch), keep = D.data.map((p, i) => !f(p, i)); D.data = D.data.filter((_, i) => keep[i]); for (const k of Object.keys(D.datalabels)) if (Array.isArray(D.datalabels[k])) D.datalabels[k] = D.datalabels[k].filter((_, i) => keep[i]); };
+          const V = {
+            a: (ch) => drop(ch, (p) => p.label === c.d.coin),
+            b: (ch) => { const D = L0(ch).datalabels; D.font = D.font.map((f) => ({ ...f, weight: f.weight >= 600 ? 'bold' : 'normal' })); },
+            c: (ch) => { const D = L0(ch).datalabels; D.font = D.font.map((f) => ({ ...f, family: 'sans-serif' })); },
+            d: (ch) => { const D = L0(ch).datalabels; D.color = D.color.map(() => 'rgba(255,255,255,0.9)'); },
+            e: (ch) => { const D = L0(ch).datalabels; D.font = D.font.map((f) => ({ ...f, lineHeight: 1.2 })); D.padding = D.padding.map((x) => (typeof x === 'object' ? { left: Math.round(x.left), right: Math.round(x.right), top: Math.round(x.top), bottom: Math.round(x.bottom) } : x)); },
+          };
+          for (const [k, f] of Object.entries(V)) { try { const { H, chart } = qcCardCfg(c.d, 640); f(chart);
+            const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, devicePixelRatio: 0.5, format: 'webp', chart }) });
+            const b = new Uint8Array(await r3.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+            await env.DB.prepare('INSERT OR REPLACE INTO srvimg (k,b) VALUES (?,?)').bind('t' + k, btoa(s)).run(); await srvLog(env, 'TESTIMG' + k, r3.ok ? 1 : 0, r3.status + ' ' + (r3.headers.get('x-quickchart-error') || '') + ' ' + b.length); } catch (e) { await srvLog(env, 'TESTIMG' + k, 0, String(e && e.message || e)); } } } } } } catch {}
   const m = Math.floor(Date.now() / 60e3), cur = {};
   for (const [s, p, v] of T.L) if (p > 0 && v >= SRV.minVol) cur[s] = [p, v];
   await env.DB.prepare('INSERT OR REPLACE INTO px (m,ex,data) VALUES (?,?,?)').bind(m, T.ex, JSON.stringify(cur)).run();
