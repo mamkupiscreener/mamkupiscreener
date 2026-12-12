@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 37;
+const VERSION = 38;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -689,6 +689,7 @@ function lstCoins(t) {
   const S = new Set(), add = (x) => { x = String(x).toUpperCase(); if (x.length >= 2 && x.length <= 12 && !/^(USDT|USDC|USD|KRW|BTC|ETH|SPOT|NEW|THE|AND|FOR|WILL)$/.test(x)) S.add(x); };
   for (const m of String(t).matchAll(/\(([A-Za-z0-9]{2,12})\)/g)) add(m[1]);
   for (const m of String(t).matchAll(/\b([A-Z0-9]{2,15})(?:\/)?USDT\b/g)) add(m[1]);
+  for (const m of String(t).matchAll(/\b([A-Z0-9]{2,15})\/(?:USD|USDC|KRW|BTC)\b/g)) add(m[1]);
   return [...S].slice(0, 6);
 }
 async function lstFetch() {
@@ -707,15 +708,16 @@ async function lstFetch() {
   return { out, why };
 }
 async function srvListings(env, users) {
-  await env.DB.prepare('CREATE TABLE IF NOT EXISTS lst (id TEXT PRIMARY KEY, t INTEGER, ex TEXT, kind TEXT, title TEXT, coins TEXT, url TEXT)').run();
+  // seen — когда сервер впервые увидел анонс, al — был ли он свежим (такие уходят в алерты; старые при первом проходе — нет)
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS lst2 (id TEXT PRIMARY KEY, seen INTEGER, al INTEGER, ex TEXT, kind TEXT, title TEXT, coins TEXT, url TEXT)').run();
   const { out, why } = await lstFetch(); const now = Date.now();
   // первый проход по бирже — запоминаем всё без алертов, чтобы не прислать пачку старых анонсов
-  const known = {}; for (const r of (await env.DB.prepare('SELECT ex, COUNT(*) AS n FROM lst GROUP BY ex').all()).results || []) known[r.ex] = r.n > 0;
-  const fresh = [], A = out.filter((a) => a.title);
-  if (A.length) { const st = env.DB.prepare('INSERT OR IGNORE INTO lst (id,t,ex,kind,title,coins,url) VALUES (?,?,?,?,?,?,?)'); const res = await env.DB.batch(A.map((a) => st.bind(a.id, now, a.ex, a.kind, String(a.title).slice(0, 300), lstCoins(a.title).join(','), a.url || '')));
-    A.forEach((a, i) => { const r = res[i]; if (r && r.meta && r.meta.changes && known[a.ex] && (!a.t || now - a.t < 6 * 3600e3)) fresh.push(a); }); }
+  const known = {}; for (const r of (await env.DB.prepare('SELECT ex, COUNT(*) AS n FROM lst2 GROUP BY ex').all()).results || []) known[r.ex] = r.n > 0;
+  const fresh = [], A = out.filter((a) => a.title), isF = (a) => known[a.ex] && (!a.t || now - a.t < 6 * 3600e3) && lstCoins(a.title).length > 0;
+  if (A.length) { const st = env.DB.prepare('INSERT OR IGNORE INTO lst2 (id,seen,al,ex,kind,title,coins,url) VALUES (?,?,?,?,?,?,?,?)'); const res = await env.DB.batch(A.map((a) => st.bind(a.id, now, isF(a) ? 1 : 0, a.ex, a.kind, String(a.title).slice(0, 300), lstCoins(a.title).join(','), a.url || '')));
+    A.forEach((a, i) => { const r = res[i]; if (r && r.meta && r.meta.changes && isF(a)) fresh.push(a); }); }
   if ((await env.KV.get('lstProbe')) !== String(VERSION)) { await env.KV.put('lstProbe', String(VERSION)); await srvLog(env, 'LST', out.length ? 1 : 0, why.join(' · ')); }
-  if (Math.floor(now / 60e3) % 60 === 0) await env.DB.prepare('DELETE FROM lst WHERE t < ?').bind(now - 30 * 864e5).run();
+  if (Math.floor(now / 60e3) % 60 === 0) await env.DB.prepare('DELETE FROM lst2 WHERE seen < ?').bind(now - 30 * 864e5).run();
   const KN = { new: ['🆕', 'Листинг'], del: ['⛔', 'Делистинг'], warn: ['⚠️', 'Предупреждение о делистинге'] };
   for (const a of fresh.slice(0, 3)) {
     const cs = lstCoins(a.title), k = KN[a.kind] || KN.new;
@@ -824,7 +826,7 @@ export default {
     const url = new URL(req.url);
 
     if (req.method === 'GET' && url.pathname === '/') return json(req, { ok: true, service: 'mamkupiscreener', version: VERSION, kv: !!env.KV, db: !!env.DB });
-    if (req.method === 'GET' && url.pathname === '/lst') { let items = []; try { items = ((await env.DB.prepare('SELECT id,t,ex,kind,title,coins,url FROM lst ORDER BY t DESC LIMIT 30').all()).results || []).map((x) => ({ ...x, coins: x.coins ? x.coins.split(',') : [] })); } catch {} return json(req, { ok: true, items }); }
+    if (req.method === 'GET' && url.pathname === '/lst') { let items = []; try { items = ((await env.DB.prepare('SELECT id,seen,al,ex,kind,title,coins,url FROM lst2 ORDER BY seen DESC LIMIT 30').all()).results || []).map((x) => ({ id: x.id, t: x.al ? x.seen : 0, ex: x.ex, kind: x.kind, title: x.title, url: x.url, coins: x.coins ? x.coins.split(',') : [] })); } catch {} return json(req, { ok: true, items }); }
     if (req.method === 'GET' && url.pathname === '/srv') { let n = 0, ex = '', last = 0, cards = []; try { const r = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(m) AS m, (SELECT ex FROM px ORDER BY m DESC LIMIT 1) AS ex FROM px').first(); n = r.n; last = r.m * 60e3; ex = r.ex; } catch {} try { cards = (await env.DB.prepare('SELECT t,s,ok,info FROM srvlog ORDER BY t DESC LIMIT 10').all()).results || []; } catch {} return json(req, { ok: true, version: VERSION, snapshots: n, last, ex, ago: last ? Math.round((Date.now() - last) / 1000) : null, cards }); }
 
     if (url.pathname === '/botinfo') {
