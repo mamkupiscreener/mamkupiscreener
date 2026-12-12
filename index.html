@@ -924,7 +924,9 @@ function whLmCheck(){if(!whLmOn()||cfg.whLmAl===false)return;const G={};for(cons
  const now=Date.now(),mn=cfg.whLmMin||1e6,dd=cfg.whLmD||1,nw=n=>n===1?'кит':n<5?'кита':'китов';
  for(const s in G){const cur=D[s].p;for(const side of [1,-1]){const L=G[s].filter(x=>x.side===side&&(side>0?x.p<cur:x.p>cur)).sort((a,b)=>Math.abs(a.p-cur)-Math.abs(b.p-cur));if(!L.length)continue;
   const p0=L[0].p,C=L.filter(x=>Math.abs(x.p/p0-1)<.006),v=C.reduce((a,x)=>a+x.v,0),dist=Math.abs(p0/cur-1)*100;if(v<mn||dist>dd)continue;
-  const k=s+side+Math.round(Math.log(p0)/.005);if(WLMA[k]&&now-WLMA[k]<30*6e4)continue;WLMA[k]=now;const c=s.replace('USDT',''),px=C.reduce((a,x)=>a+x.p*x.v,0)/v;
+  const k=s+side+Math.round(Math.log(p0)/.005);if(WLMA[k]&&now-WLMA[k]<30*6e4)continue;
+  // не больше двух таких алертов за 5 минут по всему рынку — иначе на резком движении они сыплются пачкой
+  const rec=Object.values(WLMA).filter(t=>now-t<5*6e4).length;if(rec>=2)continue;WLMA[k]=now;const c=s.replace('USDT',''),px=C.reduce((a,x)=>a+x.p*x.v,0)/v;
   ocAlert('wh',s,`🐋 ${c}: до ликвидаций китов ${dist.toFixed(2)}% — ${side>0?'лонги':'шорты'} на ${ocUsd(v)} (${C.length} ${nw(C.length)}) у ${ghP(px)}. Дойдёт — возможен каскад ${side>0?'вниз':'вверх'}`,
    `🐋 <b>Цена подходит к ликвидациям китов</b> <code>${hx(c)}</code>\n${side>0?'Лонги':'Шорты'} на <b>${ocUsd(v)}</b> (${C.length} ${nw(C.length)}) ликвидируются у ${ghP(px)} — до цены ${dist.toFixed(2)}%\nЕсли дойдёт — их закроют по рынку, возможен каскад ${side>0?'вниз':'вверх'}`)}}}
 setInterval(()=>{try{whLmCheck()}catch(e){}},20000);
@@ -1263,7 +1265,7 @@ setTimeout(lstPoll,9000);setInterval(lstPoll,60000);setTimeout(lstFut,20000);set
 const LC={},LCAL={};const lcNeed=()=>cfg.lqOn||cfg.lcOn!==false;
 function lcThr(s){const d=D[s];return Math.max(cfg.lcUsd||250000,d&&d.vol?d.vol*.0003:0)}
 function lcAdd(s,side,usd,t){if(cfg.lcOn===false||!(usd>0))return;const a=LC[s]||(LC[s]=[]),now=Date.now(),w=(cfg.lcW||30)*1000;a.push([t||now,side,usd]);while(a.length&&a[0][0]<now-w)a.shift();
- let sum=0,n=0;for(const x of a)if(x[1]===side){sum+=x[2];n++}if(sum<lcThr(s))return;const k=s+side;if(LCAL[k]&&now-LCAL[k]<10*6e4)return;LCAL[k]=now;lcAlert(s,side,sum,n)}
+ let sum=0,n=0;for(const x of a)if(x[1]===side){sum+=x[2];n++}if(sum<lcThr(s))return;const k=s+side;if(LCAL[k]&&now-LCAL[k]<10*6e4)return;if(Object.values(LCAL).filter(t=>now-t<6e4).length>=3)return;LCAL[k]=now;lcAlert(s,side,sum,n)}   // на обвале рынка — не больше трёх каскадов в минуту
 function lcAlert(s,side,sum,n){const c=s.replace('USDT',''),lg=side==='SELL',who=lg?'лонгов':'шортов',dir=lg?-1:1,w=cfg.lcW||30,txt=`Каскад ликвидаций ${who}: $${fm(sum)} за ${w} с`;
  arch('lc',s,txt,dir);toast(`💥 ${c} — ${txt}`,s,15000);if(cfg.lcSnd!==false){try{sfx(lg?cfg.sDn:cfg.sUp);say(c+', каскад ликвидаций '+who)}catch(e){}}
  if(cfg.lcTg!==false&&D[s]){try{const cc=tgCard(D[s],`💥 <code>${hx(c)}</code> каскад ликвидаций <b>${who}</b> — $${fm(sum)} за ${w} с\n${lg?'Цену продавливают вниз и выбивают лонги — после каскада часто бывает отскок':'Цену выносят вверх и выбивают шорты — после каскада часто бывает откат'}`);tgSend(cc.text,0,cc.kb,'lc')}catch(e){}}}
@@ -3698,7 +3700,7 @@ function tourGo(i){if(i<0)return;if(i>=TOUR.length)return tourEnd();tourI=i;cons
  cd.style.left=Math.max(10,Math.min(innerWidth-cw-10,x))+'px';cd.style.top=Math.max(10,Math.min(innerHeight-ch-10,y))+'px'}
 addEventListener('keydown',e=>{const T=$('tour');if(!T||T.hidden)return;if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();e.stopPropagation();tourGo(tourI+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();tourGo(tourI-1)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd()}},true);
 addEventListener('resize',()=>{const T=$('tour');if(T&&!T.hidden)tourGo(tourI)});
-const APPV='2026.12.12m';
+const APPV='2026.12.12n';
 const NEWS=[{v:'2026.12.12m',d:'12 декабря',items:[['🫥','Плотность сняли перед ценой','Если аномальная плотность простояла от минуты и её убрали ближе 0.6% от цены, не дав съесть, — алерт «сняли перед ценой». Похоже на спуфинг: заявку держали, чтобы подтолкнуть или придавить цену, а не исполнить.','Карта плотностей → «Сканирование» → «Сняли перед ценой».'],['📈','VWAP и CVD в «Всё о монете»','В блоке «Движение сейчас» — VWAP за сутки (и насколько цена выше или ниже) и дельта покупок и продаж по рынку за последний час.','']]},{v:'2026.12.12k',d:'12 декабря',items:[
  ['🗂','Наборы фильтров списка','Как шаблоны в MetaScalp: сохраните текущие фильтры списка — объём, тяжи, приглушение — и сортировку под именем («Альты 50M+», «Только крупные») и переключайте одним кликом над списком монет.','Кнопка «＋ Набор фильтров» над списком. ✕ на чипе — удалить.'],
  ['💸','Фандинг — и с сервера 24/7','Алерт о перекосе фандинга перед выплатой теперь присылает сервер 24/7 — даже когда скринер закрыт. Из самого скринера в Telegram такие алерты больше не дублируются (можно включить обратно в настройках).','В боте: «💸 Фандинг» и «🛰 Сервер 24/7».'],
