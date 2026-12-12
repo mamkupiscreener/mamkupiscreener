@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 42;
+const VERSION = 43;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -492,8 +492,8 @@ async function srvUsers(env, id, on) {
 const SRV = { minVol: 5e6, pump15: 3, pumpRv: 2, imp5: 2.5, impRv: 1.5, cool: 30 * 60e3 };
 async function srvTickers() {
   // Binance → Bybit → OKX: сервер Cloudflare может оказаться в стране, где одна из бирж закрыта
-  try { const r = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr'); if (r.ok) { const a = await r.json(); if (Array.isArray(a) && a.length) return { ex: 'Binance', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.quoteVolume]) }; } } catch {}
-  try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) return { ex: 'Bybit', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.turnover24h]) }; } } catch {}
+  try { const r = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr'); if (r.ok) { const a = await r.json(); if (Array.isArray(a) && a.length) { const out = { ex: 'Binance', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.quoteVolume]) }; try { const vol = Object.fromEntries(out.L.map((x) => [x[0], x[2]])), P = await (await fetch('https://fapi.binance.com/fapi/v1/premiumIndex')).json(); if (Array.isArray(P)) out.F = P.filter((x) => vol[x.symbol]).map((x) => [x.symbol, +x.lastFundingRate, +x.nextFundingTime, vol[x.symbol]]); } catch {} return out; } } } catch {}
+  try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) return { ex: 'Bybit', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.turnover24h]), F: a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [x.symbol, +x.fundingRate, +x.nextFundingTime, +x.turnover24h]) }; } } catch {}
   try { const r = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'OKX', L: a.filter((x) => x.instId.endsWith('-USDT-SWAP')).map((x) => [x.instId.replace('-USDT-SWAP', 'USDT'), +x.last, +x.volCcy24h * +x.last]) }; } } catch {}
   return null;
 }
@@ -761,6 +761,20 @@ async function qcCard(d, W = 640, dpr = 2) {
   const b = new Uint8Array(await r.arrayBuffer()); return b.length < 15000 ? { err: 'пустая карточка ' + b.length } : { png: b };
 }
 async function srvCardNew(x, ex, fmtP) { const d = await srvCardData(x, ex, fmtP); if (!d) return { err: 'нет свечей: ' + klErr, noK: 1 }; const c = await qcCard(d); if (c.png) c.mode = 'pump'; c.d = d; c.K = d.K; return c; }
+// перекос фандинга: |ставка| от 0.1% и до выплаты меньше 10 минут — не больше трёх монет за выплату, текстом (без карточки, чтобы не тратить лимит запросов)
+async function srvFunding(env, T, users) {
+  if (!T.F || !T.F.length) return; const now = Date.now();
+  const L = T.F.filter((x) => Math.abs(x[1]) >= 0.001 && x[3] >= SRV.minVol && x[2] - now > 0 && x[2] - now <= 10 * 6e4).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
+  for (const [s, fr, nft] of L) {
+    const key = 'fr:' + s + ':' + nft, seen = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind(key).first(); if (seen) continue;
+    await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?)').bind(key, now).run();
+    const c = s.replace('USDT', ''), neg = fr < 0, m = Math.max(1, Math.round((nft - now) / 6e4));
+    const text = `🛰💸 <b>Перекос фандинга</b> <code>${c}</code> ${(fr * 100).toFixed(3)}% — выплата через ${m} мин\n${neg ? 'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх' : 'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив'}\n<i>${T.ex} · сервер 24/7</i>`;
+    const kb = { inline_keyboard: [[{ text: '📈 Открыть в скринере', url: SITE + '#' + s }]] };
+    for (const u of users) { const pr = await getPrefs(env, u); if (pr.pause || pr.fr === 0 || (pr.quiet && isQuietNow())) continue; await alSave(env, u, 'fr', text, kb); try { await send(env, u, text, kb); } catch {} }
+    await srvLog(env, 'FR:' + s, 1, (fr * 100).toFixed(3) + '% через ' + m + ' мин');
+  }
+}
 async function srvScan(env) {
   if (!env.DB || !env.KV) return;
   await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS px (m INTEGER PRIMARY KEY, ex TEXT, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvd (k TEXT PRIMARY KEY, t INTEGER)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvlog (t INTEGER, s TEXT, ok INTEGER, info TEXT)')]);
@@ -783,6 +797,7 @@ async function srvScan(env) {
   const snap = {}; for (const r of results || []) if (r.ex === T.ex) snap[m - r.m] = JSON.parse(r.data);
   let users = []; try { users = JSON.parse((await env.KV.get('srvU')) || '[]'); } catch {}
   if (!users.length && env.OWNER_ID) users = [String(env.OWNER_ID).trim()];
+  try { await srvFunding(env, T, users); } catch (e) { await srvLog(env, 'FR', 0, String(e && e.message || e)); }
   if (!snap[5] || !snap[15]) return; // копим историю первые 15 минут
   const sig = [];
   for (const s in cur) {
