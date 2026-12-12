@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 36;
+const VERSION = 37;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -19,9 +19,11 @@ const KINDS = [
   ['dex', '💧 DEX'],
   ['cex', '🏦 Заводы/выводы'],
   ['sm', '🧠 Умные кош.'],
+  ['lc', '💥 Каскады ликв.'],
+  ['lst', '🆕 Листинги'],
   ['srv', '🛰 Сервер 24/7'],
 ];
-const DEF = { imp: 1, pd: 1, ps: 1, rb: 1, al: 1, den: 1, wh: 1, dex: 1, cex: 1, sm: 1, srv: 0, pause: 0, quiet: 0, msg: 1 };
+const DEF = { imp: 1, pd: 1, ps: 1, rb: 1, al: 1, den: 1, wh: 1, dex: 1, cex: 1, sm: 1, lc: 1, lst: 1, srv: 0, pause: 0, quiet: 0, msg: 1 };
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -126,6 +128,7 @@ function setKb(p) {
 const HELP = `❔ <b>Как пользоваться</b>\n\n` +
   `• Скринер работает в браузере на компьютере. Сигналы приходят сюда, пока скринер открыт.\n` +
   `• В каждом сигнале название монеты копируется одним нажатием, а кнопка под ним открывает монету в скринере.\n` +
+  `• Листинги и делистинги Binance, Bybit, OKX и Upbit присылает сервер 24/7 — сразу после анонса.\n` +
   `• Какие сигналы присылать — в «Настройках» бота. Пороги и монеты — в настройках скринера.\n\n` +
   `<b>Команды:</b>\n/start — главное меню\n/settings — настройки уведомлений\n/pause — пауза на все уведомления\n/resume — снять паузу\n/help — эта справка`;
 
@@ -677,6 +680,53 @@ async function srvFund(ex, s) {
   if (ex === 'OKX') { const j = await jf(`https://www.okx.com/api/v5/public/funding-rate?instId=${s.replace('USDT', '')}-USDT-SWAP`); return j.data && j.data[0] ? +j.data[0].fundingRate : null; }
   const j = await jf(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${s}`); return j && j.lastFundingRate != null ? +j.lastFundingRate : null;
 }
+// тип движения по цене и ОИ (ОИ в контрактах): новые лонги, шорт-сквиз, новые шорты, вынос лонгов
+const MVT = { nl: ['Новые лонги', 'в рынок заходят новые покупатели', '#2ebd85'], sq: ['Шорт-сквиз', 'растёт на закрытии шортов — может быстро выдохнуться', '#f97316'], ns: ['Новые шорты', 'открывают новые шорты', '#f6465d'], ll: ['Вынос лонгов', 'закрываются и ликвидируются лонги — может отскочить', '#a78bfa'] };
+function mvType(dir, oi) { if (oi == null || !isFinite(oi) || !dir || Math.abs(oi) < 0.5) return null; return dir > 0 ? (oi > 0 ? 'nl' : 'sq') : (oi > 0 ? 'ns' : 'll'); }
+
+// ---------- ЛИСТИНГИ И ДЕЛИСТИНГИ: анонсы Binance, Bybit, OKX и Upbit раз в минуту ----------
+function lstCoins(t) {
+  const S = new Set(), add = (x) => { x = String(x).toUpperCase(); if (x.length >= 2 && x.length <= 12 && !/^(USDT|USDC|USD|KRW|BTC|ETH|SPOT|NEW|THE|AND|FOR|WILL)$/.test(x)) S.add(x); };
+  for (const m of String(t).matchAll(/\(([A-Za-z0-9]{2,12})\)/g)) add(m[1]);
+  for (const m of String(t).matchAll(/\b([A-Z0-9]{2,15})(?:\/)?USDT\b/g)) add(m[1]);
+  return [...S].slice(0, 6);
+}
+async function lstFetch() {
+  const out = [], why = [], ms = (e) => String(e && e.message || e).slice(0, 60);
+  try { const j = await jf('https://www.binance.com/bapi/composite/v1/public/cms/article/list/query?type=1&pageNo=1&pageSize=15', 5000); const C = (j && j.data && j.data.catalogs) || []; let n = 0;
+    for (const c of C) { if (c.catalogId !== 48 && c.catalogId !== 161) continue; for (const a of c.articles || []) { n++; out.push({ id: 'bn:' + (a.code || a.id), ex: 'Binance', kind: c.catalogId === 48 ? 'new' : 'del', title: a.title, t: +a.releaseDate || 0, url: 'https://www.binance.com/en/support/announcement/' + (a.code || '') }); } }
+    why.push('Binance ' + n); } catch (e) { why.push('Binance ✕ ' + ms(e)); }
+  for (const [ty, k] of [['new_crypto', 'new'], ['delistings', 'del']]) { try { const j = await jf(`https://api.bybit.com/v5/announcements/index?locale=en-US&type=${ty}&limit=10`, 5000); const L = (j && j.result && j.result.list) || [];
+    L.forEach((a) => out.push({ id: 'bb:' + (a.url || a.title), ex: 'Bybit', kind: k, title: a.title, t: +a.publishTime || +a.dateTimestamp || 0, url: a.url })); why.push('Bybit ' + ty + ' ' + L.length); } catch (e) { why.push('Bybit ✕ ' + ms(e)); } }
+  for (const [ty, k] of [['announcements-new-listings', 'new'], ['announcements-delistings', 'del']]) { try { const j = await jf(`https://www.okx.com/api/v5/support/announcements?annType=${ty}`, 5000); const L = (j && j.data && j.data[0] && j.data[0].details) || [];
+    L.slice(0, 10).forEach((a) => out.push({ id: 'ok:' + (a.url || a.title), ex: 'OKX', kind: k, title: a.title, t: +a.pTime || 0, url: a.url })); why.push('OKX ' + k + ' ' + L.length + (L.length ? '' : ' ' + JSON.stringify(j).slice(0, 60))); } catch (e) { why.push('OKX ✕ ' + ms(e)); } }
+  try { const j = await jf('https://api-manager.upbit.com/api/v1/announcements?os=web&page=1&per_page=20&category=trade', 5000); const L = (j && j.data && j.data.notices) || [];
+    L.forEach((a) => { const t = String(a.title || ''); const k = /거래지원 종료|delist/i.test(t) ? 'del' : /유의 종목|유의종목/.test(t) ? 'warn' : /디지털 자산 추가|신규 거래지원|마켓 추가|거래지원 안내|listing/i.test(t) ? 'new' : null;
+      if (k) out.push({ id: 'up:' + a.id, ex: 'Upbit', kind: k, title: t, t: Date.parse(a.listed_at || a.first_listed_at || '') || 0, url: 'https://upbit.com/service_center/notice?id=' + a.id }); });
+    why.push('Upbit ' + L.length); } catch (e) { why.push('Upbit ✕ ' + ms(e)); }
+  return { out, why };
+}
+async function srvListings(env, users) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS lst (id TEXT PRIMARY KEY, t INTEGER, ex TEXT, kind TEXT, title TEXT, coins TEXT, url TEXT)').run();
+  const { out, why } = await lstFetch(); const now = Date.now();
+  // первый проход по бирже — запоминаем всё без алертов, чтобы не прислать пачку старых анонсов
+  const known = {}; for (const r of (await env.DB.prepare('SELECT ex, COUNT(*) AS n FROM lst GROUP BY ex').all()).results || []) known[r.ex] = r.n > 0;
+  const fresh = [], A = out.filter((a) => a.title);
+  if (A.length) { const st = env.DB.prepare('INSERT OR IGNORE INTO lst (id,t,ex,kind,title,coins,url) VALUES (?,?,?,?,?,?,?)'); const res = await env.DB.batch(A.map((a) => st.bind(a.id, now, a.ex, a.kind, String(a.title).slice(0, 300), lstCoins(a.title).join(','), a.url || '')));
+    A.forEach((a, i) => { const r = res[i]; if (r && r.meta && r.meta.changes && known[a.ex] && (!a.t || now - a.t < 6 * 3600e3)) fresh.push(a); }); }
+  if ((await env.KV.get('lstProbe')) !== String(VERSION)) { await env.KV.put('lstProbe', String(VERSION)); await srvLog(env, 'LST', out.length ? 1 : 0, why.join(' · ')); }
+  if (Math.floor(now / 60e3) % 60 === 0) await env.DB.prepare('DELETE FROM lst WHERE t < ?').bind(now - 30 * 864e5).run();
+  const KN = { new: ['🆕', 'Листинг'], del: ['⛔', 'Делистинг'], warn: ['⚠️', 'Предупреждение о делистинге'] };
+  for (const a of fresh.slice(0, 3)) {
+    const cs = lstCoins(a.title), k = KN[a.kind] || KN.new;
+    const text = `${k[0]} <b>${k[1]} на ${a.ex}</b>${cs.length ? ': ' + cs.map((c) => '<code>' + esc(c) + '</code>').join(', ') : ''}\n<i>${esc(a.title)}</i>` +
+      (a.kind === 'new' ? `\n${a.ex === 'Upbit' ? 'После листинга на Upbit монета часто резко растёт на всех биржах в первые минуты' : 'Монета может резко двигаться сразу после анонса и в момент начала торгов'}` : '\nПосле анонса делистинга монету обычно продают') + '\n<i>Сервер 24/7</i>';
+    const kb = { inline_keyboard: [[...(cs[0] ? [{ text: '📈 ' + cs[0] + ' в скринере', url: SITE + '#' + cs[0] }] : []), ...(a.url ? [{ text: 'Анонс', url: a.url }] : [])]] };
+    for (const u of users) { const pr = await getPrefs(env, u); if (pr.pause || pr.lst === 0 || (pr.quiet && isQuietNow())) continue; await alSave(env, u, 'lst', text, kb); try { await send(env, u, text, kb); } catch {} }
+    await srvLog(env, 'LST:' + a.ex, 1, a.kind + ' ' + a.title);
+  }
+}
+
 function berlinTime() { try { return new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } }
 async function srvCardData(x, ex, fmtP) {
   const K = await srvKlines(ex, x.s, 240); if (!K) return null;
@@ -687,6 +737,7 @@ async function srvCardData(x, ex, fmtP) {
   const buy = tr ? tr.buy : null, ch = isP ? x.c15 : x.c5;
   const lines = [{ ic: 'dot', c: col, b: true, t: (isP ? `Памп +${x.c15.toFixed(1)}% за 15 мин` : `Импульс ${pc(x.c5)} за 5 мин`) + ` · объём ×${x.rv.toFixed(1)} к обычному`, max: 2 }];
   if (tr && tr.who) lines.push({ ic: 'who', c: '#a78bfa', t: tr.who, max: 2 });
+  const mv = mvType(dir, oi); if (mv) lines.push({ ic: 'dot', c: MVT[mv][2], t: `${MVT[mv][0]}: ОИ ${oi >= 0 ? '+' : '−'}${Math.abs(oi).toFixed(1)}% за 1 ч — ${MVT[mv][1]}`, max: 2 });
   lines.push({ ic: 'info', t: 'Сервер 24/7 — ловит, даже когда скринер закрыт', max: 2 });
   return {
     tag: { t: isP ? 'Памп' : 'Импульс', c: isP ? '#f5b544' : col }, coin: x.s.replace('USDT', ''),
@@ -728,9 +779,10 @@ async function srvScan(env) {
   if (m % 10 === 0) { await env.DB.prepare('DELETE FROM px WHERE m < ?').bind(m - 20).run(); await env.DB.prepare('DELETE FROM srvlog WHERE t < ?').bind(Date.now() - 3 * 864e5).run(); }
   const { results } = await env.DB.prepare('SELECT m,ex,data FROM px WHERE m IN (?,?,?) ').bind(m - 1, m - 5, m - 15).all();
   const snap = {}; for (const r of results || []) if (r.ex === T.ex) snap[m - r.m] = JSON.parse(r.data);
-  if (!snap[5] || !snap[15]) return; // копим историю первые 15 минут
   let users = []; try { users = JSON.parse((await env.KV.get('srvU')) || '[]'); } catch {}
   if (!users.length && env.OWNER_ID) users = [String(env.OWNER_ID).trim()];
+  try { await srvListings(env, users); } catch (e) { await srvLog(env, 'LST', 0, String(e && e.message || e)); }
+  if (!snap[5] || !snap[15]) return; // копим историю первые 15 минут
   const sig = [];
   for (const s in cur) {
     const [p, v] = cur[s], a5 = snap[5][s], a15 = snap[15][s], a1 = snap[1] && snap[1][s]; if (!a5 || !a15) continue;
@@ -772,6 +824,7 @@ export default {
     const url = new URL(req.url);
 
     if (req.method === 'GET' && url.pathname === '/') return json(req, { ok: true, service: 'mamkupiscreener', version: VERSION, kv: !!env.KV, db: !!env.DB });
+    if (req.method === 'GET' && url.pathname === '/lst') { let items = []; try { items = ((await env.DB.prepare('SELECT id,t,ex,kind,title,coins,url FROM lst ORDER BY t DESC LIMIT 30').all()).results || []).map((x) => ({ ...x, coins: x.coins ? x.coins.split(',') : [] })); } catch {} return json(req, { ok: true, items }); }
     if (req.method === 'GET' && url.pathname === '/srv') { let n = 0, ex = '', last = 0, cards = []; try { const r = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(m) AS m, (SELECT ex FROM px ORDER BY m DESC LIMIT 1) AS ex FROM px').first(); n = r.n; last = r.m * 60e3; ex = r.ex; } catch {} try { cards = (await env.DB.prepare('SELECT t,s,ok,info FROM srvlog ORDER BY t DESC LIMIT 10').all()).results || []; } catch {} return json(req, { ok: true, version: VERSION, snapshots: n, last, ex, ago: last ? Math.round((Date.now() - last) / 1000) : null, cards }); }
 
     if (url.pathname === '/botinfo') {
