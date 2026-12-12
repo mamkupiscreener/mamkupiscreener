@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 46;
+const VERSION = 47;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -91,6 +91,19 @@ async function getPrefs(env, id) {
   if (!env.KV) return { ...DEF };
   try { return { ...DEF, ...(JSON.parse((await env.KV.get('u:' + id)) || '{}')), msg: 1 }; } catch { return { ...DEF }; }
 }
+// заглушить из алерта: монету или тип алертов на час (хранится в настройках пользователя: p.mu = { s: {DOGEUSDT: до}, k: {imp: до} })
+function isMuted(p, s, k) { const n = Date.now(), m = p.mu || {}; return !!((s && m.s && m.s[s] > n) || (k && m.k && m.k[k] > n)); }
+function alSym(text, kb) {
+  try { for (const r of (kb && kb.inline_keyboard) || []) for (const b of r || []) { const m = b && b.url && /#([A-Z0-9]+USDT)\b/.exec(b.url); if (m) return m[1]; } } catch {}
+  const m = /<code>([A-Z0-9]{2,15})<\/code>/.exec(String(text || '')); return m ? (m[1].endsWith('USDT') ? m[1] : m[1] + 'USDT') : '';
+}
+function muteKb(kb, s, k) {
+  const row = [], c = s ? s.replace('USDT', '') : '';
+  if (s) row.push({ text: `🔕 ${c} на час`, callback_data: ('mu:s:' + s).slice(0, 64) });
+  if (k && KINDS.some(([x]) => x === k && x !== 'srv')) row.push({ text: '🔕 Такие на час', callback_data: 'mu:k:' + k });
+  if (!row.length) return kb;
+  const rows = kb && kb.inline_keyboard ? kb.inline_keyboard.slice() : []; rows.push(row); return { inline_keyboard: rows };
+}
 async function setPrefs(env, id, p) { if (env.KV) await env.KV.put('u:' + id, JSON.stringify(p)); }
 
 // тихие часы: 23:00–08:00 по Берлину
@@ -135,6 +148,7 @@ const HELP = `❔ <b>Как пользоваться</b>\n\n` +
   `• Скринер работает в браузере на компьютере. Сигналы приходят сюда, пока скринер открыт.\n` +
   `• В каждом сигнале название монеты копируется одним нажатием, а кнопка под ним открывает монету в скринере.\n` +
   `• Листинги и делистинги Binance, Bybit, OKX и Upbit присылает сервер 24/7 — сразу после анонса.\n` +
+  `• Надоела монета или тип сигналов — нажмите под алертом «🔕 … на час» или «🔕 Такие на час». Вернуть — той же кнопкой.\n` +
   `• Какие сигналы присылать — в «Настройках» бота. Пороги и монеты — в настройках скринера.\n\n` +
   `<b>Команды:</b>\n/start — главное меню\n/settings — настройки уведомлений\n/pause — пауза на все уведомления\n/resume — снять паузу\n/help — эта справка`;
 
@@ -149,6 +163,21 @@ async function onUpdate(env, up) {
   if (up.callback_query) {
     const q = up.callback_query, id = q.from.id, chat = q.message && q.message.chat.id, mid = q.message && q.message.message_id, d = q.data || '';
     let p = await getPrefs(env, id), note = '';
+    if (d.startsWith('mu:') || d.startsWith('um:')) {
+      const [op, t, v] = d.split(':'), n = Date.now(); p.mu = p.mu || {}; p.mu.s = p.mu.s || {}; p.mu.k = p.mu.k || {};
+      for (const g of ['s', 'k']) for (const x in p.mu[g]) if (p.mu[g][x] < n) delete p.mu[g][x];
+      const nm = t === 's' ? v.replace('USDT', '') : (KINDS.find(([x]) => x === v) || [v, v])[1];
+      if (op === 'mu') { p.mu[t][v] = n + 36e5; note = `🔕 ${nm}: тишина на час`; } else { delete p.mu[t][v]; note = `🔔 ${nm}: снова присылаю`; }
+      await setPrefs(env, id, p); await api(env, 'answerCallbackQuery', { callback_query_id: q.id, text: note });
+      try {
+        const rm = q.message && q.message.reply_markup;
+        if (rm && rm.inline_keyboard && chat) {
+          const flip = (b) => b.callback_data !== d ? b : op === 'mu' ? { text: t === 's' ? `🔔 Вернуть ${nm}` : '🔔 Вернуть такие', callback_data: 'um:' + t + ':' + v } : { text: t === 's' ? `🔕 ${nm} на час` : '🔕 Такие на час', callback_data: 'mu:' + t + ':' + v };
+          await api(env, 'editMessageReplyMarkup', { chat_id: chat, message_id: mid, reply_markup: { inline_keyboard: rm.inline_keyboard.map((r) => r.map(flip)) } });
+        }
+      } catch {}
+      return;
+    }
     if (d.startsWith('t:')) { const k = d.slice(2); p[k] = p[k] ? 0 : 1; await setPrefs(env, id, p); note = p[k] ? 'Включено' : 'Выключено'; if (k === 'srv') { await srvUsers(env, id, p.srv); if (p.srv) note = 'Сервер 24/7 включён: пампы и импульсы будут приходить, даже когда скринер закрыт'; } }
     else if (d.startsWith('all:')) { const v = d === 'all:1' ? 1 : 0; KINDS.forEach(([k]) => (p[k] = v)); if (v) p.pause = 0; await setPrefs(env, id, p); await srvUsers(env, id, p.srv); note = v ? 'Всё включено' : 'Всё выключено'; }
     await api(env, 'answerCallbackQuery', { callback_query_id: q.id, text: note });
@@ -778,7 +807,7 @@ async function srvFunding(env, T, users) {
     const c = s.replace('USDT', ''), neg = fr < 0, m = Math.max(1, Math.round((nft - now) / 6e4));
     const text = `🛰💸 <b>Перекос фандинга</b> <code>${c}</code> ${(fr * 100).toFixed(3)}% — выплата через ${m} мин\n${neg ? 'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх' : 'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив'}\n<i>${T.ex} · сервер 24/7</i>`;
     const kb = { inline_keyboard: [[{ text: '📈 Открыть в скринере', url: SITE + '#' + s }]] };
-    for (const u of users) { const pr = await getPrefs(env, u); if (pr.pause || pr.fr === 0 || (pr.quiet && isQuietNow())) continue; await alSave(env, u, 'fr', text, kb); try { await send(env, u, text, kb); } catch {} }
+    for (const u of users) { const pr = await getPrefs(env, u); if (pr.pause || pr.fr === 0 || (pr.quiet && isQuietNow()) || isMuted(pr, s, 'fr')) continue; await alSave(env, u, 'fr', text, kb); try { await send(env, u, text, muteKb(kb, s, 'fr')); } catch {} }
     await srvLog(env, 'FR:' + s, 1, (fr * 100).toFixed(3) + '% через ' + m + ' мин');
   }
 }
@@ -833,14 +862,15 @@ async function srvScan(env) {
     let card = null, fid = null;
     for (const u of users) {
       const pr = await getPrefs(env, u);
-      if (pr.pause || pr[x.k] === 0 || (pr.quiet && isQuietNow())) continue;
+      if (pr.pause || pr[x.k] === 0 || (pr.quiet && isQuietNow()) || isMuted(pr, x.s, x.k)) continue;
       await alSave(env, u, x.k, text, kb);
+      const kbm = muteKb(kb, x.s, x.k);
       try {
         // картинка рисуется один раз на алерт (не больше трёх за минуту), остальным получателям уходит тот же файл по file_id
         if (card === null) { if (SUB <= 34) { card = await srvCardNew(x, T.ex, fmtP).catch((e) => ({ err: String(e && e.message || e) })); if (!card.png && !card.noK) { const e1 = card.err; card = await srvCard(x, T.ex, fmtP, card.K).catch((e) => ({ err: String(e && e.message || e) })); if (card.png) card.mode = 'candles (' + e1 + ')'; } } else card = { err: 'лимит запросов: ' + SUB }; cards++; await srvLog(env, x.s, !!card.png, (card.err || card.mode + ' png ' + card.png.length) + ' · запросов ' + SUB); }
         let ok = false;
-        if (card.png) { const res = await sendPhotoAny(env, u, fid || card.png, text, kb); ok = !!(res && res.ok); if (ok && !fid) { try { const ph = res.result.photo; fid = ph[ph.length - 1].file_id; } catch {} } if (!ok) await srvLog(env, x.s, 0, 'sendPhoto: ' + (res && res.description)); }
-        if (!ok) await send(env, u, text, kb);
+        if (card.png) { const res = await sendPhotoAny(env, u, fid || card.png, text, kbm); ok = !!(res && res.ok); if (ok && !fid) { try { const ph = res.result.photo; fid = ph[ph.length - 1].file_id; } catch {} } if (!ok) await srvLog(env, x.s, 0, 'sendPhoto: ' + (res && res.description)); }
+        if (!ok) await send(env, u, text, kbm);
       } catch {}
     }
   }
@@ -1027,7 +1057,10 @@ export default {
         if (k && p[k] === 0) return json(req, { ok: true, skipped: k });
         if (p.quiet && isQuietNow()) return json(req, { ok: true, skipped: 'quiet' });
       }
+      const sym = alSym(data.text, data.kb);
+      if (k !== 'test' && isMuted(p, sym, k)) return json(req, { ok: true, skipped: 'muted' });
       if (k !== 'test') await alSave(env, a.id, k, data.text, data.kb);
+      if (k !== 'test') data.kb = muteKb(data.kb, sym, k);
       let r = null;
       if (data.img) { try { r = await sendPhoto(env, a.id, data.img, data.cap || data.text, data.kb); } catch (e) { r = null; } }
       if (!r || !r.ok) r = await send(env, a.id, data.text, data.kb);
