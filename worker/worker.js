@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 53;
+const VERSION = 54;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -894,25 +894,6 @@ async function srvScan(env) {
   }
 }
 
-// Разовый сбор минутных свечей для проверки детекторов скринера на реальных данных.
-// Работает, только если в D1 создана очередь kq (её заводят вручную на время проверки): 2 монеты в минуту, ≤4 запроса.
-async function kdbg(env) {
-  let q; try { q = (await env.DB.prepare('SELECT s FROM kq WHERE st=0 LIMIT 2').all()).results || []; } catch { return; }
-  for (const { s } of q) {
-    let ex = '', d = null, err = '';
-    // Binance с Cloudflare отвечает 403, поэтому сначала OKX (300 свечей), потом Bybit
-    for (const [e, u] of [['OKX', `https://www.okx.com/api/v5/market/candles?instId=${s.replace('USDT', '')}-USDT-SWAP&bar=1m&limit=300`], ['BY', `https://api.bybit.com/v5/market/kline?category=linear&symbol=${s}&interval=1&limit=480`]]) {
-      try {
-        SUB++; const r = await fetch(u), t = await r.text(); if (!r.ok) { err += e + ' ' + r.status + ';'; continue; }
-        const j = JSON.parse(t), a = ((e === 'OKX' ? j.data : j.result && j.result.list) || []).slice().reverse();
-        if (Array.isArray(a) && a.length) { d = a.map((k) => [+k[0], +k[1], +k[2], +k[3], +k[4], +(e === 'OKX' ? (+k[7] || +k[6]) : k[6])]); ex = e; break; }
-        err += e + ' пусто;';
-      } catch (x) { err += e + ' ' + String((x && x.message) || x).slice(0, 60) + ';'; }
-    }
-    try { await env.DB.prepare('UPDATE kq SET st=?, ex=?, err=?, d=?, at=? WHERE s=?').bind(d ? 1 : 2, ex, err.slice(0, 200), d ? JSON.stringify(d) : null, Date.now(), s).run(); } catch {}
-  }
-}
-
 export default {
   async scheduled(ev, env, ctx) {
     SUB = 0;
@@ -924,7 +905,6 @@ export default {
       if (!users.length && env.OWNER_ID) users = [String(env.OWNER_ID).trim()];
       if (SUB <= 42) { try { await srvListings(env, users); } catch (e) { await srvLog(env, 'LST', 0, String(e && e.message || e)); } }
       else await srvLog(env, 'LST', 0, 'пропуск: потрачено запросов ' + SUB);
-      if (SUB <= 44) await kdbg(env).catch(() => {});
     })());
   },
   async fetch(req, env) {
