@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 38;
+const VERSION = 39;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -719,7 +719,7 @@ async function srvListings(env, users) {
   if ((await env.KV.get('lstProbe')) !== String(VERSION)) { await env.KV.put('lstProbe', String(VERSION)); await srvLog(env, 'LST', out.length ? 1 : 0, why.join(' · ')); }
   if (Math.floor(now / 60e3) % 60 === 0) await env.DB.prepare('DELETE FROM lst2 WHERE seen < ?').bind(now - 30 * 864e5).run();
   const KN = { new: ['🆕', 'Листинг'], del: ['⛔', 'Делистинг'], warn: ['⚠️', 'Предупреждение о делистинге'] };
-  for (const a of fresh.slice(0, 3)) {
+  for (const a of fresh.slice(0, 5)) {
     const cs = lstCoins(a.title), k = KN[a.kind] || KN.new;
     const text = `${k[0]} <b>${k[1]} на ${a.ex}</b>${cs.length ? ': ' + cs.map((c) => '<code>' + esc(c) + '</code>').join(', ') : ''}\n<i>${esc(a.title)}</i>` +
       (a.kind === 'new' ? `\n${a.ex === 'Upbit' ? 'После листинга на Upbit монета часто резко растёт на всех биржах в первые минуты' : 'Монета может резко двигаться сразу после анонса и в момент начала торгов'}` : '\nПосле анонса делистинга монету обычно продают') + '\n<i>Сервер 24/7</i>';
