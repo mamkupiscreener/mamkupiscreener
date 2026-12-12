@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 32;
+const VERSION = 34;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -125,7 +125,7 @@ function setKb(p) {
 }
 const HELP = `❔ <b>Как пользоваться</b>\n\n` +
   `• Скринер работает в браузере на компьютере. Сигналы приходят сюда, пока скринер открыт.\n` +
-  `• В каждом сигнале название монеты копируется одним нажатием, а кнопки открывают Binance, TradingView и сам скринер.\n` +
+  `• В каждом сигнале название монеты копируется одним нажатием, а кнопка под ним открывает монету в скринере.\n` +
   `• Какие сигналы присылать — в «Настройках» бота. Пороги и монеты — в настройках скринера.\n\n` +
   `<b>Команды:</b>\n/start — главное меню\n/settings — настройки уведомлений\n/pause — пауза на все уведомления\n/resume — снять паузу\n/help — эта справка`;
 
@@ -585,8 +585,8 @@ function qcCardCfg(d, W = 640) {
   let yL = P + 50 + 112 + 12 + Math.ceil((d.tiles || []).length / 3) * 72 + 6; const yLines = yL;
   for (const l of LN) yL += l.rows.length * 22 + 10;
   const H = Math.round(yL + 36);
-  const lab = (x, y, text, o = {}) => ds.push({ xAxisID: 'x', yAxisID: 'y', data: [{ x, y, label: String(text) }], pointRadius: 0, pointHoverRadius: 0, pointHitRadius: 0, showLine: false, fill: false, borderWidth: 0, backgroundColor: 'rgba(0,0,0,0)', borderColor: 'rgba(0,0,0,0)',
-    datalabels: { display: true, anchor: 'center', align: o.align || 'right', offset: 0, clip: false, clamp: false, color: o.color || '#e9ebf0', textAlign: o.ta || 'left', font: { family: FF, size: o.size || 16, weight: o.w || 500, lineHeight: o.lh || 1.15 }, padding: o.pad || 0, backgroundColor: o.bg || null, borderColor: o.bc || null, borderWidth: o.bw || 0, borderRadius: o.r || 0 } });
+  // все надписи — точки одного набора; у каждой свои настройки (в datalabels настройку можно задать массивом — по номеру точки)
+  const LB = [], lab = (x, y, text, o = {}) => LB.push({ x, y, text: String(text), o });
   // пустая подпись с отступами = скруглённый прямоугольник нужного размера
   const box = (cx, cy, w, h, o) => lab(cx, cy, ' ', { align: 'center', size: 1, lh: 1, pad: { left: w / 2 - 0.15, right: w / 2 - 0.15, top: (h - 1) / 2, bottom: (h - 1) / 2 }, ...o });
   // шапка: плашка · монета · оценка
@@ -631,6 +631,11 @@ function qcCardCfg(d, W = 640) {
   // подвал
   lab(x0, H - 20, 'MAMKUPI SCREENER', { size: 12.5, w: 700, color: 'rgba(231,184,74,0.6)', lh: 1 });
   if (d.foot) lab(x1, H - 20, djFit(d.foot, x1 - x0 - 170, 12.5, 0), { align: 'left', size: 12.5, w: 500, color: 'rgba(255,255,255,0.4)', lh: 1 });
+  // datalabels рисует точки набора с конца: первая добавленная надпись получает последний номер — и ложится вниз
+  LB.reverse(); const pick = (f) => LB.map((l) => f(l.o));
+  ds.unshift({ xAxisID: 'x', yAxisID: 'y', data: LB.map((l) => ({ x: l.x, y: l.y, label: l.text })), pointRadius: 0, pointHoverRadius: 0, pointHitRadius: 0, showLine: false, fill: false, borderWidth: 0, backgroundColor: 'rgba(0,0,0,0)', borderColor: 'rgba(0,0,0,0)',
+    datalabels: { display: true, anchor: 'center', offset: 0, clip: false, clamp: false, align: pick((o) => o.align || 'right'), color: pick((o) => o.color || '#e9ebf0'), textAlign: pick((o) => o.ta || 'left'),
+      font: pick((o) => ({ family: FF, size: o.size || 16, weight: o.w || 500, lineHeight: o.lh || 1.15 })), padding: pick((o) => o.pad || 0), backgroundColor: pick((o) => o.bg || null), borderColor: pick((o) => o.bc || null), borderWidth: pick((o) => o.bw || 0), borderRadius: pick((o) => o.r || 0) } });
   const ax = (id, r, rev) => ({ id, type: 'linear', display: false, gridLines: { display: false }, ticks: { min: r.min, max: r.max, reverse: !!rev, display: false } });
   return { H, chart: { type: 'scatter', data: { datasets: ds }, options: { animation: false, legend: { display: false }, title: { display: false }, tooltips: { enabled: false }, events: [], layout: { padding: 0 }, plugins: { datalabels: { display: false } },
     scales: { xAxes: [ax('x', { min: 0, max: W }), ax('xs', xs)], yAxes: [ax('y', { min: 0, max: H }, 1), ax('ys', ys)] } } } };
@@ -703,9 +708,7 @@ async function srvScan(env) {
   const T = await srvTickers(); if (!T) return;
   try { if ((await env.KV.get('cardTest')) !== String(VERSION)) { await env.KV.put('cardTest', String(VERSION)); const TL = T.L.filter((r) => r[2] > 0).sort((a, b) => b[2] - a[2]); let top = TL[3], x, c; for (const cand of [TL[3], TL[0]]) { if (!cand) continue; top = cand; x = { k: 'pd', s: top[0], p: top[1], c1: 0.2, c5: 1.1, c15: 3.2, rv: 2.5 }; c = await srvCardNew(x, T.ex, String(top[1])).catch((e) => ({ err: String(e && e.message || e) })); if (c.png) break; await srvLog(env, 'TEST:' + top[0], 0, c.err + ' · ' + T.ex); } if (top && c) { await srvLog(env, 'TEST:' + top[0], !!c.png, c.err || c.mode + ' png ' + c.png.length);
         // уменьшенная копия карточки — в базу, чтобы проверить, как её нарисовал QuickChart
-        if (c.d) { const ds = []; for (let i = 0; i < 10; i++) ds.push({ data: [{ x: 60, y: 30 + i * 36, label: 'D' + i }], pointRadius: 0, datalabels: { display: true, color: '#fff', font: { size: 20, weight: 700 }, backgroundColor: 'rgba(255,0,0,0.5)', padding: 4 } });
-          ds.push({ data: Array.from({ length: 10 }, (_, i) => ({ x: 250, y: 30 + i * 36, label: 'P' + i })), pointRadius: 0, datalabels: { display: true, color: Array.from({ length: 10 }, (_, i) => i % 2 ? '#ff0' : '#0ff'), font: Array.from({ length: 10 }, (_, i) => ({ size: 14 + i, weight: 700 })), backgroundColor: 'rgba(0,0,255,0.5)', padding: 4 } });
-          const H = 400, chart = { type: 'scatter', data: { datasets: ds }, options: { animation: false, legend: { display: false }, layout: { padding: 0 }, plugins: { datalabels: { display: false } }, scales: { xAxes: [{ id: 'x-axis-1', type: 'linear', display: false, ticks: { min: 0, max: 400 } }], yAxes: [{ id: 'y-axis-1', type: 'linear', display: false, ticks: { min: 0, max: 400, reverse: true } }] } } }; const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 400, height: H, devicePixelRatio: 1, format: 'webp', chart }) });
+        if (c.d) { const { H, chart } = qcCardCfg(c.d, 640); const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, devicePixelRatio: 0.75, format: 'webp', chart }) });
           const b = new Uint8Array(await r3.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
           await env.DB.prepare('CREATE TABLE IF NOT EXISTS srvimg (k TEXT PRIMARY KEY, b TEXT)').run(); await env.DB.prepare('INSERT OR REPLACE INTO srvimg (k,b) VALUES (?,?)').bind('test', btoa(s)).run(); await srvLog(env, 'TESTIMG', r3.ok ? 1 : 0, r3.status + ' ' + (r3.headers.get('content-type') || '') + ' ' + b.length); } } } } catch {}
   const m = Math.floor(Date.now() / 60e3), cur = {};
@@ -912,6 +915,8 @@ export default {
     if (url.pathname.startsWith('/game/')) return json(req, await gGame(env, url, data, a));
     if (url.pathname === '/notify') {
       if (!data.text) return json(req, { ok: false, error: 'нет текста' }, 400);
+      // в алертах только кнопка скринера: ссылки на Binance и TradingView убираем и у вкладок со старой версией скринера
+      if (data.kb && Array.isArray(data.kb.inline_keyboard)) { const rows = data.kb.inline_keyboard.map((r) => (Array.isArray(r) ? r.filter((b) => !(b && b.url && /binance\.com|tradingview\.com/i.test(b.url))) : [])).filter((r) => r.length); data.kb = rows.length ? { inline_keyboard: rows } : undefined; }
       const p = await getPrefs(env, a.id), k = data.kind;
       if (k !== 'test') {
         if (p.pause) return json(req, { ok: true, skipped: 'pause' });
