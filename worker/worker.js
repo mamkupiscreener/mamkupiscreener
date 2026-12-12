@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 52;
+const VERSION = 53;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -521,19 +521,21 @@ async function srvUsers(env, id, on) {
 }
 const SRV = { minVol: 5e6, pump15: 3, pumpRv: 2, imp5: 2.5, impRv: 1.5, imp1: 1.8, imp1Rv: 3, cool: 30 * 60e3 };
 let TKERR = [];
+// размах цены за сутки, % — мерило «обычной» волатильности монеты
+const rg24 = (h, l) => (h > 0 && l > 0 && h >= l ? (h / l - 1) * 100 : 0);
 async function srvTickers() {
   // Binance → OKX (два раза) → Bybit → Bitget: сервер Cloudflare может оказаться в стране, где одна из бирж закрыта.
   // OKX раньше Bybit: Bybit часто отвечает 1015, источник прыгал каждую минуту, история цен рвалась и алерты опаздывали.
   // Что ответила каждая биржа — в TKERR: если не отдал никто, причина попадает в журнал
   TKERR = [];
   const why = (ex, e) => TKERR.push(ex + ' ' + String(e && e.message || e).slice(0, 60));
-  try { const r = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr'); if (r.ok) { const a = await r.json(); if (Array.isArray(a) && a.length) { const out = { ex: 'Binance', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.quoteVolume]) }; try { const vol = Object.fromEntries(out.L.map((x) => [x[0], x[2]])), P = await (await fetch('https://fapi.binance.com/fapi/v1/premiumIndex')).json(); if (Array.isArray(P)) out.F = P.filter((x) => vol[x.symbol]).map((x) => [x.symbol, +x.lastFundingRate, +x.nextFundingTime, vol[x.symbol]]); } catch {} return out; } why('Binance', 'пусто'); } else why('Binance', 'HTTP ' + r.status); } catch (e) { why('Binance', e); }
+  try { const r = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr'); if (r.ok) { const a = await r.json(); if (Array.isArray(a) && a.length) { const out = { ex: 'Binance', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.quoteVolume, rg24(+x.highPrice, +x.lowPrice)]) }; try { const vol = Object.fromEntries(out.L.map((x) => [x[0], x[2]])), P = await (await fetch('https://fapi.binance.com/fapi/v1/premiumIndex')).json(); if (Array.isArray(P)) out.F = P.filter((x) => vol[x.symbol]).map((x) => [x.symbol, +x.lastFundingRate, +x.nextFundingTime, vol[x.symbol]]); } catch {} return out; } why('Binance', 'пусто'); } else why('Binance', 'HTTP ' + r.status); } catch (e) { why('Binance', e); }
   for (let t = 0; t < 2; t++) {
-    try { const r = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'OKX', L: a.filter((x) => x.instId.endsWith('-USDT-SWAP')).map((x) => [x.instId.replace('-USDT-SWAP', 'USDT'), +x.last, +x.volCcy24h * +x.last]) }; why('OKX', (j && (j.msg || j.code)) || 'пусто'); } else why('OKX', 'HTTP ' + r.status); } catch (e) { why('OKX', e); }
+    try { const r = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'OKX', L: a.filter((x) => x.instId.endsWith('-USDT-SWAP')).map((x) => [x.instId.replace('-USDT-SWAP', 'USDT'), +x.last, +x.volCcy24h * +x.last, rg24(+x.high24h, +x.low24h)]) }; why('OKX', (j && (j.msg || j.code)) || 'пусто'); } else why('OKX', 'HTTP ' + r.status); } catch (e) { why('OKX', e); }
     await new Promise((r) => setTimeout(r, 500));
   }
-  try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) return { ex: 'Bybit', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.turnover24h]), F: a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [x.symbol, +x.fundingRate, +x.nextFundingTime, +x.turnover24h]) }; why('Bybit', (j && j.retMsg) || 'пусто'); } else why('Bybit', 'HTTP ' + r.status); } catch (e) { why('Bybit', e); }
-  try { const r = await fetch('https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'Bitget', L: a.filter((x) => String(x.symbol).endsWith('USDT')).map((x) => [x.symbol, +x.lastPr, +x.usdtVolume]) }; why('Bitget', (j && j.msg) || 'пусто'); } else why('Bitget', 'HTTP ' + r.status); } catch (e) { why('Bitget', e); }
+  try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) return { ex: 'Bybit', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.turnover24h, rg24(+x.highPrice24h, +x.lowPrice24h)]), F: a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [x.symbol, +x.fundingRate, +x.nextFundingTime, +x.turnover24h]) }; why('Bybit', (j && j.retMsg) || 'пусто'); } else why('Bybit', 'HTTP ' + r.status); } catch (e) { why('Bybit', e); }
+  try { const r = await fetch('https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'Bitget', L: a.filter((x) => String(x.symbol).endsWith('USDT')).map((x) => [x.symbol, +x.lastPr, +x.usdtVolume, rg24(+x.high24h, +x.low24h)]) }; why('Bitget', (j && j.msg) || 'пусто'); } else why('Bitget', 'HTTP ' + r.status); } catch (e) { why('Bitget', e); }
   return null;
 }
 
@@ -837,8 +839,8 @@ async function srvScan(env) {
             const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, devicePixelRatio: 0.5, format: 'webp', chart }) });
             const b = new Uint8Array(await r3.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
             await env.DB.prepare('INSERT OR REPLACE INTO srvimg (k,b) VALUES (?,?)').bind('t' + k, btoa(s)).run(); await srvLog(env, 'TESTIMG' + k, r3.ok ? 1 : 0, r3.status + ' ' + (r3.headers.get('x-quickchart-error') || '') + ' ' + b.length); } catch (e) { await srvLog(env, 'TESTIMG' + k, 0, String(e && e.message || e)); } } } } } } catch {}
-  const m = Math.floor(Date.now() / 60e3), cur = {};
-  for (const [s, p, v] of T.L) if (p > 0 && v >= SRV.minVol) cur[s] = [p, v];
+  const m = Math.floor(Date.now() / 60e3), cur = {}, RG = {};
+  for (const [s, p, v, rg] of T.L) if (p > 0 && v >= SRV.minVol) { cur[s] = [p, v]; RG[s] = rg || 0; }
   await env.DB.prepare('INSERT OR REPLACE INTO px (m,ex,data) VALUES (?,?,?)').bind(m, T.ex, JSON.stringify(cur)).run();
   if (m % 10 === 0) { await env.DB.prepare('DELETE FROM px WHERE m < ?').bind(m - 20).run(); await env.DB.prepare('DELETE FROM srvlog WHERE t < ?').bind(Date.now() - 3 * 864e5).run(); }
   // снимки той же биржи минуту, 5 и 15 минут назад; если cron пропустил минуту — берём соседнюю
@@ -855,9 +857,12 @@ async function srvScan(env) {
     const c1 = a1 ? (p / a1[0] - 1) * 100 : 0, c5 = (p / a5[0] - 1) * 100, c15 = (p / a15[0] - 1) * 100, avg5 = v / 288, rv = avg5 > 0 ? Math.max(0, (v - a5[1]) / avg5 + 1) : 0;
     // быстрый импульс за последнюю минуту — чтобы не ждать, пока движение наберётся за 5–15 минут
     const rv1 = a1 && avg5 > 0 ? Math.max(0, (v - a1[1]) / (v / 1440)) : 0;
-    if (a1 && Math.abs(c1) >= SRV.imp1 && rv1 >= SRV.imp1Rv) sig.push({ k: 'imp', s, p, c1, c5, c15, rv: rv1, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c1 > 0 ? '▲ +' : '▼ '}${c1.toFixed(1)}% за минуту` });
-    else if (c15 >= SRV.pump15 && rv >= SRV.pumpRv && c5 > 0) sig.push({ k: 'pd', s, p, c1, c5, c15, rv, t: `🛰🔥 <b>Памп</b> <code>${s.replace('USDT', '')}</code> +${c15.toFixed(1)}% за 15 мин` });
-    else if (Math.abs(c5) >= SRV.imp5 && rv >= SRV.impRv) sig.push({ k: 'imp', s, p, c1, c5, c15, rv, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c5 > 0 ? '▲ +' : '▼ '}${c5.toFixed(1)}% за 5 мин` });
+    // пороги растут с суточным размахом: у монеты, которая за сутки ходит на 35%, +3% за 15 минут — обычное дело, а не памп
+    // (по реальным алертам RIVER присылал «Памп +3.0%» по 9 раз в день)
+    const rg = RG[s] || 0, thP = Math.max(SRV.pump15, rg / 8), th5 = Math.max(SRV.imp5, rg / 12), th1 = Math.max(SRV.imp1, rg / 20);
+    if (a1 && Math.abs(c1) >= th1 && rv1 >= SRV.imp1Rv) sig.push({ k: 'imp', s, p, c1, c5, c15, rv: rv1, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c1 > 0 ? '▲ +' : '▼ '}${c1.toFixed(1)}% за минуту` });
+    else if (c15 >= thP && rv >= SRV.pumpRv && c5 > 0) sig.push({ k: 'pd', s, p, c1, c5, c15, rv, t: `🛰🔥 <b>Памп</b> <code>${s.replace('USDT', '')}</code> +${c15.toFixed(1)}% за 15 мин` });
+    else if (Math.abs(c5) >= th5 && rv >= SRV.impRv) sig.push({ k: 'imp', s, p, c1, c5, c15, rv, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c5 > 0 ? '▲ +' : '▼ '}${c5.toFixed(1)}% за 5 мин` });
   }
   if (!sig.length) return;
   sig.sort((a, b) => Math.abs(b.c1) - Math.abs(a.c1) || Math.abs(b.c15) - Math.abs(a.c15));
