@@ -154,6 +154,12 @@ CASES = [
  const round=run('okx',i=>[[[100+i*.01,100],[99.9,50]],[[100.2,500],[100.3,80]]]);
  for(const k of [...RB.keys()])if(!k0.includes(k))RB.delete(k);cfg.rbNoHv=nh;hvC=null;
  return (!trend.length&&robot.length===1&&!round.length)||JSON.stringify({trend:trend.length,robot:robot.length,round:round.length,r:robot[0]&&[robot[0].n,robot[0].t1r,robot[0].insr]})})()"""),
+    ('Ерши: статистика по монете и вкладка', """(()=>{const s=Object.keys(D).find(x=>okS(D[x])&&/USDT$/.test(x)),now=Date.now(),sp=new Map();const add=(m,d,p,r)=>sp.set(now-m*6e4,{t:now-m*6e4,d,p,r,v:1e5,tp:100});
+ add(10,1,2.5,80);add(30,-1,1.2,70);add(50,1,.6,90);add(70,-1,3.1,55);add(300,1,2,80);const keep=RU.c[s];RU.c[s]={sp,at:now,lt:now,t0:now-8*36e5,n:0};
+ const o={p:cfg.ruP,d:cfg.ruD,r:cfg.ruR,dir:cfg.ruDir};cfg.ruP=4;cfg.ruD=1;cfg.ruR=60;cfg.ruDir='all';const a=ruStats(s);cfg.ruR=50;const b=ruStats(s);cfg.ruDir='up';const c=ruStats(s);cfg.ruP=8;cfg.ruDir='all';const d8=ruStats(s);
+ cfg.ruP=4;cfg.ruR=60;setView('ruff');RU.h='';ruRender();const row=$('ruv').querySelector('tr[data-rus="'+s+'"]');setView('chart');
+ if(keep)RU.c[s]=keep;else delete RU.c[s];Object.assign(cfg,{ruP:o.p,ruD:o.d,ruR:o.r,ruDir:o.dir});
+ return (a.n===2&&a.up===1&&a.dn===1&&b.n===3&&c.n===1&&d8.n===4&&Math.abs(a.mx-2.5)<1e-9&&!!row)||JSON.stringify({a:a&&a.n,b:b&&b.n,c:c&&c.n,d8:d8&&d8.n,row:!!row})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
