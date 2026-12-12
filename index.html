@@ -1705,7 +1705,7 @@ function iceAdd(m){if(!iceOn()||m.s!==sel||!HM.ready||HM.s!==sel)return;const p=
  if(hold&&r.ex*p>=iceThr()&&r.ex>=3*Math.max(r.vis,1e-9)&&now-r.al>10*6e4){r.al=now;iceAlert(sel,bid,p,r.ex*p,r.vis*p,now)}}
 function iceAlert(s,bid,p,ex,vis,t){const c=s.replace('USDT',''),sd=bid?'покупку':'продажу',txt=`Айсберг на ${sd} по ${ghP(p)}: исполнили $${fm(ex)} при видимых $${fm(vis)} — заявку пополняют`;
  iceMk.unshift({s,p,bid,t,ex});if(iceMk.length>20)iceMk.pop();try{arch('ice',s,txt,bid?1:-1)}catch(e){}toast(`🧊 ${c}: ${txt}`,s,15000);try{sfx(cfg.sAl)}catch(e){}
- if(cfg.iceTg!==false&&D[s]&&!(cfg.alMute&&cfg.alMute.ice)){try{const cc=tgCard(D[s],`🧊 <b>Айсберг</b> <code>${hx(c)}</code> на ${sd} по ${ghP(p)}\nИсполнили <b>$${fm(ex)}</b>, а в стакане было видно $${fm(vis)} — заявку всё время пополняют, уровень держится`);tgSend(cc.text,0,cc.kb,'den')}catch(e){}}}
+ if(cfg.iceTg!==false&&D[s]&&!(cfg.alMute&&cfg.alMute.ice)){try{const cc=tgCard(D[s],`🧊 <b>Айсберг</b> <code>${hx(c)}</code> на ${sd} по ${ghP(p)}\nИсполнили <b>$${fm(ex)}</b>, а в стакане было видно $${fm(vis)} — заявку всё время пополняют, уровень держится`);tgSend(cc.text,0,cc.kb,'ice')}catch(e){}}}
 setInterval(()=>{const now=Date.now();for(const k in ICE)if(now-ICE[k].t0>9e4&&now-(ICE[k].al||0)>10*6e4)delete ICE[k];while(iceMk.length&&now-iceMk[iceMk.length-1].t>40*6e4)iceMk.pop()},30000);
 // ===== ЗВУК ЛЕНТЫ (как aggr.trade): крупные сделки выбранной монеты слышно — покупки высоким звуком, продажи низким, чем крупнее — тем громче и дольше
 const tsOn=()=>!!cfg.tsOn,TSQ={b:0,s:0,tm:0};const tsThr=()=>Math.max(1000,btMinFor(sel)*(cfg.tsK||.5));
