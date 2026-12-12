@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 35;
+const VERSION = 36;
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -587,8 +587,9 @@ function qcCardCfg(d, W = 640) {
   const H = Math.round(yL + 36);
   // все надписи — точки одного набора; у каждой свои настройки (в datalabels настройку можно задать массивом — по номеру точки)
   const LB = [], lab = (x, y, text, o = {}) => LB.push({ x, y, text: String(text), o });
-  // пустая подпись с отступами = скруглённый прямоугольник нужного размера
-  const box = (cx, cy, w, h, o) => lab(cx, cy, ' ', { align: 'center', size: 1, lh: 1, pad: { left: w / 2 - 0.15, right: w / 2 - 0.15, top: (h - 1) / 2, bottom: (h - 1) / 2 }, ...o });
+  // прозрачная точка с отступами = скруглённый прямоугольник нужного размера
+  // (пробел шрифтом в 1px QuickChart рисовать не может — после первой такой подписи обрывались все остальные)
+  const box = (cx, cy, w, h, o) => { const sz = Math.max(6, Math.min(8, h - 1)), tw = djW('.', sz, 0); lab(cx, cy, '.', { align: 'center', size: sz, lh: 1, color: 'rgba(0,0,0,0)', pad: { left: (w - tw) / 2, right: (w - tw) / 2, top: (h - sz) / 2, bottom: (h - sz) / 2 }, ...o }); };
   // шапка: плашка · монета · оценка
   let y = P; const tg = d.tag || { t: '', c: '#9aa0ac' }, tagW = djW(tg.t, 16, 1) + 35;
   // у datalabels текст стоит по центру, а рамка сдвигается при разных отступах слева и справа — точка привязки x0 + (25 − 10) / 2
@@ -711,12 +712,11 @@ async function srvScan(env) {
         if (c.d) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS srvimg (k TEXT PRIMARY KEY, b TEXT)').run();
           // пробы: какая подпись ломает рисование у QuickChart
           const L0 = (ch) => ch.data.datasets[0], drop = (ch, f) => { const D = L0(ch), keep = D.data.map((p, i) => !f(p, i)); D.data = D.data.filter((_, i) => keep[i]); for (const k of Object.keys(D.datalabels)) if (Array.isArray(D.datalabels[k])) D.datalabels[k] = D.datalabels[k].filter((_, i) => keep[i]); };
+          const isB = (D, i) => D.data[i].label === '.';
           const V = {
-            a: (ch) => drop(ch, (p) => p.label === c.d.coin),
-            b: (ch) => { const D = L0(ch).datalabels; D.font = D.font.map((f) => ({ ...f, weight: f.weight >= 600 ? 'bold' : 'normal' })); },
-            c: (ch) => { const D = L0(ch).datalabels; D.font = D.font.map((f) => ({ ...f, family: 'sans-serif' })); },
-            d: (ch) => { const D = L0(ch).datalabels; D.color = D.color.map(() => 'rgba(255,255,255,0.9)'); },
-            e: (ch) => { const D = L0(ch).datalabels; D.font = D.font.map((f) => ({ ...f, lineHeight: 1.2 })); D.padding = D.padding.map((x) => (typeof x === 'object' ? { left: Math.round(x.left), right: Math.round(x.right), top: Math.round(x.top), bottom: Math.round(x.bottom) } : x)); },
+            a: () => {},
+            b: (ch) => { const D = L0(ch); D.data.forEach((p, i) => { if (isB(D, i)) p.label = ' '; }); },
+            c: (ch) => { const D = L0(ch); D.datalabels.font = D.datalabels.font.map((f, i) => (isB(D, i) ? { ...f, size: 1 } : f)); },
           };
           for (const [k, f] of Object.entries(V)) { try { const { H, chart } = qcCardCfg(c.d, 640); f(chart);
             const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, devicePixelRatio: 0.5, format: 'webp', chart }) });
