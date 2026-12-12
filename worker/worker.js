@@ -2,7 +2,10 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 39;
+const VERSION = 40;
+// счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
+let SUB = 0;
+{ const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
 const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
@@ -765,12 +768,7 @@ async function srvScan(env) {
         if (c.d) { await env.DB.prepare('CREATE TABLE IF NOT EXISTS srvimg (k TEXT PRIMARY KEY, b TEXT)').run();
           // пробы: какая подпись ломает рисование у QuickChart
           const L0 = (ch) => ch.data.datasets[0], drop = (ch, f) => { const D = L0(ch), keep = D.data.map((p, i) => !f(p, i)); D.data = D.data.filter((_, i) => keep[i]); for (const k of Object.keys(D.datalabels)) if (Array.isArray(D.datalabels[k])) D.datalabels[k] = D.datalabels[k].filter((_, i) => keep[i]); };
-          const isB = (D, i) => D.data[i].label === '.';
-          const V = {
-            a: () => {},
-            b: (ch) => { const D = L0(ch); D.data.forEach((p, i) => { if (isB(D, i)) p.label = ' '; }); },
-            c: (ch) => { const D = L0(ch); D.datalabels.font = D.datalabels.font.map((f, i) => (isB(D, i) ? { ...f, size: 1 } : f)); },
-          };
+          const V = { a: () => {} };
           for (const [k, f] of Object.entries(V)) { try { const { H, chart } = qcCardCfg(c.d, 640); f(chart);
             const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, devicePixelRatio: 0.5, format: 'webp', chart }) });
             const b = new Uint8Array(await r3.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
@@ -783,7 +781,6 @@ async function srvScan(env) {
   const snap = {}; for (const r of results || []) if (r.ex === T.ex) snap[m - r.m] = JSON.parse(r.data);
   let users = []; try { users = JSON.parse((await env.KV.get('srvU')) || '[]'); } catch {}
   if (!users.length && env.OWNER_ID) users = [String(env.OWNER_ID).trim()];
-  try { await srvListings(env, users); } catch (e) { await srvLog(env, 'LST', 0, String(e && e.message || e)); }
   if (!snap[5] || !snap[15]) return; // копим историю первые 15 минут
   const sig = [];
   for (const s in cur) {
@@ -810,7 +807,7 @@ async function srvScan(env) {
       await alSave(env, u, x.k, text, kb);
       try {
         // картинка рисуется один раз на алерт (не больше трёх за минуту), остальным получателям уходит тот же файл по file_id
-        if (card === null) { if (cards < 2) { card = await srvCardNew(x, T.ex, fmtP).catch((e) => ({ err: String(e && e.message || e) })); if (!card.png && !card.noK) { const e1 = card.err; card = await srvCard(x, T.ex, fmtP, card.K).catch((e) => ({ err: String(e && e.message || e) })); if (card.png) card.mode = 'candles (' + e1 + ')'; } } else card = { err: 'лимит карточек' }; cards++; await srvLog(env, x.s, !!card.png, card.err || card.mode + ' png ' + card.png.length); }
+        if (card === null) { if (SUB <= 34) { card = await srvCardNew(x, T.ex, fmtP).catch((e) => ({ err: String(e && e.message || e) })); if (!card.png && !card.noK) { const e1 = card.err; card = await srvCard(x, T.ex, fmtP, card.K).catch((e) => ({ err: String(e && e.message || e) })); if (card.png) card.mode = 'candles (' + e1 + ')'; } } else card = { err: 'лимит запросов: ' + SUB }; cards++; await srvLog(env, x.s, !!card.png, card.err || card.mode + ' png ' + card.png.length); }
         let ok = false;
         if (card.png) { const res = await sendPhotoAny(env, u, fid || card.png, text, kb); ok = !!(res && res.ok); if (ok && !fid) { try { const ph = res.result.photo; fid = ph[ph.length - 1].file_id; } catch {} } if (!ok) await srvLog(env, x.s, 0, 'sendPhoto: ' + (res && res.description)); }
         if (!ok) await send(env, u, text, kb);
@@ -820,7 +817,18 @@ async function srvScan(env) {
 }
 
 export default {
-  async scheduled(ev, env, ctx) { ctx.waitUntil(srvScan(env).catch(() => {})); },
+  async scheduled(ev, env, ctx) {
+    SUB = 0;
+    ctx.waitUntil((async () => {
+      await srvScan(env).catch(() => {});
+      // листинги — после алертов: им нужно 6 запросов, а карточкам — сколько останется
+      if (!env.DB || !env.KV) return;
+      let users = []; try { users = JSON.parse((await env.KV.get('srvU')) || '[]'); } catch {}
+      if (!users.length && env.OWNER_ID) users = [String(env.OWNER_ID).trim()];
+      if (SUB <= 42) { try { await srvListings(env, users); } catch (e) { await srvLog(env, 'LST', 0, String(e && e.message || e)); } }
+      else await srvLog(env, 'LST', 0, 'пропуск: потрачено запросов ' + SUB);
+    })());
+  },
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
     const url = new URL(req.url);
