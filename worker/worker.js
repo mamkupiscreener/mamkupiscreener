@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 54;
+const VERSION = 55;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -1077,6 +1077,9 @@ export default {
       }
       const sym = alSym(data.text, data.kb);
       if (k !== 'test' && isMuted(p, sym, k)) return json(req, { ok: true, skipped: 'muted' });
+      // сервер 24/7 уже прислал такой же алерт по этой монете за последние 15 минут — второй из браузера не нужен
+      // (по реальным алертам: «Перекос фандинга» BARD приходил дважды с разницей 3 секунды — от сервера и от скринера)
+      if (sym && (k === 'fr' || k === 'imp' || k === 'pd')) { try { const ks = k === 'fr' ? ['fr'] : ['imp', 'pd'], dup = await env.DB.prepare(`SELECT t FROM al WHERE uid=? AND kind IN (${ks.map(() => '?').join(',')}) AND text LIKE '🛰%' AND text LIKE ? AND t>? LIMIT 1`).bind(String(a.id), ...ks, '%<code>' + sym.replace(/USDT$/, '') + '</code>%', Date.now() - 15 * 6e4).first(); if (dup) return json(req, { ok: true, skipped: 'server' }); } catch {} }
       if (k !== 'test') await alSave(env, a.id, k, data.text, data.kb);
       if (k !== 'test') data.kb = muteKb(data.kb, sym, k);
       let r = null;
