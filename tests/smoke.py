@@ -148,6 +148,12 @@ CASES = [
     ('Фандинг: та же монета не чаще раза в 4 часа', """(()=>{const now=Date.now(),s='SOLUSDT',o=[D[s].fr,D[s].nf];FRC={};Object.keys(FRAL).forEach(k=>delete FRAL[k]);const n0=ARC.filter(x=>x.k==='fr').length;
  D[s].fr=-.003;D[s].nf=now+5*6e4;frAlChk();const n1=ARC.filter(x=>x.k==='fr').length;D[s].nf=now+5*6e4+36e5;D[s].nf=now+6*6e4;frAlChk();const n2=ARC.filter(x=>x.k==='fr').length;
  D[s].fr=-.006;D[s].nf=now+7*6e4;frAlChk();const n3=ARC.filter(x=>x.k==='fr').length;D[s].fr=o[0];D[s].nf=o[1];FRC={};return (n1===n0+1&&n2===n1&&n3===n2+1)||JSON.stringify({n0,n1,n2,n3})})()"""),
+    ('Аптик: робот внутри спреда — да, обычный рост цены — нет', """(()=>{const s='LINKUSDT',k0=[...RB.keys()],nh=cfg.rbNoHv;cfg.rbNoHv=false;hvC=null;const run=(ex,f)=>{delete rbBk[ex+'|'+s];for(let i=0;i<9;i++){const [B,A]=f(i);rbBook(ex,s,B,A)}return [...RB.values()].filter(x=>x.ex===ex&&x.s===s&&x.type==='uptick')};
+ const trend=run('bin',i=>[[[100+i*.01,37.3],[99.9,50]],[[100.05+i*.01,500],[100.2,80]]]);
+ const robot=run('byb',i=>[[[100+i*.01,37.3],[99.9,50]],[[100.2,500],[100.3,80]]]);
+ const round=run('okx',i=>[[[100+i*.01,100],[99.9,50]],[[100.2,500],[100.3,80]]]);
+ for(const k of [...RB.keys()])if(!k0.includes(k))RB.delete(k);cfg.rbNoHv=nh;hvC=null;
+ return (!trend.length&&robot.length===1&&!round.length)||JSON.stringify({trend:trend.length,robot:robot.length,round:round.length,r:robot[0]&&[robot[0].n,robot[0].t1r,robot[0].insr]})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
