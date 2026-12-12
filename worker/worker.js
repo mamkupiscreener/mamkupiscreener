@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 43;
+const VERSION = 44;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -489,12 +489,13 @@ async function srvUsers(env, id, on) {
   const s = String(id), has = L.includes(s); if (on && !has) L.push(s); else if (!on && has) L = L.filter((x) => x !== s); else return;
   await env.KV.put('srvU', JSON.stringify(L));
 }
-const SRV = { minVol: 5e6, pump15: 3, pumpRv: 2, imp5: 2.5, impRv: 1.5, cool: 30 * 60e3 };
+const SRV = { minVol: 5e6, pump15: 3, pumpRv: 2, imp5: 2.5, impRv: 1.5, imp1: 1.8, imp1Rv: 3, cool: 30 * 60e3 };
 async function srvTickers() {
-  // Binance → Bybit → OKX: сервер Cloudflare может оказаться в стране, где одна из бирж закрыта
+  // Binance → OKX → Bybit: сервер Cloudflare может оказаться в стране, где одна из бирж закрыта.
+  // OKX раньше Bybit: Bybit часто отвечает 1015, источник прыгал каждую минуту, история цен рвалась и алерты опаздывали
   try { const r = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr'); if (r.ok) { const a = await r.json(); if (Array.isArray(a) && a.length) { const out = { ex: 'Binance', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.quoteVolume]) }; try { const vol = Object.fromEntries(out.L.map((x) => [x[0], x[2]])), P = await (await fetch('https://fapi.binance.com/fapi/v1/premiumIndex')).json(); if (Array.isArray(P)) out.F = P.filter((x) => vol[x.symbol]).map((x) => [x.symbol, +x.lastFundingRate, +x.nextFundingTime, vol[x.symbol]]); } catch {} return out; } } } catch {}
-  try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) return { ex: 'Bybit', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.turnover24h]), F: a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [x.symbol, +x.fundingRate, +x.nextFundingTime, +x.turnover24h]) }; } } catch {}
   try { const r = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'OKX', L: a.filter((x) => x.instId.endsWith('-USDT-SWAP')).map((x) => [x.instId.replace('-USDT-SWAP', 'USDT'), +x.last, +x.volCcy24h * +x.last]) }; } } catch {}
+  try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) return { ex: 'Bybit', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.turnover24h]), F: a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [x.symbol, +x.fundingRate, +x.nextFundingTime, +x.turnover24h]) }; } } catch {}
   return null;
 }
 
@@ -763,6 +764,8 @@ async function qcCard(d, W = 640, dpr = 2) {
 async function srvCardNew(x, ex, fmtP) { const d = await srvCardData(x, ex, fmtP); if (!d) return { err: 'нет свечей: ' + klErr, noK: 1 }; const c = await qcCard(d); if (c.png) c.mode = 'pump'; c.d = d; c.K = d.K; return c; }
 // перекос фандинга: |ставка| от 0.1% и до выплаты меньше 10 минут — не больше трёх монет за выплату, текстом (без карточки, чтобы не тратить лимит запросов)
 async function srvFunding(env, T, users) {
+  // у OKX в общем списке тикеров нет фандинга — за 10 минут до часа добираем его с Bybit отдельным запросом
+  if ((!T.F || !T.F.length) && new Date().getUTCMinutes() >= 49) { try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) T.F = a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [x.symbol, +x.fundingRate, +x.nextFundingTime, +x.turnover24h]); } } catch {} }
   if (!T.F || !T.F.length) return; const now = Date.now();
   const L = T.F.filter((x) => Math.abs(x[1]) >= 0.001 && x[3] >= SRV.minVol && x[2] - now > 0 && x[2] - now <= 10 * 6e4).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
   for (const [s, fr, nft] of L) {
@@ -793,8 +796,10 @@ async function srvScan(env) {
   for (const [s, p, v] of T.L) if (p > 0 && v >= SRV.minVol) cur[s] = [p, v];
   await env.DB.prepare('INSERT OR REPLACE INTO px (m,ex,data) VALUES (?,?,?)').bind(m, T.ex, JSON.stringify(cur)).run();
   if (m % 10 === 0) { await env.DB.prepare('DELETE FROM px WHERE m < ?').bind(m - 20).run(); await env.DB.prepare('DELETE FROM srvlog WHERE t < ?').bind(Date.now() - 3 * 864e5).run(); }
-  const { results } = await env.DB.prepare('SELECT m,ex,data FROM px WHERE m IN (?,?,?) ').bind(m - 1, m - 5, m - 15).all();
-  const snap = {}; for (const r of results || []) if (r.ex === T.ex) snap[m - r.m] = JSON.parse(r.data);
+  // снимки той же биржи минуту, 5 и 15 минут назад; если cron пропустил минуту — берём соседнюю
+  const { results } = await env.DB.prepare('SELECT m,ex,data FROM px WHERE m IN (?,?,?,?,?,?) ').bind(m - 1, m - 2, m - 5, m - 6, m - 15, m - 16).all();
+  const raw = {}; for (const r of results || []) if (r.ex === T.ex) raw[m - r.m] = r.data;
+  const snap = {}; for (const o of [1, 5, 15]) { const d = raw[o] || raw[o + 1]; if (d) snap[o] = JSON.parse(d); }
   let users = []; try { users = JSON.parse((await env.KV.get('srvU')) || '[]'); } catch {}
   if (!users.length && env.OWNER_ID) users = [String(env.OWNER_ID).trim()];
   try { await srvFunding(env, T, users); } catch (e) { await srvLog(env, 'FR', 0, String(e && e.message || e)); }
@@ -803,11 +808,14 @@ async function srvScan(env) {
   for (const s in cur) {
     const [p, v] = cur[s], a5 = snap[5][s], a15 = snap[15][s], a1 = snap[1] && snap[1][s]; if (!a5 || !a15) continue;
     const c1 = a1 ? (p / a1[0] - 1) * 100 : 0, c5 = (p / a5[0] - 1) * 100, c15 = (p / a15[0] - 1) * 100, avg5 = v / 288, rv = avg5 > 0 ? Math.max(0, (v - a5[1]) / avg5 + 1) : 0;
-    if (c15 >= SRV.pump15 && rv >= SRV.pumpRv && c5 > 0) sig.push({ k: 'pd', s, p, c1, c5, c15, rv, t: `🛰🔥 <b>Памп</b> <code>${s.replace('USDT', '')}</code> +${c15.toFixed(1)}% за 15 мин` });
+    // быстрый импульс за последнюю минуту — чтобы не ждать, пока движение наберётся за 5–15 минут
+    const rv1 = a1 && avg5 > 0 ? Math.max(0, (v - a1[1]) / (v / 1440)) : 0;
+    if (a1 && Math.abs(c1) >= SRV.imp1 && rv1 >= SRV.imp1Rv) sig.push({ k: 'imp', s, p, c1, c5, c15, rv: rv1, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c1 > 0 ? '▲ +' : '▼ '}${c1.toFixed(1)}% за минуту` });
+    else if (c15 >= SRV.pump15 && rv >= SRV.pumpRv && c5 > 0) sig.push({ k: 'pd', s, p, c1, c5, c15, rv, t: `🛰🔥 <b>Памп</b> <code>${s.replace('USDT', '')}</code> +${c15.toFixed(1)}% за 15 мин` });
     else if (Math.abs(c5) >= SRV.imp5 && rv >= SRV.impRv) sig.push({ k: 'imp', s, p, c1, c5, c15, rv, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c5 > 0 ? '▲ +' : '▼ '}${c5.toFixed(1)}% за 5 мин` });
   }
   if (!sig.length) return;
-  sig.sort((a, b) => Math.abs(b.c15) - Math.abs(a.c15));
+  sig.sort((a, b) => Math.abs(b.c1) - Math.abs(a.c1) || Math.abs(b.c15) - Math.abs(a.c15));
   const now = Date.now();
   let cards = 0;
   for (const x of sig.slice(0, 5)) {
