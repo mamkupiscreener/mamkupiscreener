@@ -34,7 +34,7 @@
 const W=window.Telegram&&Telegram.WebApp,API='https://mamkupi.maxim-d6.workers.dev',SITE='https://mamkupiscreener.github.io/mamkupiscreener/';
 try{W.ready();W.expand();W.setHeaderColor&&W.setHeaderColor('#121212');W.setBackgroundColor&&W.setBackgroundColor('#121212')}catch(e){}
 const INIT=W&&W.initData||'';
-const KN={wh:['🐋','Киты'],dex:['💧','DEX'],cex:['🏦','Заводы'],sm:['🧠','Умные кошельки'],imp:['⚡','Импульсы'],pd:['🔥','Пампы'],ps:['⤒','Прострелы'],rb:['🤖','Роботы'],al:['🔔','Алерты цены'],den:['🧱','Плотности']};
+const KN={wh:['🐋','Киты'],dex:['💧','DEX'],cex:['🏦','Заводы'],sm:['🧠','Умные кошельки'],imp:['⚡','Импульсы'],pd:['🔥','Пампы'],ps:['⤒','Прострелы'],rb:['🤖','Роботы'],al:['🔔','Алерты цены'],den:['🧱','Плотности'],lc:['💥','Каскады ликвидаций'],lst:['🆕','Листинги'],flow:['🌊','Поток']};
 let items=[],last=0,flt=localStorage.getItem('flt')||'all',prefs={},kinds=[],first=true;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -46,7 +46,7 @@ function coin(x){const m=/<code>([A-Z0-9]{2,15})<\/code>/.exec(x.text)||/\b([A-Z
 const SPK={};
 async function spark(c,el){if(!c)return;try{if(!SPK[c])SPK[c]=fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${c}USDT&interval=5m&limit=36`).then(r=>r.json());const K=await SPK[c];if(!Array.isArray(K)||K.length<3)return;const v=K.map(k=>+k[4]),mn=Math.min(...v),mx=Math.max(...v),ch=(v[v.length-1]/v[0]-1)*100,col=ch>=0?'#4fd18b':'#f0616d';
  const pts=v.map((y,i)=>`${(i/(v.length-1)*100).toFixed(2)},${(42-(y-mn)/((mx-mn)||1)*36).toFixed(2)}`).join(' ');el.innerHTML=`<svg viewBox="0 0 100 46" preserveAspectRatio="none"><polygon points="0,46 ${pts} 100,46" fill="${col}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg><span style="color:${col}">${ch>=0?'+':''}${ch.toFixed(2)}% · 3ч</span>`}catch(e){el.remove()}}
-function card(x){const k=KN[x.kind]||['•','Другое'],c=coin(x),d=dir(x);const btn=(x.kb&&x.kb.inline_keyboard||[]).flat().filter(b=>b.url).slice(0,3);
+function card(x){const k=KN[x.kind]||['•','Другое'],c=coin(x),d=dir(x);const btn=(x.kb&&x.kb.inline_keyboard||[]).flat().filter(b=>b.url&&!/binance\.com|tradingview\.com|mamkupiscreener\.github\.io/i.test(b.url)).slice(0,3);   // кнопка скринера уже есть своя, ссылок на Binance и TradingView в алертах нет
  return `<div class="cd ${d}" data-id="${x.id}"><div class="ct"><span class="kd">${k[0]} ${k[1]}</span>${c?`<span class="cn">${esc(c)}</span>`:''}<span class="tm" data-t="${x.t}">${ago(x.t)}</span></div><div class="bd">${clean(x.text)}</div>${c?`<div class="sp" data-c="${esc(c)}"></div>`:''}<div class="bt">${c?`<a class="pri" data-u="${SITE}#s=${esc(c)}USDT">📈 В скринере</a>`:''}${btn.map(b=>`<a data-u="${esc(b.url)}">${esc(b.text)}</a>`).join('')}</div></div>`}
 function chips(){const cnt={};items.forEach(x=>cnt[x.kind]=(cnt[x.kind]||0)+1);const ks=Object.keys(KN).filter(k=>cnt[k]);
  $('ch').innerHTML=`<button class="${flt==='all'?'on':''}" data-f="all">Все<i>${items.length}</i></button>`+ks.map(k=>`<button class="${flt===k?'on':''}" data-f="${k}">${KN[k][0]} ${KN[k][1]}<i>${cnt[k]}</i></button>`).join('')}
