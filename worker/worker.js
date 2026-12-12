@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 48;
+const VERSION = 49;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -868,6 +868,8 @@ async function srvScan(env) {
     for (const u of users) {
       const pr = await getPrefs(env, u);
       if (pr.pause || pr[x.k] === 0 || (pr.quiet && isQuietNow()) || isMuted(pr, x.s, x.k)) continue;
+      // скринер открыт и уже прислал алерт по этой монете за последние 15 минут — серверный не дублируем (иначе он выглядит как тот же алерт с опозданием)
+      try { const dup = await env.DB.prepare("SELECT 1 FROM al WHERE uid=? AND t>? AND kind IN ('imp','pd','ps','lc','mg','flow','rb','den') AND text NOT LIKE '🛰%' AND text LIKE ? LIMIT 1").bind(String(u), Date.now() - 15 * 6e4, '%<code>' + x.s.replace('USDT', '') + '</code>%').first(); if (dup) continue; } catch {}
       await alSave(env, u, x.k, text, kb);
       const kbm = muteKb(kb, x.s, x.k);
       try {
