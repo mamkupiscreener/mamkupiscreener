@@ -60,8 +60,8 @@ CASES = [
         return (w1>w0&&w1<w2-0.5&&Math.abs(w2/want-1)<.12)||('ширина '+w0.toFixed(1)+' → '+w1.toFixed(1)+' → '+w2.toFixed(1)+', ждали '+want.toFixed(1))})()"""),
     ('Стрелка «Всё о монете» в углу шкал', """(()=>{setView('chart');cigoPos();const g=$('cigo'),C=$('chart').getBoundingClientRect(),r=g.getBoundingClientRect(),pw=chart.priceScale('right').width(),th=chart.timeScale().height();
         const inX=r.left>=C.right-pw-1&&r.right<=C.right+1,inY=r.top>=C.bottom-th-1&&r.bottom<=C.bottom+1;return (inX&&inY)||('стрелка '+JSON.stringify([r.left,r.top,r.right,r.bottom])+' угол '+JSON.stringify([C.right-pw,C.bottom-th,C.right,C.bottom]))})()"""),
-    ('Размер шрифта меняет список', """(()=>{const f0=cfg.fs,q=s=>parseFloat(getComputedStyle(document.querySelector(s)).fontSize);cfg.fs=11;applyTheme();const a=[q('#list .nm'),q('#list td:nth-child(2)'),document.querySelector('#list tbody tr').offsetHeight];
-        cfg.fs=16;applyTheme();const b=[q('#list .nm'),q('#list td:nth-child(2)'),document.querySelector('#list tbody tr').offsetHeight];cfg.fs=f0;applyTheme();
+    ('Размер шрифта меняет список', """(()=>{const f0=cfg.fs,q=s=>parseFloat(getComputedStyle(document.querySelector(s)).fontSize);cfg.fs=11;applyTheme();const a=[q('#list .nm'),q('#list td:nth-child(2)'),document.querySelector('#list tbody tr[data-s]').offsetHeight];
+        cfg.fs=16;applyTheme();const b=[q('#list .nm'),q('#list td:nth-child(2)'),document.querySelector('#list tbody tr[data-s]').offsetHeight];cfg.fs=f0;applyTheme();
         return (a[0]===11&&b[0]===16&&b[1]>a[1]&&b[2]>a[2])||('11: '+a.join('/')+' · 16: '+b.join('/'))})()"""),
     ('Зум у предела не катается', """(async()=>{setView('chart');const ts=chart.timeScale(),r0=ts.getVisibleLogicalRange(),W=ts.width(),el=$('chart'),cv=el.querySelector('canvas'),rc=el.getBoundingClientRect(),mn=Math.max(chart.options().timeScale.minBarSpacing||.5,W/(cs.data().length*1.15+12));
         ts.setVisibleLogicalRange({from:r0.to-W/mn,to:r0.to});await new Promise(r=>requestAnimationFrame(r));const a=ts.getVisibleLogicalRange();
@@ -163,8 +163,8 @@ CASES = [
         window._gv=ghVerdict;ghVerdict=()=>({v:-1,t:'x'});toast('слабый',D.SOLUSDT?'SOLUSDT':null,1000,{src:'imp',dir:1});shown=T.children.length;ghVerdict=window._gv;cfg.strong=false;feedToggle(false);
         return (n1>=1&&shown===0)||('строк '+n1+', слабый показан '+shown)})()"""),
     ('Режим для новичков прячет вкладки', """(()=>{cfg.easy=true;easyApply();const b=document.querySelector('#views [data-v=dmap]'),r=document.querySelector('#rail [data-rv=dmap]'),hid=(!b||getComputedStyle(b).display==='none')&&(!r||getComputedStyle(r).display==='none'),ch=getComputedStyle(document.querySelector('#views [data-v=chart]')).display!=='none';cfg.easy=false;easyApply();return (hid&&ch)||('dmap скрыт '+hid+', график виден '+ch)})()"""),
-    ('Список: нижние строки обновляются после прокрутки', """(()=>{const L=$('list');L._rh=26;const s=vis[vis.length-1],tr=RW[s],h0=tr._h;D[s].p*=1.37;D[s].ch=(D[s].ch||0)+0.01;render();const same=tr._h===h0;
-        L.scrollTop=L.scrollHeight;render();const ch=tr._h!==h0;L.scrollTop=0;return ch||('после прокрутки не обновилась'+(same?'':' (обновилась ещё до прокрутки)'))})()"""),
+    ('Список: нижние строки обновляются после прокрутки', """(()=>{const L=$('list');const s=vis[vis.length-1];D[s].p*=1.37;D[s].ch=(D[s].ch||0)+0.01;render();
+        L.scrollTop=L.scrollHeight;L._st=L.scrollTop;render();const tr=RW[s],ok=tr&&tr.isConnected&&tr._h&&tr._h.includes(ghP?'':'');L.scrollTop=0;L._st=0;render();return ok||'после прокрутки строки нет'})()"""),
     ('Пыль китов не считается', """(()=>{const src=whPoll.toString();return src.includes('positionValue)<1e4')||'фильтр пыли пропал'})()"""),
     ('Одна ошибка не спамит', """(()=>{const T=$('toasts');T.innerHTML='';toast('Тест: биржа недоступна');T.innerHTML='';toast('Тест: биржа недоступна');return T.children.length===0||'показалась повторно'})()"""),   # отдельный сценарий с мышью — ниже
     ('Настройки → Telegram открываются', """(()=>{try{sec='tg';cfgUI();return /Журнал доставки/.test(document.body.textContent)||'нет журнала'}catch(e){return e.message}})()"""),

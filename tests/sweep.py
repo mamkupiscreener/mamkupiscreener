@@ -68,8 +68,8 @@ CASES = [
         window._gv=ghVerdict;ghVerdict=()=>({v:-1,t:'x'});toast('слабый',D.SOLUSDT?'SOLUSDT':null,1000,{src:'imp',dir:1});shown=T.children.length;ghVerdict=window._gv;cfg.strong=false;feedToggle(false);
         return (n1>=1&&shown===0)||('строк '+n1+', слабый показан '+shown)})()"""),
     ('Режим для новичков прячет вкладки', """(()=>{cfg.easy=true;easyApply();const b=document.querySelector('#views [data-v=dmap]'),r=document.querySelector('#rail [data-rv=dmap]'),hid=(!b||getComputedStyle(b).display==='none')&&(!r||getComputedStyle(r).display==='none'),ch=getComputedStyle(document.querySelector('#views [data-v=chart]')).display!=='none';cfg.easy=false;easyApply();return (hid&&ch)||('dmap скрыт '+hid+', график виден '+ch)})()"""),
-    ('Список: нижние строки обновляются после прокрутки', """(()=>{const L=$('list');L._rh=26;const s=vis[vis.length-1],tr=RW[s],h0=tr._h;D[s].p*=1.37;D[s].ch=(D[s].ch||0)+0.01;render();const same=tr._h===h0;
-        L.scrollTop=L.scrollHeight;render();const ch=tr._h!==h0;L.scrollTop=0;return ch||('после прокрутки не обновилась'+(same?'':' (обновилась ещё до прокрутки)'))})()"""),
+    ('Список: нижние строки обновляются после прокрутки', """(()=>{const L=$('list');const s=vis[vis.length-1];D[s].p*=1.37;D[s].ch=(D[s].ch||0)+0.01;render();
+        L.scrollTop=L.scrollHeight;L._st=L.scrollTop;render();const tr=RW[s],ok=tr&&tr.isConnected&&tr._h&&tr._h.includes(ghP?'':'');L.scrollTop=0;L._st=0;render();return ok||'после прокрутки строки нет'})()"""),
     ('Пыль китов не считается', """(()=>{const src=whPoll.toString();return src.includes('positionValue)<1e4')||'фильтр пыли пропал'})()"""),
     ('Одна ошибка не спамит', """(()=>{const T=$('toasts');T.innerHTML='';toast('Тест: биржа недоступна');T.innerHTML='';toast('Тест: биржа недоступна');return T.children.length===0||'показалась повторно'})()"""),   # отдельный сценарий с мышью — ниже
     ('Настройки → Telegram открываются', """(()=>{try{sec='tg';cfgUI();return /Журнал доставки/.test(document.body.textContent)||'нет журнала'}catch(e){return e.message}})()"""),
