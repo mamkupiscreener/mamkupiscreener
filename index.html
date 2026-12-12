@@ -1132,7 +1132,9 @@ async function tgImg(t,s,kind){const K0=await j(`${F}/fapi/v1/klines?symbol=${s}
  const pc=v=>v==null||!isFinite(v)?'–':(v>=0?'+':'')+(+v).toFixed(1)+'%',G='#3ddc97',Rd='#f6465d',M='#9aa0ac',cc=v=>v==null||!isFinite(v)?M:v>0?G:v<0?Rd:M,
   clean=x=>String(x||'').replace(/<[^>]+>/g,'').replace(/[^\p{L}\p{N}%+\-−.,:;·×$€()\/▲▼—–!@«»"' ]/gu,'').replace(/\s+/g,' ').trim(),noCoin=x=>x.replace(new RegExp('(^|\\s)'+coin+':?(?=\\s|$)'),' ').replace(/\s+/g,' ').trim();
  const L=tgStrip(t).split('\n').filter(Boolean),hd0=L[0]||'',hd=clean(hd0),
-  dir=/▼|⬇|[Дд]амп|вниз|продаёт|продаваш|шорт|[-−]\d+(?:[.,]\d+)?%/.test(hd0)?-1:/▲|⬆|[Пп]амп|вверх|покупа|аптик|лонг|\+\d/.test(hd0)?1:0,col=dir>0?G:dir<0?Rd:'#e7b84a';
+  // у каскадов, фандинга и айсбергов слова «лонг/шорт» значат обратное направлению цены — для них направление задаём явно
+  dir=kind==='lc'?(/лонгов/.test(hd0)?-1:/шортов/.test(hd0)?1:0):kind==='fr'?(/шорты платят/i.test(t)?1:/лонги платят/i.test(t)?-1:0):kind==='ice'?(/на покупку/.test(hd0)?1:/на продажу/.test(hd0)?-1:0):
+   /▼|⬇|[Дд]амп|вниз|продаёт|продаваш|шорт|[-−]\d+(?:[.,]\d+)?%/.test(hd0)?-1:/▲|⬆|[Пп]амп|вверх|покупа|аптик|лонг|\+\d/.test(hd0)?1:0,col=dir>0?G:dir<0?Rd:'#e7b84a';
  const o=typeof PM!=='undefined'&&PM[s]&&Date.now()-(PM[s].t||0)<20*6e4?PM[s]:null,S=o&&o.st&&PMST[o.st]?PMST[o.st]:null,isP=kind==='pd'||(!kind&&S);
  let oi=o&&o.oi!=null?o.oi:null;if(oi==null)try{const a=await j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=13`);if(Array.isArray(a)&&a.length>2)oi=(+a[a.length-1].sumOpenInterest/+a[0].sumOpenInterest-1)*100}catch(e){}
  const c15=o&&o.c15!=null?o.c15:(last/at(15)-1)*100,c1h=o&&o.c1!=null?o.c1:(last/at(60)-1)*100,c4h=o&&o.c4!=null?o.c4:(last/k[0].o-1)*100,q15=k.slice(-15).reduce((a,x)=>a+x.q,0),qAvg=k.reduce((a,x)=>a+x.q,0)/k.length*15,rv=o&&o.rv!=null?o.rv:qAvg>0?q15/qAvg:null,buy=o&&o.buy!=null?o.buy:q15>0&&k.some(x=>x.tb>0)?k.slice(-15).reduce((a,x)=>a+x.tb,0)/q15*100:null;
@@ -1144,6 +1146,7 @@ async function tgImg(t,s,kind){const K0=await j(`${F}/fapi/v1/klines?symbol=${s}
  let main=noCoin(hd);const dm=/([▲▼])\s*\$([\d.,]+\s*[KMBTkmb]?)\s*@\s*([\d.,]+)\s*·\s*([\d.,]+)%/.exec(hd),lv=/(\d+(?:[.,]\d+)?)\s*$/.exec(main);
  if(kind==='den'&&dm)main=`Плотность на ${dm[1]==='▲'?'покупку':'продажу'} $${dm[2]} по ${dm[3]} — до цены ${dm[4]}%`;
  else if(kind==='al'&&lv&&main.replace(/[▲▼\s]/g,'')===lv[1])main=`Цена ${dir<0?'опустилась':dir>0?'поднялась':'дошла'} до ${lv[1]}`;
+ if(main)main=main[0].toUpperCase()+main.slice(1);
  const lines=[{ic:'dot',c:col,b:true,t:main||hd,max:2}];
  if(o&&o.who)lines.push({ic:'who',c:'#a78bfa',t:clean(pmWhoTx(o.who,1)),max:2});
  const mvl=L.find(x=>x.startsWith('↻'));let mvk=mvl?Object.keys(MVT).find(k=>mvl.includes(MVT[k][0])):null;if(!mvl&&isP&&o)mvk=mvType(dir||1,oi);
@@ -3650,7 +3653,7 @@ const TOUR=[
  ['#tools','✏️ Инструменты','Линейка (нажмите кнопку линейки и тяните мышью по графику, или сразу <b>Shift + левая кнопка</b>), горизонтальный уровень, луч, ценовой алерт, магнит. <b>Правая кнопка</b> по линии — удалить, по графику — отменить выбранный инструмент. Панель можно перетащить и повернуть.'],
  ['#tph','⚡ Скорость ленты','Сколько сделок в секунду идёт по монете прямо сейчас. Зелёное — покупки, красное — продажи. ×3 и больше — в монету зашли.'],
  ['#hb','🏷 Плашки монеты','Изменение за сутки, NATR (насколько монета ходит), объём и фандинг с таймером. Наведите — увидите подсказку.'],
- ['#feat','🧰 Что показывать на графике','<b>ОИ</b> — открытый интерес под графиком, <b>Мульти-ОИ</b> — по всем биржам. <b>Плотности</b> — крупные заявки в стакане. <b>Уровни</b> — автоуровни. <b>Импульсы, Ликвидации, Крупные</b> — панели сигналов. <b>Роботы</b> — вкл/выкл поиск роботов. <b>Тепловая карта</b> — стакан позади свечей, как в Bookmap: где стояли плотности, где их переставляли и сняли. <b>CVD</b> — покупки по рынку минус продажи: сплошная — фьючерсы, пунктир — спот.'],
+ ['#feat','🧰 Что показывать на графике','<b>ОИ</b> — открытый интерес под графиком, <b>Мульти-ОИ</b> — по всем биржам. <b>Плотности</b> — крупные заявки в стакане. <b>Уровни</b> — автоуровни. <b>Импульсы, Ликвидации, Крупные</b> — панели сигналов. <b>Роботы</b> — вкл/выкл поиск роботов. <b>Тепловая карта</b> — стакан позади свечей, как в Bookmap: где стояли плотности, где их переставляли и сняли. <b>CVD</b> — покупки по рынку минус продажи: сплошная — фьючерсы, пунктир — спот. <b>VWAP</b>, <b>Профиль объёма</b> с POC и <b>Сессии</b> (Азия, Лондон, Нью-Йорк). <b>Айсберги</b> — заявки, которые всё время пополняют. <b>Звук ленты</b> — крупные сделки слышно, как в aggr.trade.'],
  ['#pans','🔔 Панели сигналов','Здесь появляются импульсы, пампы, прострелы, ликвидации и крупные сделки. У импульсов видно, на чём идёт движение: <b>новые лонги</b>, <b>шорт-сквиз</b>, <b>новые шорты</b> или <b>вынос лонгов</b>, а ⚠ — сигнал против BTC. Отдельно приходят алерты о <b>каскаде ликвидаций</b> и <b>листингах</b> на Binance, Bybit, OKX и Upbit. Клик по заголовку — свернуть, тяните заголовок — переместить, двойной клик — вернуть на место. Клик по строке — открыть монету.'],
  ['#views','🗂 Вкладки','График, карта плотностей, роботы, архив, Reels и другие. <b>+</b> — добавить вкладку, <b>×</b> при наведении — убрать.'],
  ['#bdm','🧱 Карта плотностей','Все крупные заявки по рынку в настраиваемых окнах: «Покупки рядом», «Крупные от $1M» и т.п. Кнопка «Набор окон» создаёт сразу четыре.'],
@@ -3680,7 +3683,7 @@ function tourGo(i){if(i<0)return;if(i>=TOUR.length)return tourEnd();tourI=i;cons
  cd.style.left=Math.max(10,Math.min(innerWidth-cw-10,x))+'px';cd.style.top=Math.max(10,Math.min(innerHeight-ch-10,y))+'px'}
 addEventListener('keydown',e=>{const T=$('tour');if(!T||T.hidden)return;if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();e.stopPropagation();tourGo(tourI+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();tourGo(tourI-1)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd()}},true);
 addEventListener('resize',()=>{const T=$('tour');if(T&&!T.hidden)tourGo(tourI)});
-const APPV='2026.12.12i';
+const APPV='2026.12.12j';
 const NEWS=[{v:'2026.12.12h',d:'12 декабря',items:[
  ['〰','VWAP','Средняя цена с учётом объёма от начала суток (UTC) — жёлтой линией на графике. Цена выше VWAP — сегодня перевес у покупателей, ниже — у продавцов; частая точка отскока и пробоя. На смене суток линия разрывается.','«Слои» → «VWAP».'],
  ['📊','Профиль объёма','Справа на графике — где торговали больше всего на видимом участке (как VPVR в TradingView): зелёное — объём на растущих свечах, красное — на падающих. POC — цена с наибольшим объёмом, пунктиром через весь график. Пересчитывается при прокрутке и зуме.','«Слои» → «Профиль объёма».'],
