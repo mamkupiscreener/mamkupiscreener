@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 62;
+const VERSION = 63;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -844,7 +844,7 @@ async function srvFunding(env, T, users) {
 function srvCtx(x) {
   if (x.w !== 1 && x.w !== 5) return '';
   const m = x.w === 1 ? x.c1 : x.c5, pr = ((1 + x.c15 / 100) / (1 + m / 100) - 1) * 100;
-  if (!m || !pr || Math.sign(pr) === Math.sign(m) || Math.abs(pr) < Math.max(1.5, 0.7 * Math.abs(m))) return '';
+  if (!m || !pr || Math.sign(pr) === Math.sign(m) || Math.abs(pr) < Math.max(2.5, 0.8 * Math.abs(m))) return '';   // «отскок после −1.6%» на импульсе +2.1% (RIVER 13.12) — не отскок, а шум
   return m > 0 ? `↩️ Отскок: перед этим упала на ${Math.abs(pr).toFixed(1)}%` : `↩️ Откат: перед этим выросла на ${pr.toFixed(1)}%`;
 }
 async function srvScan(env) {
