@@ -300,6 +300,7 @@ CASES = [
         F.forEach(f=>window[f]=o[f]);window.rbList=sv.rl;cfg.rbOn=sv.on;cfg.rbEx=sv.ex;cfg.rbMkt=sv.mk;cfg.psOn=sv.ps;cfg.psEx=sv.pex;rbStop();psKey='';try{psStart()}catch(e){}
         return (ph==='psFeed:bin,rbBin'&&/rbByb/.test(pc)&&/rbOkx/.test(pc)&&/psFeed:byb/.test(pc)&&/rbSpot/.test(pc)&&off>=3)||JSON.stringify({ph,pc,off})})()"""),
     ('Нет комментариев //, которые отрезают код до конца строки', lambda pg: cut_comments()),
+    ('«Поток» не висит поверх сетки и мульти-ТФ', """(()=>{const W=$('flw'),h0=W.hidden;W.hidden=false;const vis=()=>W.getClientRects().length>0;setView('grid');const g=vis();setView('mtf');const m=vis();setView('chart');const c=vis();W.hidden=h0;return (!g&&!m&&c)||JSON.stringify({grid:g,mtf:m,chart:c})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
