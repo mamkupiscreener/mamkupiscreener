@@ -437,6 +437,8 @@ async def mobile_layout(pg):
         await pg.set_viewport_size({'width': 844, 'height': 390}); await pg.evaluate("setView('chart')"); await pg.wait_for_timeout(400)
         r = await pg.evaluate("""(()=>{const ch=document.getElementById('chart').getBoundingClientRect(),o=[];if(ch.height<180)o.push('график '+Math.round(ch.height)+'px');for(const id of ['sgst','flw','tools'])if(document.getElementById(id)&&document.getElementById(id).getClientRects().length)o.push(id+' виден');
             const CT=document.getElementById('ctoasts').getBoundingClientRect(),cw=document.getElementById('cw').getBoundingClientRect();if(CT.width&&(CT.left<cw.left-2||CT.right>cw.right+2))o.push('всплывашка вылезает за график');return o.join(', ')})()""")
+        if not r:
+            r = await pg.evaluate("""(async()=>{const u0=bnNoteU;bnNotice(418,Date.now()+6e4);await new Promise(r=>setTimeout(r,700));const bm=document.querySelector('#bnn .bnm');let o='';if(bm){const q=bm.getBoundingClientRect();if(q.top<0||q.bottom>innerHeight+1)o='окно бана не влезает';document.getElementById('bnn').hidden=true}bnNoteU=u0;return o})()""")
         if r: bad.append('телефон боком: ' + r)
         await pg.set_viewport_size({'width': 1600, 'height': 900}); await pg.evaluate(f"skinSet('{sk0}')"); await pg.wait_for_timeout(400)
         r = await pg.evaluate("(()=>{const cw=document.getElementById('cw').getBoundingClientRect(),sd=document.getElementById('side').getBoundingClientRect();return (cw.width>700&&sd.left>cw.left+600&&Math.abs(sd.top-cw.top)<30)||('компьютер: график '+Math.round(cw.width)+', список x'+Math.round(sd.left))})()")
