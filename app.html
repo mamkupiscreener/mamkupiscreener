@@ -41,7 +41,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 function clean(html){ // разрешаем только b, i, code, br — как в Telegram
  const d=document.createElement('div');d.innerHTML=String(html).replace(/\n/g,'<br>');const walk=n=>{for(const c of [...n.childNodes]){if(c.nodeType===1){const t=c.tagName.toLowerCase();if(!['b','strong','i','em','code','br','u'].includes(t)){c.replaceWith(...c.childNodes);walk(n);return}[...c.attributes].forEach(a=>c.removeAttribute(a.name));walk(c)}}};walk(d);return d.innerHTML}
 const ago=t=>{const s=(Date.now()-t)/1000;return s<60?'только что':s<3600?Math.floor(s/60)+' мин':s<86400?Math.floor(s/3600)+' ч':new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})};
-function dir(x){const s=x.text;if(/фандинга/i.test(s)){if(/Шорты платят/i.test(s))return 'up';if(/Лонги платят/i.test(s))return 'dn'}   /* «шорты платят лонгам — возможен вынос вверх»: раньше слово «шорт» красило карточку в красный */
+function dir(x){const s=x.text;if(/фандинга/i.test(s)){const a=/Шорты платят/i.test(s),b=/Лонги платят/i.test(s);if(a&&b)return '';if(a)return 'up';if(b)return 'dn'}   /* «шорты платят лонгам — возможен вынос вверх»: раньше слово «шорт» красило карточку в красный */
  if(/▲|🟢|памп|лонг|покуп|Набирают|Разгон|набирают/i.test(s)&&!/▼|дамп|продаж|продаёт|закрывают/i.test(s))return 'up';if(/▼|🔴|❄|дамп|продаёт|шорт/i.test(s))return 'dn';return ''}
 function coin(x){const m=/<code>([A-Z0-9]{2,15})<\/code>/.exec(x.text)||/\b([A-Z0-9]{2,12})(?:USDT|\/USDT)\b/.exec(x.text);return m?m[1].replace(/USDT$/,''):''}
 const SPK={};
