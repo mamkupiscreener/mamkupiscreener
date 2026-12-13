@@ -277,7 +277,7 @@ body{background:radial-gradient(900px 500px at 15% -10%,color-mix(in srgb,var(--
 #list th{font-size:11px;font-weight:500;color:var(--m);text-align:right}#list th:first-child{text-align:left;padding-left:38px}
 #list tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--a)}#list tr.sel .nm{color:var(--a)}
 /* center alerts */
-#ctoasts{position:fixed;z-index:25;left:calc((100vw - var(--sw,480px) - 30px)/2 + 10px);top:42%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none}
+#ctoasts{position:fixed;z-index:25;left:calc(var(--rw,0px) + (100vw - var(--rw,0px) - var(--sw,480px) - 30px)/2 + 10px);top:42%;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none}
 .ct{pointer-events:auto;position:relative;display:flex;align-items:center;gap:14px;min-width:340px;max-width:480px;padding:14px 44px 16px 16px;border-radius:16px;cursor:pointer;overflow:hidden;background:color-mix(in srgb,var(--p) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid color-mix(in srgb,var(--t) 10%,transparent);box-shadow:0 20px 60px rgba(0,0,0,.55);animation:ctin .28s cubic-bezier(.2,.9,.3,1.2)}
 .ct:hover{border-color:color-mix(in srgb,var(--a) 50%,transparent)}.ct.out{opacity:0;transform:scale(.96);transition:.3s}
 .ct .ci{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--a);background:color-mix(in srgb,var(--a) 15%,transparent)}
