@@ -299,6 +299,7 @@ CASES = [
         called.length=0;window.__phone=false;rbStart(1);psKey='';psStart();const pc=called.slice().sort().join();cfg.phoneEco=false;window.__phone=true;called.length=0;rbStart(1);const off=called.length;delete cfg.phoneEco;window.__phone=null;
         F.forEach(f=>window[f]=o[f]);window.rbList=sv.rl;cfg.rbOn=sv.on;cfg.rbEx=sv.ex;cfg.rbMkt=sv.mk;cfg.psOn=sv.ps;cfg.psEx=sv.pex;rbStop();psKey='';try{psStart()}catch(e){}
         return (ph==='psFeed:bin,rbBin'&&/rbByb/.test(pc)&&/rbOkx/.test(pc)&&/psFeed:byb/.test(pc)&&/rbSpot/.test(pc)&&off>=3)||JSON.stringify({ph,pc,off})})()"""),
+    ('Нет комментариев //, которые отрезают код до конца строки', lambda pg: cut_comments()),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
@@ -386,6 +387,19 @@ async def main():
         bad += 1; print(' FAIL ошибки JS на странице:'); [print('       ' + e[:200]) for e in errs[:10]]
     print('\nВсё зелёное' if not bad else f'\nСломано: {bad}')
     sys.exit(1 if bad else 0)
+
+
+async def cut_comments():
+    """Код скринера — длинные строки. Комментарий // посреди строки молча выключает всё, что после него (так дважды ломались функции)."""
+    import re
+    src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
+    app = src[src.find('<script>\n/* ---- сокеты'):]
+    bad = []
+    for n, line in enumerate(app.split('\n')):
+        for m in re.finditer(r'(?<![:"\'\\/])//\s?[А-Яа-яЁё]', line):
+            if re.search(r';\s*(const|let|if|for|function|return|[A-Za-z_$][\w$]*\()', line[m.end():]):
+                bad.append(line[max(0, m.start() - 40):m.start() + 60])
+    return True if not bad else 'отрезано: ' + ' || '.join(bad[:3])
 
 
 async def laptop_clip(pg):
