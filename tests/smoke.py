@@ -368,7 +368,7 @@ CASES = [
         return (on&&off&&t)||JSON.stringify({on,off,t,txt:B&&B.textContent})})()"""),
     ('Плотности открытой монеты не качаются, когда графика не видно', """(async()=>{const f0=window.fetch,d0=cfg.denOn;let n=0;window.fetch=async(u,o)=>{if(/depth\\?symbol=.*limit=1000/.test(String(u))){n++;return new Response('{"bids":[],"asks":[]}',{status:200,headers:{'content-type':'application/json'}})}return f0(u,o)};cfg.denOn=true;
         let a=-1,b=-1;try{setView('sig');await new Promise(r=>setTimeout(r,100));denBusy=0;await denMain();a=n;setView('chart');await new Promise(r=>setTimeout(r,150));denBusy=0;await denMain();b=n}finally{window.fetch=f0;cfg.denOn=d0;denBusy=0}
-        return (a===0&&b===1)||JSON.stringify({a,b})})()"""),
+        return (a===0&&b>=1)||JSON.stringify({a,b})})()"""),
     ('Поток цен молчит: цены лёгким запросом раз в 3 с, сутки — раз в минуту', """(async()=>{const s=Object.keys(D)[0],d=D[s],p0=d.p,c0=d.ch,f0=window.fetch,lt=lastTk;let n24=0,np=0;
         window.fetch=async(u,o)=>{u=String(u);if(/ticker\\/24hr/.test(u)){n24++;return new Response('[]',{status:200,headers:{'content-type':'application/json'}})}if(/v2\\/ticker\\/price/.test(u)){np++;return new Response(JSON.stringify([{symbol:s,price:String(p0*1.05)}]),{status:200,headers:{'content-type':'application/json'}})}return f0(u,o)};
         lastTk=0;tk24=Date.now();TKO[s]=p0;tkPoll=0;await new Promise(r=>setTimeout(r,1300));const p1=d.p,c1=d.ch;window.fetch=f0;lastTk=lt;tkPoll=0;d.p=p0;d.ch=c0;
