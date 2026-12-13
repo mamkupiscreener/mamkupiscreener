@@ -394,7 +394,7 @@ async def mobile_layout(pg):
         for v in ['robots', 'chain', 'sig']:
             await pg.evaluate(f"setView('{v}')"); await pg.wait_for_timeout(400)
             r = await pg.evaluate("""(()=>{const R=document.getElementById('rail'),q=R.getBoundingClientRect(),A=R.querySelector('.rit.on[data-rv]:not(.rlogo)'),o=[];if(getComputedStyle(R).display==='none'||q.bottom<innerHeight-2||q.height<40)o.push('нет нижней панели');
-                if(!A)o.push('нет открытого раздела');else{const r=A.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)o.push('открытый раздел за краем')}const ap=document.getElementById('app').getBoundingClientRect();if(ap.bottom>q.top+2)o.push('панель закрывает экран');return o.join(', ')})()""")
+                if(!A)o.push('нет открытого раздела');else{const r=A.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)o.push('открытый раздел за краем')}const ap=document.getElementById('app').getBoundingClientRect();if(ap.bottom>q.top+2)o.push('панель закрывает экран');const sc=[...document.querySelectorAll('#sgv:not([hidden]) .sgcol')].filter(c=>c.getClientRects().length);if(sc.some(c=>c.getBoundingClientRect().width<300))o.push('колонки Ленты узкие');return o.join(', ')})()""")
             if r: bad.append(v + ': ' + r)
         await pg.evaluate("setView('chart')"); await pg.wait_for_timeout(300)
         r = await pg.evaluate("""(async()=>{const td=cfg.tourDone;tourStart();await new Promise(r=>setTimeout(r,300));const o=[];let n=0;for(let i=0;i<40;i++){const c=document.querySelector('#tour .tcard'),q=c.getBoundingClientRect();if(q.left<0||q.right>innerWidth+1)o.push('карточка обучения вылезает');n++;
