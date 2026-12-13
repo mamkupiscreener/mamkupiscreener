@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 61;
+const VERSION = 62;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -496,6 +496,18 @@ async function gGame(env, url, data, a) {
 const APP_URL = SITE + 'app.html';
 let dbReady = false;
 async function dbInit(env) { if (!env.DB || dbReady) return !!env.DB; await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS al (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, t INTEGER, kind TEXT, text TEXT, kb TEXT)'), env.DB.prepare('CREATE INDEX IF NOT EXISTS al_u ON al(uid, id)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS sy (uid TEXT PRIMARY KEY, t INTEGER, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS gb (uid TEXT PRIMARY KEY, n TEXT, t INTEGER, data TEXT)')]); dbReady = true; return true; }
+// скринер открыт сразу на двух устройствах (компьютер и телефон) — каждый пришлёт тот же алерт. Второй за 90 секунд не отправляем:
+// сравниваем вид алерта и первую строку без цифр (цены и проценты на двух устройствах чуть расходятся)
+const alHead = (t) => String(t || '').split('\n')[0].replace(/<[^>]+>/g, '').replace(/[\d.,$%×+\-−]+/g, '#').replace(/\s+/g, ' ').trim();
+async function alDevDup(env, uid, kind, text) {
+  // ценовые алерты и «Свои условия» — явные правила пользователя: два срабатывания подряд по одной монете — это два разных уровня/правила
+  if (!env.DB || !kind || kind === 'test' || kind === 'al' || kind === 'ca' || String(text).startsWith('🛰')) return false;
+  try {
+    const { results } = await env.DB.prepare("SELECT text FROM al WHERE uid=? AND kind=? AND t>? AND text NOT LIKE '🛰%' ORDER BY t DESC LIMIT 6").bind(String(uid), kind, Date.now() - 90e3).all();
+    const h = alHead(text);
+    return !!h && (results || []).some((r) => alHead(r.text) === h);
+  } catch { return false; }
+}
 async function alSave(env, uid, kind, text, kb) {
   try { if (!(await dbInit(env))) return; await env.DB.prepare('INSERT INTO al (uid,t,kind,text,kb) VALUES (?,?,?,?,?)').bind(String(uid), Date.now(), kind || '', String(text).slice(0, 4000), kb ? JSON.stringify(kb).slice(0, 2000) : null).run();
     if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM al WHERE uid=? AND id < (SELECT id FROM al WHERE uid=? ORDER BY id DESC LIMIT 1 OFFSET 600)').bind(String(uid), String(uid)).run(); } catch (e) {}
@@ -1099,6 +1111,7 @@ export default {
       // сервер 24/7 уже прислал такой же алерт по этой монете за последние 15 минут — второй из браузера не нужен
       // (по реальным алертам: «Перекос фандинга» BARD приходил дважды с разницей 3 секунды — от сервера и от скринера)
       if (sym && (k === 'fr' || k === 'imp' || k === 'pd')) { try { const ks = k === 'fr' ? ['fr'] : ['imp', 'pd'], dup = await env.DB.prepare(`SELECT t FROM al WHERE uid=? AND kind IN (${ks.map(() => '?').join(',')}) AND text LIKE '🛰%' AND text LIKE ? AND t>? LIMIT 1`).bind(String(a.id), ...ks, '%<code>' + sym.replace(/USDT$/, '') + '</code>%', Date.now() - 15 * 6e4).first(); if (dup) return json(req, { ok: true, skipped: 'server' }); } catch {} }
+      if (k !== 'test' && await alDevDup(env, a.id, k, data.text)) return json(req, { ok: true, skipped: 'dup' });
       if (k !== 'test') await alSave(env, a.id, k, data.text, data.kb);
       if (k !== 'test') data.kb = muteKb(data.kb, sym, k);
       let r = null;
