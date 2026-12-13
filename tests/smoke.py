@@ -382,7 +382,7 @@ async def mobile_layout(pg):
                 for(const id of ['tools','flw','sgst','vf']){const e=document.getElementById(id);if(e&&e.getClientRects().length)o.push(id+' виден')}
                 if(document.documentElement.scrollWidth>innerWidth+1)o.push('страница шире экрана');
                 const RL=document.getElementById('rail'),A=RL&&RL.querySelector('.rit.on[data-rv]:not(.rlogo)');if(!RL||getComputedStyle(RL).display==='none'||RL.getBoundingClientRect().bottom<innerHeight-2)o.push('нет нижней панели разделов');
-                if(A){const r=A.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)o.push('открытый раздел за краем')}
+                if(A){const r=A.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)o.push('открытый раздел за краем')}const CT=document.getElementById('ctoasts');if(CT&&getComputedStyle(CT).top!=='auto'&&parseFloat(getComputedStyle(CT).top)<innerHeight/2)o.push('всплывашки закрывают график');
                 const P=document.getElementById('layp');if(P){const was=P.hidden;P.hidden=false;const r=P.getBoundingClientRect(),e=document.elementFromPoint(innerWidth/2,Math.min(r.bottom,innerHeight)-12);if(r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1||!P.contains(e))o.push('«Слои» обрезаны');P.hidden=was}
                 return o.join(', ')})()""")
             if r: bad.append(sk + ': ' + r)
