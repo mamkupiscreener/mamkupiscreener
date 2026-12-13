@@ -335,6 +335,15 @@ CASES = [
         const lum=c=>{const v=c.match(/[\\d.]+/g).slice(0,3).map(Number).map(x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]};
         for(const k of Object.keys(SK)){skinSet(k);const cs=getComputedStyle(b),x=lum(cs.color),y=lum(cs.backgroundColor),cr=(Math.max(x,y)+.05)/(Math.min(x,y)+.05);if(cr<4.5)bad.push(k+':'+cr.toFixed(2))}
         b.remove();skinSet(k0||'feed');return !bad.length||bad.join(' ')})()"""),
+    ('Поиск по настройкам: находит, подсвечивает, меняет на месте, ведёт в раздел', """(()=>{openCfg();const I=$('cfq');if(!I||!I.isConnected)return 'нет поля поиска';cfgQ='звук';cfgSearch();const C=$('ct'),n=C.querySelectorAll('.cfqg [data-cfgi]').length,mk=C.querySelectorAll('mark.cfm').length,on=!!$('nv').querySelector('a.on');
+        const sw=C.querySelector('.cfqg .sw');let kept=false;if(sw){const was=sw.classList.contains('on');sw.click();const sw2=$('ct').querySelector('.cfqg .sw');kept=!!$('ct').querySelector('.cfqn')&&sw2&&sw2.classList.contains('on')!==was;sw2.click()}
+        cfgQ='pder';cfgSearch();const lay=/раскладка/.test($('ct').innerText)&&$('ct').querySelectorAll('.cfqg [data-cfgi]').length>0;
+        cfgQ='абырвалг';cfgSearch();const none=!!$('ct').querySelector('.cfqno');
+        cfgQ='плотн';cfgSearch();const hint=!!$('ct').querySelector('[data-cfgv=dmap]');
+        cfgQ='звук';cfgSearch();const b=$('ct').querySelector('.cfqh button');const want=b.dataset.cfgs;b.click();const jump=sec===want&&!cfgQ&&I.value===''&&!!$('ct').querySelector('.cfflash');
+        const ic=$('nv').querySelector('a[data-s=grid] span');ic.click();const navIcon=sec==='grid';
+        closeCfg();return (n>=5&&mk>=5&&!on&&kept&&lay&&none&&hint&&jump&&navIcon)||JSON.stringify({n,mk,on,kept,lay,none,hint,jump,navIcon})})()"""),
+    ('Настройки перерисовываются без перестройки меню (cfgUI(1))', """(()=>{openCfg('grid');const h=$('ct').innerHTML;const was=cfg.cdOn;cfg.cdOn=!(cfg.cdOn!==false);cfgUI(1);const changed=$('ct').innerHTML!==h;cfg.cdOn=was;cfgUI(1);closeCfg();return changed||'cfgUI(1) ничего не перерисовал'})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
