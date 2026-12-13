@@ -1,5 +1,5 @@
 # Полный обход: все вкладки и разделы настроек, нажимает все кнопки, ищет ошибки JS и элементы за краем экрана.
-# Запуск: python3 tests/sweep.py (дольше смоук-тестов, ~2 мин)
+# Запуск: python3 tests/sweep.py (дольше смоук-тестов, ~2 мин); SWEEP_W=390 python3 tests/sweep.py — то же на ширине телефона
 """Смоук-тесты скринера перед выкладкой.
 Запуск:  python3 tests/smoke.py          (нужны: pip install playwright && playwright install chromium)
 Поднимает локальный сервер, подменяет все запросы к биржам фейковыми данными и прогоняет главные сценарии.
@@ -82,7 +82,7 @@ async def main():
     res = []; errs = []
     try:
         async with async_playwright() as p:
-            b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1280, 'height': 720})
+            b = await p.chromium.launch(); W = int(os.environ.get('SWEEP_W', '1280')); pg = await b.new_page(viewport={'width': W, 'height': 720 if W > 800 else 844}, is_mobile=W <= 800, has_touch=W <= 800)
             pg.on('pageerror', lambda e: errs.append(str(e)));pg.on('console', lambda m: errs.append('console: '+m.text[:160]) if m.type=='error' and 'net::' not in m.text and 'Failed to load' not in m.text and 'CORS' not in m.text and 'fstream' not in m.text and 'WebSocket' not in m.text else None)
 
             async def route(rt):

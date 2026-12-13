@@ -350,6 +350,10 @@ async def mobile_layout(pg):
                 for(const id of ['tools','flw','sgst','vf']){const e=document.getElementById(id);if(e&&e.getClientRects().length)o.push(id+' виден')}
                 if(document.documentElement.scrollWidth>innerWidth+1)o.push('страница шире экрана');return o.join(', ')})()""")
             if r: bad.append(sk + ': ' + r)
+        r = await pg.evaluate("""(()=>{openCfg();sec='ca';cfgUI();const N=document.getElementById('nv'),C=document.getElementById('ct'),A=N.querySelector('a.on'),nr=N.getBoundingClientRect(),cr=C.getBoundingClientRect(),ar=A.getBoundingClientRect(),o=[];
+            if(nr.height>70)o.push('меню настроек не в строку: '+Math.round(nr.height)+'px');if(cr.width<350)o.push('настройки узкие '+Math.round(cr.width));if(ar.right>innerWidth||ar.left<0)o.push('активный раздел за экраном');
+            document.getElementById('cfg').hidden=true;sec='main';return o.join(', ')})()""")
+        if r: bad.append('настройки: ' + r)
         await pg.set_viewport_size({'width': 1600, 'height': 900}); await pg.evaluate(f"skinSet('{sk0}')"); await pg.wait_for_timeout(400)
         r = await pg.evaluate("(()=>{const cw=document.getElementById('cw').getBoundingClientRect(),sd=document.getElementById('side').getBoundingClientRect();return (cw.width>700&&sd.left>cw.left+600&&Math.abs(sd.top-cw.top)<30)||('компьютер: график '+Math.round(cw.width)+', список x'+Math.round(sd.left))})()")
         if r is not True: bad.append(r)
