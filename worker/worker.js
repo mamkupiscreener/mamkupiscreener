@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 65;
+const VERSION = 66;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -826,19 +826,31 @@ async function srvFunding(env, T, users) {
   if ((!T.F || !T.F.length) && new Date().getUTCMinutes() >= 49) { try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) T.F = a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [x.symbol, +x.fundingRate, +x.nextFundingTime, +x.turnover24h]); } } catch {} }
   if (!T.F || !T.F.length) return; const now = Date.now();
   const L = T.F.filter((x) => Math.abs(x[1]) >= 0.001 && x[3] >= SRV.minVol && x[2] - now > 0 && x[2] - now <= 10 * 6e4).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
+  // отбор монет — как раньше (по монете не чаще раза в 4 часа, если перекос не вырос в полтора раза); но если перекос сразу у нескольких —
+  // одно сообщение со всеми, а не три уведомления за 7 секунд (реальные алерты 13.12 16:51: CFX, EUL, ARK подряд)
+  const Q = [];
   for (const [s, fr, nft] of L) {
     const key = 'fr:' + s + ':' + nft, seen = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind(key).first(); if (seen) continue;
     await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?)').bind(key, now).run();
-    // по одной монете — не чаще раза в 4 часа, если перекос не вырос в полтора раза (у монет с часовым фандингом алерт шёл каждый час)
     { const lk = 'frl:' + s, vk = 'frv:' + s, last = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind(lk).first(), lv = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind(vk).first(), a = Math.round(Math.abs(fr) * 1e6);
       if (last && lv && now - last.t < 4 * 36e5 && a < lv.t * 1.5) continue;
       await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?)').bind(lk, now).run(); await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?)').bind(vk, a).run(); }
-    const c = s.replace('USDT', ''), neg = fr < 0, m = Math.max(1, Math.round((nft - now) / 6e4));
-    const text = `🛰💸 <b>Перекос фандинга</b> <code>${c}</code> ${(fr * 100).toFixed(3)}% — выплата через ${m} мин\n${neg ? 'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх' : 'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив'}\n<i>${T.ex} · сервер 24/7</i>`;
-    const kb = { inline_keyboard: [[{ text: '📈 Открыть в скринере', url: SITE + '#' + s }]] };
-    for (const u of users) { const pr = await getPrefs(env, u); if (pr.pause || pr.fr === 0 || (pr.quiet && isQuietNow()) || isMuted(pr, s, 'fr')) continue; await alSave(env, u, 'fr', text, kb); try { await send(env, u, text, muteKb(kb, s, 'fr')); } catch {} }
-    await srvLog(env, 'FR:' + s, 1, (fr * 100).toFixed(3) + '% через ' + m + ' мин');
+    Q.push({ s, fr, m: Math.max(1, Math.round((nft - now) / 6e4)) });
   }
+  if (!Q.length) return;
+  const why = (neg) => neg ? 'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх' : 'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив';
+  const frText = (q) => {
+    if (q.length === 1) { const { s, fr, m } = q[0]; return `🛰💸 <b>Перекос фандинга</b> <code>${s.replace('USDT', '')}</code> ${(fr * 100).toFixed(3)}% — выплата через ${m} мин\n${why(fr < 0)}\n<i>${T.ex} · сервер 24/7</i>`; }
+    const sameM = q.every((x) => x.m === q[0].m), it = (x) => `<code>${x.s.replace('USDT', '')}</code> ${(x.fr * 100).toFixed(3)}%${sameM ? '' : ` (через ${x.m} мин)`}`, N = q.filter((x) => x.fr < 0), P = q.filter((x) => x.fr >= 0);
+    return `🛰💸 <b>Перекос фандинга</b> у ${q.length} монет${sameM ? ` — выплата через ${q[0].m} мин` : ''}\n` + (N.length && P.length ? `▲ ${N.map(it).join(' · ')}\n${why(true)}\n▼ ${P.map(it).join(' · ')}\n${why(false)}` : `${q.map(it).join(' · ')}\n${why(q[0].fr < 0)}`) + `\n<i>${T.ex} · сервер 24/7</i>`;
+  };
+  for (const u of users) {
+    const pr = await getPrefs(env, u); if (pr.pause || pr.fr === 0 || (pr.quiet && isQuietNow())) continue;
+    const q = Q.filter((x) => !isMuted(pr, x.s, 'fr')); if (!q.length) continue;
+    const text = frText(q), kb = { inline_keyboard: [q.slice(0, 3).map((x) => ({ text: q.length === 1 ? '📈 Открыть в скринере' : '📈 ' + x.s.replace('USDT', ''), url: SITE + '#' + x.s }))] };
+    await alSave(env, u, 'fr', text, kb); try { await send(env, u, text, muteKb(kb, q.length === 1 ? q[0].s : '', 'fr')); } catch {}
+  }
+  for (const { s, fr, m } of Q) await srvLog(env, 'FR:' + s, 1, (fr * 100).toFixed(3) + '% через ' + m + ' мин' + (Q.length > 1 ? ' · в одном сообщении с ' + (Q.length - 1) : ''));
 }
 // движение против того, что было перед ним: «+6.8% за минуту» при «−11.7% за 15 мин» — это отскок после пролива, а не начало пампа
 // (реальный алерт AT 13.12 08:52); такой контекст трейдеру важнее самой цифры
