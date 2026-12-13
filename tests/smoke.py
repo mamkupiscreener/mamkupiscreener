@@ -277,6 +277,8 @@ CASES = [
     ('DEX: направление алерта не спорит с ценой', """(async()=>{const sent=[],o0=window.ocAlert,j0=window.jx,dm0=OC.dm,dt0=OC.dexT;window.ocAlert=(k,s,t,h)=>sent.push([k,s,t,h]);OC.dm={SOLUSDT:{ch:'solana',pa:'PAIR1',dx:'raydium',liq:1e6}};OC.dexT={};
         const pr=(b,se,pc)=>({pairs:[{pairAddress:'PAIR1',volume:{m5:137000,h1:140000,h24:6e6},txns:{m5:{buys:b,sells:se}},priceChange:{m5:pc},liquidity:{usd:1e6}}]});window.jx=async()=>pr(619,292,-17.09);await dexScan();OC.dexT={};window.jx=async()=>pr(619,292,1.2);await dexScan();
         window.jx=j0;window.ocAlert=o0;OC.dm=dm0;OC.dexT=dt0;const [a,b]=sent;return (sent.length===2&&/сбрасывают/.test(a[2])&&/крупные продажи весомее/.test(a[3])&&/закупают/.test(b[2])&&!/весомее/.test(b[3]))||JSON.stringify(sent.map(x=>x[2]))})()"""),
+    ('Левая панель не пересобирается при переключении вкладок', """(async()=>{let nb=0;const o=window.railBuild;window.railBuild=function(){nb++;return o.apply(this,arguments)};for(const v of ['robots','sig','chart']){setView(v);await new Promise(r=>setTimeout(r,120))}window.railBuild=o;
+        const on=document.querySelector('#rail .rit.on[data-rv="chart"]');return (nb===0&&!!on)||JSON.stringify({nb,on:!!on})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
@@ -379,11 +381,17 @@ async def mobile_layout(pg):
                 if(!ch||ch.width<320||ch.height<150)o.push('свечи '+(ch?Math.round(ch.width)+'x'+Math.round(ch.height):'нет'));
                 for(const id of ['tools','flw','sgst','vf']){const e=document.getElementById(id);if(e&&e.getClientRects().length)o.push(id+' виден')}
                 if(document.documentElement.scrollWidth>innerWidth+1)o.push('страница шире экрана');
-                const V=document.getElementById('views'),A=V&&V.querySelector('[data-v].on');if(!V||V.getBoundingClientRect().width<150)o.push('вкладки узкие '+(V?Math.round(V.getBoundingClientRect().width):0));
-                if(A){const r=A.getBoundingClientRect(),q=V.getBoundingClientRect();if(r.left<q.left-1||r.right>q.right+1)o.push('открытая вкладка за краем')}
+                const RL=document.getElementById('rail'),A=RL&&RL.querySelector('.rit.on[data-rv]:not(.rlogo)');if(!RL||getComputedStyle(RL).display==='none'||RL.getBoundingClientRect().bottom<innerHeight-2)o.push('нет нижней панели разделов');
+                if(A){const r=A.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)o.push('открытый раздел за краем')}
                 const P=document.getElementById('layp');if(P){const was=P.hidden;P.hidden=false;const r=P.getBoundingClientRect(),e=document.elementFromPoint(innerWidth/2,Math.min(r.bottom,innerHeight)-12);if(r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1||!P.contains(e))o.push('«Слои» обрезаны');P.hidden=was}
                 return o.join(', ')})()""")
             if r: bad.append(sk + ': ' + r)
+        for v in ['robots', 'chain', 'sig']:
+            await pg.evaluate(f"setView('{v}')"); await pg.wait_for_timeout(400)
+            r = await pg.evaluate("""(()=>{const R=document.getElementById('rail'),q=R.getBoundingClientRect(),A=R.querySelector('.rit.on[data-rv]:not(.rlogo)'),o=[];if(getComputedStyle(R).display==='none'||q.bottom<innerHeight-2||q.height<40)o.push('нет нижней панели');
+                if(!A)o.push('нет открытого раздела');else{const r=A.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)o.push('открытый раздел за краем')}const ap=document.getElementById('app').getBoundingClientRect();if(ap.bottom>q.top+2)o.push('панель закрывает экран');return o.join(', ')})()""")
+            if r: bad.append(v + ': ' + r)
+        await pg.evaluate("setView('chart')"); await pg.wait_for_timeout(300)
         r = await pg.evaluate("""(()=>{openCfg();sec='ca';cfgUI();const N=document.getElementById('nv'),C=document.getElementById('ct'),A=N.querySelector('a.on'),nr=N.getBoundingClientRect(),cr=C.getBoundingClientRect(),ar=A.getBoundingClientRect(),o=[];
             if(nr.height>70)o.push('меню настроек не в строку: '+Math.round(nr.height)+'px');if(cr.width<350)o.push('настройки узкие '+Math.round(cr.width));if(ar.right>innerWidth||ar.left<0)o.push('активный раздел за экраном');
             document.getElementById('cfg').hidden=true;sec='main';return o.join(', ')})()""")
