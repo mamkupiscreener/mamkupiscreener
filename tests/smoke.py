@@ -395,6 +395,9 @@ async def mobile_layout(pg):
                 if(!A)o.push('нет открытого раздела');else{const r=A.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)o.push('открытый раздел за краем')}const ap=document.getElementById('app').getBoundingClientRect();if(ap.bottom>q.top+2)o.push('панель закрывает экран');return o.join(', ')})()""")
             if r: bad.append(v + ': ' + r)
         await pg.evaluate("setView('chart')"); await pg.wait_for_timeout(300)
+        r = await pg.evaluate("""(async()=>{const td=cfg.tourDone;tourStart();await new Promise(r=>setTimeout(r,300));const o=[];let n=0;for(let i=0;i<40;i++){const c=document.querySelector('#tour .tcard'),q=c.getBoundingClientRect();if(q.left<0||q.right>innerWidth+1)o.push('карточка обучения вылезает');n++;
+            c.querySelector('[data-tr=next]').click();await new Promise(r=>setTimeout(r,60));if(document.getElementById('tour').hidden)break}if(!document.getElementById('tour').hidden)o.push('обучение не закончилось');if(document.body.classList.contains('touring'))o.push('класс touring остался');if(n<5)o.push('шагов '+n);cfg.tourDone=td;save();return [...new Set(o)].join(', ')})()""")
+        if r: bad.append('обучение на телефоне: ' + r)
         r = await pg.evaluate("""(()=>{openCfg();sec='ca';cfgUI();const N=document.getElementById('nv'),C=document.getElementById('ct'),A=N.querySelector('a.on'),nr=N.getBoundingClientRect(),cr=C.getBoundingClientRect(),ar=A.getBoundingClientRect(),o=[];
             if(nr.height>70)o.push('меню настроек не в строку: '+Math.round(nr.height)+'px');if(cr.width<350)o.push('настройки узкие '+Math.round(cr.width));if(ar.right>innerWidth||ar.left<0)o.push('активный раздел за экраном');
             document.getElementById('cfg').hidden=true;sec='main';return o.join(', ')})()""")
