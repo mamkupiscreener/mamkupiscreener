@@ -246,6 +246,7 @@ CASES = [
         return (c.sp.size>=3&&n0===0&&n1===1&&n2===1&&sent===1)||JSON.stringify({sp:c.sp.size,n0,n1,n2,sent})})()"""),
     ('Лента: магнит, ерши и свои условия попадают в колонки', """(async()=>{const s=Object.keys(D).find(x=>/USDT$/.test(x)&&D[x].p);arch('ru',s,'Ерши на тесте: 3 за час',0);arch('mg',s,'Магнит тест',1);arch('ca',s,'Своё условие тест',1);setView('sig');await new Promise(r=>setTimeout(r,400));try{sgRender&&sgRender()}catch(e){}
         const txt=$('sgv').textContent;setView('chart');return (/Ерши на тесте/.test(txt)&&/Магнит тест/.test(txt)&&/Своё условие тест/.test(txt))||'нет в ленте: '+['Ерши на тесте','Магнит тест','Своё условие тест'].filter(x=>!txt.includes(x)).join(', ')})()"""),
+    ('Телефон: график сверху во всю ширину, список под ним', lambda pg: mobile_layout(pg)),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
@@ -316,6 +317,9 @@ async def main():
             for name, js in CASES:
                 if js is None:
                     r = await whale_tip(pg)
+                elif callable(js):
+                    try: r = await js(pg)
+                    except Exception as e: r = str(e).split('\n')[0]
                 else:
                     try: r = await pg.evaluate(js)
                     except Exception as e: r = str(e).split('\n')[0]
@@ -330,6 +334,28 @@ async def main():
         bad += 1; print(' FAIL ошибки JS на странице:'); [print('       ' + e[:200]) for e in errs[:10]]
     print('\nВсё зелёное' if not bad else f'\nСломано: {bad}')
     sys.exit(1 if bad else 0)
+
+
+async def mobile_layout(pg):
+    """На ширине телефона все скины: график и список на всю ширину, плавающие панели спрятаны, ничего не торчит вправо."""
+    bad = []
+    try:
+        sk0 = await pg.evaluate("cfg.skin||'classic'")
+        await pg.set_viewport_size({'width': 390, 'height': 844})
+        for sk in ['classic', 'term', 'glass', 'min', 'feed', 'light']:
+            await pg.evaluate(f"skinSet('{sk}');setView('chart')"); await pg.wait_for_timeout(350)
+            r = await pg.evaluate("""(()=>{const g=id=>{const e=document.getElementById(id);return e?e.getBoundingClientRect():null};const cw=g('cw'),sd=g('side'),ch=g('chart'),o=[];
+                if(!cw||cw.width<340)o.push('график '+(cw?Math.round(cw.width):0)+'px');if(!sd||sd.width<340||sd.top<cw.bottom-2)o.push('список '+(sd?Math.round(sd.width)+'px y'+Math.round(sd.top):'нет'));
+                if(!ch||ch.width<320||ch.height<150)o.push('свечи '+(ch?Math.round(ch.width)+'x'+Math.round(ch.height):'нет'));
+                for(const id of ['tools','flw','sgst','vf']){const e=document.getElementById(id);if(e&&e.getClientRects().length)o.push(id+' виден')}
+                if(document.documentElement.scrollWidth>innerWidth+1)o.push('страница шире экрана');return o.join(', ')})()""")
+            if r: bad.append(sk + ': ' + r)
+        await pg.set_viewport_size({'width': 1600, 'height': 900}); await pg.evaluate(f"skinSet('{sk0}')"); await pg.wait_for_timeout(400)
+        r = await pg.evaluate("(()=>{const cw=document.getElementById('cw').getBoundingClientRect(),sd=document.getElementById('side').getBoundingClientRect();return (cw.width>700&&sd.left>cw.left+600&&Math.abs(sd.top-cw.top)<30)||('компьютер: график '+Math.round(cw.width)+', список x'+Math.round(sd.left))})()")
+        if r is not True: bad.append(r)
+    except Exception as e:
+        bad.append(str(e).split('\n')[0])
+    return True if not bad else '; '.join(bad)
 
 
 async def whale_tip(pg):
