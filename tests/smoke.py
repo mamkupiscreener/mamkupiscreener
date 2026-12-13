@@ -322,6 +322,8 @@ CASES = [
         const fmt=/^\\d{2}:\\d{2}$/.test(E.textContent)||/^\\d+:\\d{2}:\\d{2}$/.test(E.textContent),pos=E.style.display==='block'&&Math.abs(r.right-(c.left+C.clientWidth-psw))<=2;
         const f1=cdFmt(65e3)==='01:05'&&cdFmt(3725e3)==='1:02:05'&&cdFmt(-5)==='00:00';cfg.cdOn=false;cdTick();const off=E.style.display==='none';cfg.cdOn=true;cdTick();
         return (fmt&&pos&&f1&&off)||JSON.stringify({txt:E.textContent,disp:E.style.display,right:r.right,axis:c.left+C.clientWidth-psw,f1,off})})()"""),
+    ('Ерши: когда ждать следующую иглу', """(()=>{const n=Date.now(),a=ruNext({n:5,iv:20,last:n-5*6e4}),b=ruNext({n:5,iv:20,last:n-30*6e4}),c=ruNext({n:5,iv:20,last:n-90*6e4}),d=ruNext({n:2,iv:20,last:n});
+        return (/через 15 мин/.test(a)&&/пора/.test(b)&&/выключиться/.test(c)&&d==='')||JSON.stringify({a,b,c,d})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
