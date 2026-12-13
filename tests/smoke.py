@@ -372,7 +372,9 @@ async def mobile_layout(pg):
                 for(const id of ['tools','flw','sgst','vf']){const e=document.getElementById(id);if(e&&e.getClientRects().length)o.push(id+' виден')}
                 if(document.documentElement.scrollWidth>innerWidth+1)o.push('страница шире экрана');
                 const V=document.getElementById('views'),A=V&&V.querySelector('[data-v].on');if(!V||V.getBoundingClientRect().width<150)o.push('вкладки узкие '+(V?Math.round(V.getBoundingClientRect().width):0));
-                if(A){const r=A.getBoundingClientRect(),q=V.getBoundingClientRect();if(r.left<q.left-1||r.right>q.right+1)o.push('открытая вкладка за краем')}return o.join(', ')})()""")
+                if(A){const r=A.getBoundingClientRect(),q=V.getBoundingClientRect();if(r.left<q.left-1||r.right>q.right+1)o.push('открытая вкладка за краем')}
+                const P=document.getElementById('layp');if(P){const was=P.hidden;P.hidden=false;const r=P.getBoundingClientRect(),e=document.elementFromPoint(innerWidth/2,Math.min(r.bottom,innerHeight)-12);if(r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1||!P.contains(e))o.push('«Слои» обрезаны');P.hidden=was}
+                return o.join(', ')})()""")
             if r: bad.append(sk + ': ' + r)
         r = await pg.evaluate("""(()=>{openCfg();sec='ca';cfgUI();const N=document.getElementById('nv'),C=document.getElementById('ct'),A=N.querySelector('a.on'),nr=N.getBoundingClientRect(),cr=C.getBoundingClientRect(),ar=A.getBoundingClientRect(),o=[];
             if(nr.height>70)o.push('меню настроек не в строку: '+Math.round(nr.height)+'px');if(cr.width<350)o.push('настройки узкие '+Math.round(cr.width));if(ar.right>innerWidth||ar.left<0)o.push('активный раздел за экраном');
