@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 63;
+const VERSION = 64;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -904,7 +904,15 @@ async function srvScan(env) {
     await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?),(?,?)').bind('mv:' + x.s, now, 'mvv:' + x.s, Math.round(mag * 1000)).run();
     const fmtP = x.p >= 100 ? x.p.toFixed(2) : x.p >= 1 ? x.p.toFixed(4) : x.p.toPrecision(4);
     const ctx = srvCtx(x);
-    const text = `${x.t}${ctx ? '\n' + ctx : ''}\n${fmtP} · 1м ${x.c1 >= 0 ? '+' : ''}${x.c1.toFixed(1)}% · 5м ${x.c5 >= 0 ? '+' : ''}${x.c5.toFixed(1)}% · 15м ${x.c15 >= 0 ? '+' : ''}${x.c15.toFixed(1)}%\nОбъём ×${x.rv.toFixed(1)} к обычному · ${T.ex}\n<i>Сервер 24/7 — работает, даже когда скринер закрыт</i>`;
+    // монета идёт волнами (EDEN 13.12: памп в 11:15, 12:38, импульс в 13:11, памп в 13:13) — трейдеру важно знать, что это не первый сигнал
+    let rpt = '';
+    try {
+      const coin = x.s.replace(/USDT$/, '');
+      const r = await env.DB.prepare("SELECT COUNT(DISTINCT t/60000) n FROM al WHERE t > ? AND text LIKE '🛰%' AND text LIKE ?").bind(Date.now() - 2 * 36e5, '%<code>' + coin + '</code>%').first();
+      const n = r ? +r.n || 0 : 0;
+      if (n >= 1) rpt = `🔁 ${n + 1}-й сигнал по ${coin} за 2 часа — монета идёт волнами`;
+    } catch (e) {}
+    const text = `${x.t}${ctx ? '\n' + ctx : ''}${rpt ? '\n' + rpt : ''}\n${fmtP} · 1м ${x.c1 >= 0 ? '+' : ''}${x.c1.toFixed(1)}% · 5м ${x.c5 >= 0 ? '+' : ''}${x.c5.toFixed(1)}% · 15м ${x.c15 >= 0 ? '+' : ''}${x.c15.toFixed(1)}%\nОбъём ×${x.rv.toFixed(1)} к обычному · ${T.ex}\n<i>Сервер 24/7 — работает, даже когда скринер закрыт</i>`;
     const kb = { inline_keyboard: [[{ text: '📈 Открыть в скринере', url: SITE + '#' + x.s }]] };
     let card = null, fid = null;
     for (const u of users) {
