@@ -186,7 +186,8 @@ const GS = (() => {
 // =====================================================================================
 const WORKER_URL='https://mamkupi.maxim-d6.workers.dev';
 const cv=document.getElementById('c'),g=cv.getContext('2d');g.imageSmoothingEnabled=false;
-function fit(){const k=Math.max(1,Math.min(innerWidth/640,innerHeight/480));cv.style.width=640*k+'px';cv.style.height=480*k+'px'}addEventListener('resize',fit);fit();
+function fit(){const m=Math.min(innerWidth/640,innerHeight/480),k=m>=1?Math.max(1,m):m;   /* на телефоне экран уже 640 — раньше масштаб не опускался ниже 1 и игру обрезало справа */
+ cv.style.width=640*k+'px';cv.style.height=480*k+'px'}addEventListener('resize',fit);fit();
 const F=(sz,w=800)=>`${w} ${sz}px "JetBrains Mono", ui-monospace, monospace`;
 let CFG={};try{CFG=JSON.parse(localStorage.getItem('cfg')||'{}')}catch(e){}
 const AUTH=CFG.auth||null;let GF=Array.isArray(CFG.gf)?CFG.gf.slice():[];
@@ -394,4 +395,19 @@ function drawWin(t){const L=LV[lv];centerText(txt,90,18,'#fff');if(t-tState<1.5)
  centerText(msg,356,14,col);if(t-tState>2)centerText('ПРОБЕЛ — в меню',420,14,'#888')}
 document.fonts&&document.fonts.load(F(16)).finally(()=>{});
 MUS.lv=1;loop();
+</script>
+<script>
+// ===== управление пальцем на телефоне: слева — джойстик (стрелки, можно по диагонали), справа — «ОК» (пробел). Нажатия идут через те же keys/press, что и клавиатура
+(()=>{if(!(('ontouchstart' in window)||navigator.maxTouchPoints>0)||!matchMedia('(pointer:coarse)').matches)return;
+ const st=document.createElement('style');st.textContent=`#tj,#tok{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:5;touch-action:none;user-select:none;-webkit-user-select:none}
+ #tj{left:18px;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.16)}#tj i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.22);transition:transform .05s}
+ #tok{right:22px;width:86px;height:86px;border-radius:50%;background:rgba(255,204,51,.22);border:2px solid rgba(255,204,51,.6);color:#ffcc33;font:800 18px 'JetBrains Mono',monospace}#tok:active{background:rgba(255,204,51,.45)}`;document.head.appendChild(st);
+ const J=document.createElement('div');J.id='tj';J.innerHTML='<i></i>';const K=document.createElement('button');K.id='tok';K.textContent='ОК';document.body.append(J,K);
+ const set=(code,on)=>{if(on&&!keys[code])press(code);keys[code]=on?1:0};let id=null;
+ const upd=e=>{const r=J.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),m=Math.hypot(dx,dy)||1,R=r.width/2-26,k=Math.min(1,R/m);J.firstChild.style.transform=`translate(${dx*k}px,${dy*k}px)`;
+  const t=18;set('ArrowLeft',dx<-t&&Math.abs(dx)>Math.abs(dy)*.45);set('ArrowRight',dx>t&&Math.abs(dx)>Math.abs(dy)*.45);set('ArrowUp',dy<-t&&Math.abs(dy)>Math.abs(dx)*.45);set('ArrowDown',dy>t&&Math.abs(dy)>Math.abs(dx)*.45)};
+ const end=()=>{id=null;J.firstChild.style.transform='';['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].forEach(c=>set(c,false))};
+ J.addEventListener('pointerdown',e=>{id=e.pointerId;try{J.setPointerCapture(id)}catch(_){}upd(e);e.preventDefault()});J.addEventListener('pointermove',e=>{if(e.pointerId===id)upd(e)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>J.addEventListener(ev,e=>{if(e.pointerId===id)end()}));
+ K.addEventListener('pointerdown',e=>{e.preventDefault();set('Space',true)});['pointerup','pointercancel','pointerleave'].forEach(ev=>K.addEventListener(ev,()=>set('Space',false)));
+ document.getElementById('x').textContent='✕';})();
 </script></body></html>
