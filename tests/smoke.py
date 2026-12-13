@@ -262,10 +262,10 @@ CASES = [
     ('Быстрое листание монет не шлёт Binance больше 10 сообщений в секунду', """(async()=>{const k0=kw,s0=sel,sent=[];kw={readyState:1,send:x=>sent.push(JSON.parse(x))};await new Promise(r=>setTimeout(r,350));const L=vis.slice(0,6);
         for(let i=0;i<30;i++){sel=L[i%L.length];kSwitch()}const burst=sent.length;await new Promise(r=>setTimeout(r,450));const want=kWant().slice().sort().join(),got=kSubs.slice().sort().join();kw=k0;sel=s0;kSwitch();
         return (burst<=2&&sent.length<=4&&want===got)||JSON.stringify({burst,all:sent.length,want,got})})()"""),
-    ('Быстрое листание: история грузится только для монеты, где остановились', """(async()=>{const s0=sel,L=vis.slice(0,8),f0=window.fetch;let n=0;const keep=[...KC.keys()].filter(k=>L.some(s=>k.startsWith(s)));const bk={};keep.forEach(k=>{bk[k]=KC.get(k);KC.delete(k)});
-        window.fetch=(u,o)=>{if(/klines\\?symbol=/.test(String(u))&&/limit=1500/.test(String(u)))n++;return f0(u,o)};await new Promise(r=>setTimeout(r,300));WQ.length=0;
-        for(let i=0;i<24;i++){pick(L[i%L.length]);await new Promise(r=>setTimeout(r,30))}const mid=n;await new Promise(r=>setTimeout(r,900));window.fetch=f0;WQ.length=0;const last=L[23%L.length],ok=sel===last;
-        for(const k in bk)if(!KC.has(k))KC.set(k,bk[k]);pick(s0);return (mid<=6&&ok)||JSON.stringify({mid,total:n,ok})})()"""),
+    ('Быстрое листание: история грузится только для монеты, где остановились', """(async()=>{const s0=sel,f0=window.fetch;let n=0;await new Promise(r=>setTimeout(r,400));const L=vis.filter(x=>x!==sel).slice(0,7);L.forEach(s=>KC.delete(s+tf));
+        window.fetch=(u,o)=>{const st=new Error().stack||'';if(/klines\\?symbol=/.test(String(u))&&/limit=1[05]00/.test(String(u))&&/pick/.test(st)&&!/wRun/.test(st))n++;return f0(u,o)};
+        for(const s of L){pick(s);await new Promise(r=>setTimeout(r,30))}const mid=n;await new Promise(r=>setTimeout(r,1000));window.fetch=f0;const last=L[L.length-1],ok=sel===last&&KC.has(last+tf),tot=n;pick(s0);
+        return (mid<=1&&tot<=2&&ok)||JSON.stringify({mid,tot,ok})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
