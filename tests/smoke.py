@@ -284,6 +284,7 @@ CASES = [
         const a=impBack(crash,1,6),b=impBack(calm,1,6),c=impBack(pump,-1,5),src=fireImp2.toString();return (a>15&&a<18&&b===0&&c>5&&/откат после \\+/.test(src)&&/Отскок: перед этим упала/.test(src))||JSON.stringify({a,b,c})})()"""),
     ('Обучение подсвечивает вкладки в левой панели', """(async()=>{const td=cfg.tourDone;tourStart();await new Promise(r=>setTimeout(r,200));const miss=[];for(let i=0;i<TOUR.length;i++){if(!TOUR[i][0]||!/data-v=/.test(TOUR[i][0]))continue;tourGo(i);await new Promise(r=>setTimeout(r,80));
         if(!document.querySelector('#tour .tsp').getBoundingClientRect().width)miss.push(TOUR[i][0])}tourEnd();cfg.tourDone=td;save();setView('chart');return !miss.length||('без подсветки: '+miss.join(' '))})()"""),
+    ('Ноутбук 1024×700: во вкладках ничего не обрезано за краем', lambda pg: laptop_clip(pg)),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
@@ -371,6 +372,21 @@ async def main():
         bad += 1; print(' FAIL ошибки JS на странице:'); [print('       ' + e[:200]) for e in errs[:10]]
     print('\nВсё зелёное' if not bad else f'\nСломано: {bad}')
     sys.exit(1 if bad else 0)
+
+
+async def laptop_clip(pg):
+    bad = []
+    try:
+        await pg.set_viewport_size({'width': 1024, 'height': 700})
+        for v in ['sig', 'robots', 'dmap', 'arb', 'pump', 'dos', 'ghost', 'chain', 'archive']:
+            await pg.evaluate(f"setView('{v}')"); await pg.wait_for_timeout(450)
+            r = await pg.evaluate("""(()=>{const W=innerWidth,o=[];const sx=e=>{for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const s=getComputedStyle(p);if(/(auto|scroll)/.test(s.overflowX)&&p.scrollWidth>p.clientWidth+1)return true}return false};
+                document.querySelectorAll('#app *').forEach(e=>{if(e instanceof SVGElement||e.closest('#list'))return;if(e.children.length&&!/^(BUTTON|LABEL)$/.test(e.tagName))return;const s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||s.position==='fixed')return;const r=e.getBoundingClientRect();if(!r.width||!r.height||r.top>innerHeight||r.bottom<0)return;if((r.right>W+2||r.left<-2)&&!sx(e))o.push((e.textContent||e.tagName).trim().slice(0,16))});return o.slice(0,4).join(' · ')})()""")
+            if r: bad.append(v + ': ' + r)
+        await pg.set_viewport_size({'width': 1600, 'height': 900}); await pg.evaluate("setView('chart')"); await pg.wait_for_timeout(400)
+    except Exception as e:
+        bad.append(str(e).split('\n')[0])
+    return True if not bad else '; '.join(bad)
 
 
 async def mobile_layout(pg):
