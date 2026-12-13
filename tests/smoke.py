@@ -313,6 +313,9 @@ CASES = [
         const step=async(sz,v)=>{window.jx=async()=>P(sz,v);const n=sent.length;await whPoll();delete WHB.BTCUSDT;OC.pos[a].t=Date.now()-6e4;return sent.length>n};
         const r1=await step(125,6e6),r2=await step(146,7e6),r3=await step(313,15e6);window.jx=j0;window.tgSend=tg0;OC.wl=wl0;OC.pos=pos0;cfg.whMin=wm;delete WHB.BTCUSDT;
         return (r1&&!r2&&r3)||JSON.stringify({r1,r2,r3})})()"""),
+    ('Импульс: «🔁 N-й за 2 часа», если монета идёт волнами', """(()=>{const sent=[],tg0=window.tgSend,tc=cfg.tgSc,it=cfg.iToast;window.tgSend=(h)=>{sent.push(String(h));return Promise.resolve()};cfg.tgSc=true;cfg.iToast=false;const d=D.XRPUSDT,n=Date.now();
+        ARC.unshift({t:n-36e5,k:'pd',s:'XRPUSDT',txt:'Памп +5%',dir:1},{t:n-18e5,k:'imp',s:'XRPUSDT',txt:'Импульс +3%',dir:1});const e={m:{sc:2}};fireImp2(d,1,3.2,false,'XRP','⚡ XRP +3.2%',e);
+        ARC.splice(0,ARC.findIndex(x=>x.k==='pd'&&x.s==='XRPUSDT'&&x.txt==='Памп +5%')+1);window.tgSend=tg0;cfg.tgSc=tc;cfg.iToast=it;const h=sent.find(x=>/Импульс/.test(x))||'';return /3-й сигнал по XRP за 2 часа/.test(h)||h.slice(0,200)||'не отправлено'})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
