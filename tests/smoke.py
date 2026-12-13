@@ -307,6 +307,7 @@ CASES = [
         const b={key:'sp2',s:'ETHUSDT',side:-1,p:d.p*1.003,u0:2e6,usd:2e6,k:30,t0:now-2e3,seen:now,st:'stand',al:{},dist:.3,pv:2,eat:0};anAl(b,'near',d);
         const c={key:'sp3',s:'ETHUSDT',side:1,p:d.p*.997,u0:2e6,usd:2e6,k:30,t0:now-2e3,seen:now,st:'stand',al:{},dist:.3,pv:2,eat:0};anAl(c,'near',d);window.tgSend=tg0;
         const near=sent.filter(h=>/подходит/.test(h));return (near.length===2&&/уже снимали/.test(near[0])&&!/уже снимали/.test(near[1]))||JSON.stringify(sent.map(h=>h.slice(0,90)))})()"""),
+    ('Версия сайта совпадает с первой записью «Что нового»', """NEWS[0].v===APPV||('APPV '+APPV+' ≠ NEWS '+NEWS[0].v)"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
