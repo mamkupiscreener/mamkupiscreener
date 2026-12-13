@@ -370,7 +370,9 @@ async def mobile_layout(pg):
                 if(!cw||cw.width<340)o.push('график '+(cw?Math.round(cw.width):0)+'px');if(!sd||sd.width<340||sd.top<cw.bottom-2)o.push('список '+(sd?Math.round(sd.width)+'px y'+Math.round(sd.top):'нет'));
                 if(!ch||ch.width<320||ch.height<150)o.push('свечи '+(ch?Math.round(ch.width)+'x'+Math.round(ch.height):'нет'));
                 for(const id of ['tools','flw','sgst','vf']){const e=document.getElementById(id);if(e&&e.getClientRects().length)o.push(id+' виден')}
-                if(document.documentElement.scrollWidth>innerWidth+1)o.push('страница шире экрана');return o.join(', ')})()""")
+                if(document.documentElement.scrollWidth>innerWidth+1)o.push('страница шире экрана');
+                const V=document.getElementById('views'),A=V&&V.querySelector('[data-v].on');if(!V||V.getBoundingClientRect().width<150)o.push('вкладки узкие '+(V?Math.round(V.getBoundingClientRect().width):0));
+                if(A){const r=A.getBoundingClientRect(),q=V.getBoundingClientRect();if(r.left<q.left-1||r.right>q.right+1)o.push('открытая вкладка за краем')}return o.join(', ')})()""")
             if r: bad.append(sk + ': ' + r)
         r = await pg.evaluate("""(()=>{openCfg();sec='ca';cfgUI();const N=document.getElementById('nv'),C=document.getElementById('ct'),A=N.querySelector('a.on'),nr=N.getBoundingClientRect(),cr=C.getBoundingClientRect(),ar=A.getBoundingClientRect(),o=[];
             if(nr.height>70)o.push('меню настроек не в строку: '+Math.round(nr.height)+'px');if(cr.width<350)o.push('настройки узкие '+Math.round(cr.width));if(ar.right>innerWidth||ar.left<0)o.push('активный раздел за экраном');
