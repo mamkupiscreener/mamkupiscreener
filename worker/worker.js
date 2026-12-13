@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 64;
+const VERSION = 65;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -547,9 +547,10 @@ async function srvTickers() {
   const why = (ex, e) => TKERR.push(ex + ' ' + String(e && e.message || e).slice(0, 60));
   try { const r = await fetch('https://fapi.binance.com/fapi/v1/ticker/24hr'); if (r.ok) { const a = await r.json(); if (Array.isArray(a) && a.length) { const out = { ex: 'Binance', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.quoteVolume, rg24(+x.highPrice, +x.lowPrice)]) }; try { const vol = Object.fromEntries(out.L.map((x) => [x[0], x[2]])), P = await (await fetch('https://fapi.binance.com/fapi/v1/premiumIndex')).json(); if (Array.isArray(P)) out.F = P.filter((x) => vol[x.symbol]).map((x) => [x.symbol, +x.lastFundingRate, +x.nextFundingTime, vol[x.symbol]]); } catch {} return out; } why('Binance', 'пусто'); } else why('Binance', 'HTTP ' + r.status); } catch (e) { why('Binance', e); }
   // OKX отвечает 429, когда с общих адресов Cloudflare спрашивают слишком часто: третья попытка через 1.2 с (8 пропусков минуты за 12 часов 13.12)
-  for (let t = 0; t < 3; t++) {
+  // 4-я попытка — через 4–6 с со случайным сдвигом: к этому времени схлынет поток запросов от других серверов Cloudflare, которые все стучатся в OKX ровно в начале минуты
+  for (let t = 0; t < 4; t++) {
     try { const r = await fetch('https://www.okx.com/api/v5/market/tickers?instType=SWAP'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'OKX', L: a.filter((x) => x.instId.endsWith('-USDT-SWAP')).map((x) => [x.instId.replace('-USDT-SWAP', 'USDT'), +x.last, +x.volCcy24h * +x.last, rg24(+x.high24h, +x.low24h)]) }; why('OKX', (j && (j.msg || j.code)) || 'пусто'); } else why('OKX', 'HTTP ' + r.status); } catch (e) { why('OKX', e); }
-    await new Promise((r) => setTimeout(r, t ? 1200 : 500));
+    if (t < 3) await new Promise((r) => setTimeout(r, t === 2 ? 4000 + Math.random() * 2000 : t ? 1200 : 500));
   }
   try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) return { ex: 'Bybit', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.turnover24h, rg24(+x.highPrice24h, +x.lowPrice24h)]), F: a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [x.symbol, +x.fundingRate, +x.nextFundingTime, +x.turnover24h]) }; why('Bybit', (j && j.retMsg) || 'пусто'); } else why('Bybit', 'HTTP ' + r.status); } catch (e) { why('Bybit', e); }
   try { const r = await fetch('https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'Bitget', L: a.filter((x) => String(x.symbol).endsWith('USDT')).map((x) => [x.symbol, +x.lastPr, +x.usdtVolume, rg24(+x.high24h, +x.low24h)]) }; why('Bitget', (j && j.msg) || 'пусто'); } else why('Bitget', 'HTTP ' + r.status); } catch (e) { why('Bitget', e); }
