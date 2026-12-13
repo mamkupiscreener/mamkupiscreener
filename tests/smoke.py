@@ -344,6 +344,24 @@ CASES = [
         const ic=$('nv').querySelector('a[data-s=grid] span');ic.click();const navIcon=sec==='grid';
         closeCfg();return (n>=5&&mk>=5&&!on&&kept&&lay&&none&&hint&&jump&&navIcon)||JSON.stringify({n,mk,on,kept,lay,none,hint,jump,navIcon})})()"""),
     ('Настройки перерисовываются без перестройки меню (cfgUI(1))', """(()=>{openCfg('grid');const h=$('ct').innerHTML;const was=cfg.cdOn;cfg.cdOn=!(cfg.cdOn!==false);cfgUI(1);const changed=$('ct').innerHTML!==h;cfg.cdOn=was;cfgUI(1);closeCfg();return changed||'cfgUI(1) ничего не перерисовал'})()"""),
+    ('Ерши: несколько монет параллельно, когда лимит свободен, и ручеёк при нагрузке', """(async()=>{const f0=window.fetch,bb=window.bnBusy,be=window.bnEst,m0=cfg.lsMode,keep=RU.c,inf=RU.inf;let cur=0,mx=0;
+        window.fetch=async(u,o)=>{if(/klines\\?symbol=.*interval=1m&limit=480/.test(String(u))){cur++;mx=Math.max(mx,cur);await new Promise(r=>setTimeout(r,150));cur--;return new Response('[]',{status:200,headers:{'content-type':'application/json'}})}return f0(u,o)};
+        window.bnBusy=()=>false;cfg.lsMode='ruff';RU.c={};RU.inf=new Set();RU.busy=0;let a=0,b=0,c=0;
+        try{window.bnEst=()=>100;for(let i=0;i<6;i++)ruLoad();await new Promise(r=>setTimeout(r,250));a=mx;mx=0;RU.c={};RU.busy=0;
+          window.bnEst=()=>1200;for(let i=0;i<6;i++)ruLoad();await new Promise(r=>setTimeout(r,250));b=mx;mx=0;RU.c={};RU.busy=0;
+          window.bnEst=()=>1350;for(let i=0;i<6;i++)ruLoad();await new Promise(r=>setTimeout(r,250));c=mx}
+        finally{window.fetch=f0;window.bnBusy=bb;window.bnEst=be;cfg.lsMode=m0;RU.c=keep;RU.inf=inf;RU.busy=0}
+        return (a===4&&b===1&&c===0)||JSON.stringify({a,b,c})})()"""),
+    ('Ерши сохраняются: после перезагрузки на месте, догружаются только новые минуты', """(async()=>{const s='RUSAVEUSDT',n=Math.floor(Date.now()/6e4)*6e4,keep=RU.c;RU.c={};const c=RU.c[s]={sp:new Map(),at:n,lt:n-10*6e4,n:0,rg:[[n-11*6e4,.1,1]],tk:.001,t0:n-3*36e5};
+        c.sp.set(n-30*6e4,{t:n-30*6e4,d:1,p:.83,r:77,v:12000,tp:1.0083,bg:.21});c.sp.set(n-9*36e5,{t:n-9*36e5,d:-1,p:.6,r:60,v:1,tp:1,bg:.1});RU.dirty=1;ruSave();const raw=localStorage.getItem('ruC');
+        RU.c={};const k=ruRestore(),r=RU.c[s],sp=r&&[...r.sp.values()];
+        const f0=window.fetch,bb=window.bnBusy,be=window.bnEst,m0=cfg.lsMode;let url='';window.fetch=async(u,o)=>{if(/RUSAVEUSDT/.test(String(u))){url=String(u);return new Response('[]',{status:200,headers:{'content-type':'application/json'}})}return f0(u,o)};
+        window.bnBusy=()=>false;window.bnEst=()=>100;cfg.lsMode='ruff';D[s]={s,p:1,vol:6e6,h:[]};const L0=Object.keys(RU.c);
+        try{for(const x of Object.keys(D))if(x!==s&&!RU.c[x])RU.c[x]={sp:new Map(),at:Date.now(),lt:Date.now(),rg:[]};RU.c[s].at=0;RU.busy=0;RU.inf=new Set();await ruLoad()}finally{window.fetch=f0;window.bnBusy=bb;window.bnEst=be;cfg.lsMode=m0;delete D[s];RU.c=keep;localStorage.removeItem('ruC')}
+        const st=+(url.match(/startTime=(\\d+)/)||[])[1],lim=+(url.match(/limit=(\\d+)/)||[])[1];
+        return (k===1&&sp&&sp.length===1&&sp[0].p===.83&&sp[0].tp===1.0083&&r.tk===.001&&st===n-22*6e4&&lim>=20&&lim<99)||JSON.stringify({k,sp,st,exp:n-22*6e4,lim,raw:raw&&raw.length,url})})()"""),
+    ('Ерши: видно, сколько проверено и сколько ждать', """(()=>{const n=Date.now(),f=RU.ft,w=RU.wait;RU.ft=[n-20e3,n-15e3,n-10e3,n-5e3];RU.wait=0;const a=ruEta(100,350);RU.wait=n;const b=ruEta(100,350);RU.ft=f;RU.wait=w;
+        return (/проверено 100 из 350/.test(a)&&/ещё ~\\d+ мин/.test(a)&&/сохраняются/.test(a)&&/пауза/.test(b))||JSON.stringify({a,b})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
