@@ -1,0 +1,14 @@
+const calls=[];globalThis.fetch=async(u,o)=>{u=String(u);if(u.includes('api.telegram.org')){const m=u.split('/').pop();calls.push([m,JSON.parse(o.body)]);return {ok:true,json:async()=>({ok:true,result:{}})}}return {ok:false,json:async()=>({})}};
+const KVs=new Map(),KV={get:async k=>KVs.get(k)??null,put:async(k,v)=>KVs.set(k,v)};const env={KV,BOT_TOKEN:'x'};
+const src=(await import('fs')).readFileSync('w.mjs','utf8');
+const m=await import('data:text/javascript;base64,'+Buffer.from(src+'\nexport {onUpdate,isMuted,muteKb,alSym,getPrefs};').toString('base64'));
+const kb={inline_keyboard:[[{text:'📈 Открыть в скринере',url:'https://x/#DOGEUSDT'}]]};
+console.log('sym',m.alSym('⚡ <code>DOGE</code> импульс',kb),m.alSym('🧲 <b>Магнит</b> <code>PEPE</code>',null));
+const kb2=m.muteKb(kb,'DOGEUSDT','imp');console.log(JSON.stringify(kb2.inline_keyboard[1]));
+await m.onUpdate(env,{callback_query:{id:'1',from:{id:7},data:'mu:s:DOGEUSDT',message:{chat:{id:7},message_id:5,reply_markup:kb2}}});
+let p=await m.getPrefs(env,7);console.log('muted DOGE',m.isMuted(p,'DOGEUSDT','pd'),'XRP',m.isMuted(p,'XRPUSDT','pd'));
+console.log(calls.map(c=>c[0]+' '+JSON.stringify(c[1]).slice(0,180)).join('\n'));
+await m.onUpdate(env,{callback_query:{id:'2',from:{id:7},data:'mu:k:imp',message:{chat:{id:7},message_id:5,reply_markup:kb2}}});
+p=await m.getPrefs(env,7);console.log('imp muted',m.isMuted(p,'XRPUSDT','imp'));
+await m.onUpdate(env,{callback_query:{id:'3',from:{id:7},data:'um:s:DOGEUSDT',message:{chat:{id:7},message_id:5,reply_markup:kb2}}});
+p=await m.getPrefs(env,7);console.log('after unmute DOGE',m.isMuted(p,'DOGEUSDT','pd'),'sent count',calls.filter(c=>c[0]==='sendMessage'||c[0]==='sendPhoto').length);
