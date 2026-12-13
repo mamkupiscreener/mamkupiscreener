@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 58;
+const VERSION = 59;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -824,6 +824,14 @@ async function srvFunding(env, T, users) {
     await srvLog(env, 'FR:' + s, 1, (fr * 100).toFixed(3) + '% через ' + m + ' мин');
   }
 }
+// движение против того, что было перед ним: «+6.8% за минуту» при «−11.7% за 15 мин» — это отскок после пролива, а не начало пампа
+// (реальный алерт AT 13.12 08:52); такой контекст трейдеру важнее самой цифры
+function srvCtx(x) {
+  if (x.w !== 1 && x.w !== 5) return '';
+  const m = x.w === 1 ? x.c1 : x.c5, pr = ((1 + x.c15 / 100) / (1 + m / 100) - 1) * 100;
+  if (!m || !pr || Math.sign(pr) === Math.sign(m) || Math.abs(pr) < Math.max(1.5, 0.7 * Math.abs(m))) return '';
+  return m > 0 ? `↩️ Отскок: перед этим упала на ${Math.abs(pr).toFixed(1)}%` : `↩️ Откат: перед этим выросла на ${pr.toFixed(1)}%`;
+}
 async function srvScan(env) {
   if (!env.DB || !env.KV) return;
   await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS px (m INTEGER PRIMARY KEY, ex TEXT, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvd (k TEXT PRIMARY KEY, t INTEGER)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvlog (t INTEGER, s TEXT, ok INTEGER, info TEXT)')]);
@@ -862,9 +870,9 @@ async function srvScan(env) {
     // пороги растут с суточным размахом: у монеты, которая за сутки ходит на 35%, +3% за 15 минут — обычное дело, а не памп
     // (по реальным алертам RIVER присылал «Памп +3.0%» по 9 раз в день)
     const rg = RG[s] || 0, thP = Math.max(SRV.pump15, rg / 8), th5 = Math.max(SRV.imp5, rg / 12), th1 = Math.max(SRV.imp1, rg / 20);
-    if (a1 && Math.abs(c1) >= th1 && rv1 >= SRV.imp1Rv) sig.push({ k: 'imp', s, p, c1, c5, c15, rv: rv1, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c1 > 0 ? '▲ +' : '▼ '}${c1.toFixed(1)}% за минуту` });
-    else if (c15 >= thP && rv >= SRV.pumpRv && c5 > 0) sig.push({ k: 'pd', s, p, c1, c5, c15, rv, t: `🛰🔥 <b>Памп</b> <code>${s.replace('USDT', '')}</code> +${c15.toFixed(1)}% за 15 мин` });
-    else if (Math.abs(c5) >= th5 && rv >= SRV.impRv) sig.push({ k: 'imp', s, p, c1, c5, c15, rv, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c5 > 0 ? '▲ +' : '▼ '}${c5.toFixed(1)}% за 5 мин` });
+    if (a1 && Math.abs(c1) >= th1 && rv1 >= SRV.imp1Rv) sig.push({ k: 'imp', s, p, c1, c5, c15, w: 1, rv: rv1, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c1 > 0 ? '▲ +' : '▼ '}${c1.toFixed(1)}% за минуту` });
+    else if (c15 >= thP && rv >= SRV.pumpRv && c5 > 0) sig.push({ k: 'pd', s, p, c1, c5, c15, w: 15, rv, t: `🛰🔥 <b>Памп</b> <code>${s.replace('USDT', '')}</code> +${c15.toFixed(1)}% за 15 мин` });
+    else if (Math.abs(c5) >= th5 && rv >= SRV.impRv) sig.push({ k: 'imp', s, p, c1, c5, c15, w: 5, rv, t: `🛰⚡ <b>Импульс</b> <code>${s.replace('USDT', '')}</code> ${c5 > 0 ? '▲ +' : '▼ '}${c5.toFixed(1)}% за 5 мин` });
   }
   if (!sig.length) return;
   sig.sort((a, b) => Math.abs(b.c1) - Math.abs(a.c1) || Math.abs(b.c15) - Math.abs(a.c15));
@@ -880,7 +888,8 @@ async function srvScan(env) {
     await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?)').bind(key, now).run();
     await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?),(?,?)').bind('mv:' + x.s, now, 'mvv:' + x.s, Math.round(mag * 1000)).run();
     const fmtP = x.p >= 100 ? x.p.toFixed(2) : x.p >= 1 ? x.p.toFixed(4) : x.p.toPrecision(4);
-    const text = `${x.t}\n${fmtP} · 1м ${x.c1 >= 0 ? '+' : ''}${x.c1.toFixed(1)}% · 5м ${x.c5 >= 0 ? '+' : ''}${x.c5.toFixed(1)}% · 15м ${x.c15 >= 0 ? '+' : ''}${x.c15.toFixed(1)}%\nОбъём ×${x.rv.toFixed(1)} к обычному · ${T.ex}\n<i>Сервер 24/7 — работает, даже когда скринер закрыт</i>`;
+    const ctx = srvCtx(x);
+    const text = `${x.t}${ctx ? '\n' + ctx : ''}\n${fmtP} · 1м ${x.c1 >= 0 ? '+' : ''}${x.c1.toFixed(1)}% · 5м ${x.c5 >= 0 ? '+' : ''}${x.c5.toFixed(1)}% · 15м ${x.c15 >= 0 ? '+' : ''}${x.c15.toFixed(1)}%\nОбъём ×${x.rv.toFixed(1)} к обычному · ${T.ex}\n<i>Сервер 24/7 — работает, даже когда скринер закрыт</i>`;
     const kb = { inline_keyboard: [[{ text: '📈 Открыть в скринере', url: SITE + '#' + x.s }]] };
     let card = null, fid = null;
     for (const u of users) {
