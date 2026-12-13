@@ -458,6 +458,7 @@ async def mobile_layout(pg):
                 if(document.documentElement.scrollWidth>innerWidth+1)o.push('страница шире экрана');
                 const RL=document.getElementById('rail'),A=RL&&RL.querySelector('.rit.on[data-rv]:not(.rlogo)');if(!RL||getComputedStyle(RL).display==='none'||RL.getBoundingClientRect().bottom<innerHeight-2)o.push('нет нижней панели разделов');
                 if(A){const r=A.getBoundingClientRect();if(r.left<0||r.right>innerWidth+1)o.push('открытый раздел за краем')}const CT=document.getElementById('ctoasts');if(CT&&getComputedStyle(CT).top!=='auto'&&parseFloat(getComputedStyle(CT).top)<innerHeight/2)o.push('всплывашки закрывают график');
+                {const hb=document.getElementById('hlb');if(hb){hb.click();const hp=document.getElementById('hlp');if(hp&&!hp.hidden){const q=hp.getBoundingClientRect();if(q.left<0||q.right>innerWidth+1)o.push('«Здоровье» вылезает за край');hb.click();if(!hp.hidden)hp.hidden=true}}}
                 const P=document.getElementById('layp');if(P){const was=P.hidden;P.hidden=false;const r=P.getBoundingClientRect(),e=document.elementFromPoint(innerWidth/2,Math.min(r.bottom,innerHeight)-12);if(r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1||!P.contains(e))o.push('«Слои» обрезаны');P.hidden=was}
                 return o.join(', ')})()""")
             if r: bad.append(sk + ': ' + r)
