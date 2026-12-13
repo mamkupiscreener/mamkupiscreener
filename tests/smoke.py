@@ -446,6 +446,8 @@ async def mobile_layout(pg):
                 document.querySelectorAll('#app *').forEach(e=>{if(e instanceof SVGElement)return;if(e.children.length&&!/^(BUTTON|LABEL)$/.test(e.tagName))return;const s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden'||s.position==='fixed')return;const r=e.getBoundingClientRect();if(!r.width||!r.height||r.top>innerHeight||r.bottom<0)return;if((r.right>W+2||r.left<-2)&&!sx(e))o.push((e.textContent||e.tagName).trim().slice(0,16))});return o.slice(0,4).join(' · ')})()""")
             if r: bad.append(v + ': обрезано за краем — ' + r)
         await pg.evaluate("setView('chart')"); await pg.wait_for_timeout(300)
+        r = await pg.evaluate("""(()=>{const L=document.getElementById('login');const was=L.hidden;L.hidden=false;const e=document.elementFromPoint(innerWidth/2,innerHeight-20);const ok=L.contains(e);L.hidden=was;return ok?'':'нижняя панель поверх экрана входа'})()""")
+        if r: bad.append(r)
         r = await pg.evaluate("""(async()=>{const P0=GTS.pump.pos.slice(),H0=GTS.pump.hist.slice();GTS.pump.pos=[];GTS.pump.hist=[];pmGt({s:'LINKUSDT',st:'run',sc:66,c15:3,rv:2.2},D.LINKUSDT);const d=D.LINKUSDT,p0=d.p;d.p=p0*.85;gtTick();d.p=p0;cfg.ghTab='gt';ghShow(true);gtOpenRow='pump';ghRender();
             const row=document.querySelector('[data-gtj] [data-ghm]');if(!row)return 'нет строки дневника';row.click();await new Promise(r=>setTimeout(r,900));const o=[];document.querySelectorAll('#ghm .ghmh button').forEach(b=>{const r=b.getBoundingClientRect();if(r.right>innerWidth+1||r.left<-1)o.push(b.textContent.trim().slice(0,12))});
             try{ghMClose()}catch(e){}ghShow(false);GTS.pump.pos=P0;GTS.pump.hist=H0;return o.length?'сделка призрака: кнопки за краем '+o.join(' · '):''})()""")
