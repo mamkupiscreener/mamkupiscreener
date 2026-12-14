@@ -348,8 +348,8 @@ CASES = [
     ('Ерши: несколько монет параллельно, когда лимит свободен, и ручеёк при нагрузке', """(async()=>{const f0=window.fetch,bb=window.bnBusy,be=window.bnEst,m0=cfg.lsMode,keep=RU.c,inf=RU.inf;let cur=0,mx=0;
         window.fetch=async(u,o)=>{if(/klines\\?symbol=.*interval=1m&limit=480/.test(String(u))){cur++;mx=Math.max(mx,cur);await new Promise(r=>setTimeout(r,150));cur--;return new Response('[]',{status:200,headers:{'content-type':'application/json'}})}return f0(u,o)};
         window.bnBusy=()=>false;cfg.lsMode='ruff';RU.c={};RU.inf=new Set();RU.busy=0;let a=0,b=0,c=0;
-        try{window.bnEst=()=>100;for(let i=0;i<6;i++)ruLoad();await new Promise(r=>setTimeout(r,250));a=mx;mx=0;RU.c={};RU.busy=0;
-          window.bnEst=()=>1200;for(let i=0;i<6;i++)ruLoad();await new Promise(r=>setTimeout(r,250));b=mx;mx=0;RU.c={};RU.busy=0;
+        try{window.bnEst=()=>100;for(let i=0;i<6;i++)ruLoad();await new Promise(r=>setTimeout(r,250));a=mx;window.bnEst=()=>5000;while(cur)await new Promise(r=>setTimeout(r,20));mx=0;RU.c={};RU.busy=0;RU.inf=new Set();
+          window.bnEst=()=>1200;for(let i=0;i<6;i++)ruLoad();await new Promise(r=>setTimeout(r,250));b=mx;window.bnEst=()=>5000;while(cur)await new Promise(r=>setTimeout(r,20));mx=0;RU.c={};RU.busy=0;RU.inf=new Set();
           window.bnEst=()=>1350;for(let i=0;i<6;i++)ruLoad();await new Promise(r=>setTimeout(r,250));c=mx}
         finally{window.fetch=f0;window.bnBusy=bb;window.bnEst=be;cfg.lsMode=m0;RU.c=keep;RU.inf=inf;RU.busy=0}
         return (a===4&&b===1&&c===0)||JSON.stringify({a,b,c})})()"""),
@@ -391,6 +391,11 @@ CASES = [
         tgSend('🫥 <b>ТестNM</b> <code>NEAR</code>',0,null,'den');tgSend('🔥 <b>ТестNS</b> <code>SOL</code>',0,null,'den');await new Promise(r=>setTimeout(r,300));const e1=TGL.find(x=>/ТестNM/.test(x.x)),e2=TGL.find(x=>/ТестNS/.test(x.x)),why=e1&&e1.why,ok2=!!e2&&!/не присылать/i.test(e2.why||'');
         cfg.coinMute=c0;window.fetch=f0;cfg.tgOn=t0;cfg.auth=a0;
         return (JSON.stringify(L)==='["NEARUSDT","DOGEUSDT"]'&&v==='NEAR, DOGE'&&n1===n0&&wk&&/не присылать/i.test(why||'')&&ok2&&body&&body.cm.includes('NEARUSDT'))||JSON.stringify({L,v,n0,n1,wk,why,ok2,body})})()"""),
+    ('Таймер свечи едет вместе с графиком при прокрутке, а не залипает', """(async()=>{setView('chart');const tf0=tf;if((TSEC[tf]||0)<60)setTf&&setTf('5m');await new Promise(r=>setTimeout(r,400));cdTick();const E=$('cdn');if(!E||E.style.display!=='block')return 'таймер не показан: '+(E&&E.style.display);
+        const ps=chart.priceScale('right');ps.applyOptions({autoScale:false});const r=cs.priceScale?null:null;const d=D[sel];const y0=cs.priceToCoordinate(d.p);
+        cs.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:d.p*.8,maxValue:d.p*1.02}})});ps.applyOptions({autoScale:true});await new Promise(r=>setTimeout(r,120));
+        const y1=cs.priceToCoordinate(d.p),top=parseFloat(E.style.top)+(E._h||E.offsetHeight)/2;cs.applyOptions({autoscaleInfoProvider:undefined});ps.applyOptions({autoScale:true});
+        return (Math.abs(y1-y0)>20&&Math.abs(top-y1)<=2)||JSON.stringify({y0,y1,top})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
