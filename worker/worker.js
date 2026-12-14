@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 67;
+const VERSION = 68;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -1085,6 +1085,16 @@ export default {
       }
       const { results } = await env.DB.prepare('SELECT uid,n,t,data FROM gb WHERE t>? ORDER BY t DESC LIMIT 300').bind(Date.now() - 3 * 864e5).all();
       return json(req, { ok: true, me: String(a.id), board: (results || []).map((r) => { let g = []; try { g = JSON.parse(r.data); } catch {} return { uid: r.uid, n: r.n, t: r.t, g }; }) });
+    }
+
+    // монеты, по которым пользователь выключил алерты навсегда (из скринера): и сервер 24/7 по ним молчит. В p.mu.s хранится «до» = +10 лет
+    if (url.pathname === '/cmute') {
+      const p = await getPrefs(env, a.id), n = Date.now(), FOR = n + 10 * 365 * 864e5, L = (Array.isArray(data.cm) ? data.cm : []).map((x) => String(x).toUpperCase()).filter((x) => /^[A-Z0-9]{2,20}USDT$/.test(x)).slice(0, 200);
+      p.mu = p.mu || {}; p.mu.s = p.mu.s || {}; p.mu.k = p.mu.k || {};
+      for (const x in p.mu.s) if (p.mu.s[x] > n + 5 * 365 * 864e5 && !L.includes(x)) delete p.mu.s[x];
+      for (const x of L) p.mu.s[x] = FOR;
+      await setPrefs(env, a.id, p);
+      return json(req, { ok: true, n: L.length });
     }
 
     if (url.pathname === '/login') {
