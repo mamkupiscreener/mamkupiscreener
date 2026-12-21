@@ -415,6 +415,9 @@ CASES = [
         const sent=[],tg=window.tgSend,al=cfg.atAl;window.tgSend=h=>{sent.push(String(h));return Promise.resolve()};cfg.atAl=true;ATC.T=Object.keys(bars).map(Number).sort((a,b)=>a-b);const lb=ATC.T[ATC.T.length-2],bk2=bars[lb].slice();
         const lp=tlAt(ATC.L[0],lb+o);bars[lb][3]=lp*.99;for(const k in ATS)delete ATS[k];atAlert();atAlert();const n=sent.length;bars[lb]=bk2;window.tgSend=tg;cfg.atAl=al;ATC.L=keep;ATC.k=kk;cfg.alOn=a0;cfg.atOn=t0;
         return (ok1&&flat&&dash&&lbl&&n===1&&/вниз/.test(sent[0]))||JSON.stringify({ok1,flat,dash,lbl,n,L:L.map(x=>[x.hi,x.t])})})()"""),
+    ('Автонаклонки: локальные (короткие, касания подряд) не строятся', """(()=>{const B=[];for(let x=0;x<300;x++){const v=100+((x*37)%11)*.002;B.push([x,v,v+.05,v-.05,v])}
+        for(let x=250;x<295;x++){const base=100+(x-250)*.02,w=Math.abs(Math.sin((x-250)/6*Math.PI))*.5;B[x]=[x,base+w+.1,base+w+.3,base+w,base+w+.15]}
+        const L=atCalc(B,3);return L.every(l=>l.t[l.t.length-1]-l.t[0]>=60&&l.t.every((x,k)=>!k||x-l.t[k-1]>=10))||JSON.stringify(L.map(l=>l.t))})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
