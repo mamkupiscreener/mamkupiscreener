@@ -431,6 +431,12 @@ CASES = [
         const h=gtWhy();res.html=/🚫 не берём/.test(h)&&/✅ работает/.test(h)&&/-0\\.30%/.test(h);
         cfg.gtFlt=false;gtOpen('imp',s,1,'тест',60);res.off=GTS.scalp.pos.length===1}finally{GTD.forEach(g=>{GTS[g.id].pos=keep[g.id].pos;GTS[g.id].hist=keep[g.id].hist});GH.pos=gh.pos;GH.hist=gh.hist;cfg.gtOn=on;cfg.gtFlt=fl;GTA.t=0}
         return Object.values(res).every(Boolean)||JSON.stringify(res)})()"""),
+    ('Список: сначала выросшие, под чертой упавшие (по изменению за 24ч)', """(()=>{const k0=sk,d0=sd,m0=cfg.chMode,f0=fav.slice();fav.length=0;sk='ch';sd=-1;cfg.chMode='split';
+        const a=rows().filter(d=>d.ch!=null),ch=a.map(d=>d.ch),i=ch.findIndex(v=>v<0),up=i<0?ch:ch.slice(0,i),dn=i<0?[]:ch.slice(i);
+        const ok1=up.every(v=>v>=0)&&dn.every(v=>v<0)&&up.every((v,k)=>!k||up[k-1]>=v)&&dn.every((v,k)=>!k||dn[k-1]<=v);
+        sd=1;const b=rows().filter(d=>d.ch!=null).map(d=>d.ch),ok2=b[0]<0&&b[0]===Math.min(...b);
+        sd=-1;render();const line=!dn.length||!!document.querySelector('#list tr.chsp');cfg.chMode='abs';const c=rows().map(d=>Math.abs(d.ch||0)),ok3=c.every((v,k)=>!k||c[k-1]>=v);
+        sk=k0;sd=d0;cfg.chMode=m0;fav.push(...f0);render();return (ok1&&ok2&&line&&ok3&&up.length>0&&dn.length>0)||JSON.stringify({ch,b,ok1,ok2,line,ok3})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
