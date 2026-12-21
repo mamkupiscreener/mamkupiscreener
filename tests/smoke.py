@@ -396,6 +396,16 @@ CASES = [
         cs.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:d.p*.8,maxValue:d.p*1.02}})});ps.applyOptions({autoScale:true});await new Promise(r=>setTimeout(r,120));
         const y1=cs.priceToCoordinate(d.p),top=parseFloat(E.style.top)+(E._h||E.offsetHeight)/2;cs.applyOptions({autoscaleInfoProvider:undefined});ps.applyOptions({autoScale:true});
         return (Math.abs(y1-y0)>20&&Math.abs(top-y1)<=2)||JSON.stringify({y0,y1,top})})()"""),
+    ('Наклонный уровень: рисуется вправо до края, удаляется правым кликом, алерт при пробое', """(async()=>{setView('chart');await new Promise(r=>setTimeout(r,200));const s=sel,d=D[s],o=off(),tf0=TSEC[tf],L0=lastT+o,keep=cfg.tls[s];
+        const L={t1:L0-40*tf0,p1:d.p*.98,t2:L0-10*tf0,p2:d.p*.99,al:true};cfg.tls[s]=[L];await new Promise(r=>setTimeout(r,80));
+        const W2=chart.timeScale().width(),g=tlGeo(L,W2),drawn=[...document.querySelectorAll('#ov line')].some(e=>Math.abs(+e.getAttribute('x2')-W2)<1&&Math.abs(+e.getAttribute('y2')-g.y2)<1);
+        const mid=Math.abs(tlAt(L,(L.t1+L.t2)/2)-(L.p1+L.p2)/2)<1e-9,slopeUp=g.y2<g.ay;
+        const sent=[],t0=window.tgSend,p0=d.p,on=cfg.tgOn;window.tgSend=(h)=>{sent.push(String(h));return Promise.resolve()};const k=s+':'+L.t1+':'+L.p1;delete TLS[k];
+        const lp=tlAt(L,Date.now()/1000);d.p=lp*.995;tlCheck();d.p=lp*1.005;tlCheck();const n1=sent.length;tlCheck();const n2=sent.length;d.p=p0;window.tgSend=t0;
+        const hx=(g.a+g.b)/2,hy=(g.ay+g.by)/2,hit=tlHit(hx,hy),miss=tlHit(hx,hy+60);
+        const rc=$('chart').getBoundingClientRect();$('chart').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:rc.left+hx,clientY:rc.top+hy}));const gone=!cfg.tls[s];
+        cfg.tls[s]=[L];$('tools').querySelector('[data-tl=clr]').click();const clr=!cfg.tls[s];if(keep)cfg.tls[s]=keep;save();
+        return (drawn&&mid&&slopeUp&&n1===1&&/вверх/.test(sent[0])&&n2===1&&hit===0&&miss===-1&&gone&&clr)||JSON.stringify({drawn,mid,slopeUp,n1,n2,hit,miss,gone,clr,g})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
