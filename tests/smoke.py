@@ -406,6 +406,15 @@ CASES = [
         const rc=$('chart').getBoundingClientRect();$('chart').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:rc.left+hx,clientY:rc.top+hy}));const gone=!cfg.tls[s];
         cfg.tls[s]=[L];$('tools').querySelector('[data-tl=clr]').click();const clr=!cfg.tls[s];if(keep)cfg.tls[s]=keep;save();
         return (drawn&&mid&&slopeUp&&n1===1&&/вверх/.test(sent[0])&&n2===1&&hit===0&&miss===-1&&gone&&clr)||JSON.stringify({drawn,mid,slopeUp,n1,n2,hit,miss,gone,clr,g})})()"""),
+    ('Автонаклонки: линия по 3+ касаниям, рисуется пунктиром, алерт при закрытии за ней', """(async()=>{const B=[];for(let x=0;x<200;x++){const base=100+x*.05,off2=Math.abs(Math.sin((x%40)/40*Math.PI))*3,lo=base+off2+.15+((x*7)%5)*.01,hi=lo+1.2;B.push([x,lo+.3,hi,lo,lo+.6])}
+        const L=atCalc(B,2),sup=L.find(x=>!x.hi),ok1=!!sup&&sup.t.length>=3&&sup.sl>0;
+        const N=[];for(let x=0;x<200;x++){const v=100+((x*37)%11)*.01;N.push([x,v,v+.02,v-.02,v])}const flat=atCalc(N,2).length===0;
+        setView('chart');const a0=cfg.alOn,t0=cfg.atOn;cfg.alOn=true;cfg.atOn=true;const d=D[sel],o=off(),tf0=TSEC[tf],T=lastT+o;
+        const keep=ATC.L,kk=ATC.k;ATC.k='lock';ATC.L=[{hi:false,t1:T-60*tf0,p1:d.p*.97,t2:T-10*tf0,p2:d.p*.99,n:3,tt:[T-60*tf0,T-35*tf0,T-10*tf0],s:sel}];await new Promise(r=>setTimeout(r,80));
+        const dash=[...document.querySelectorAll('#ov line')].some(e=>e.getAttribute('stroke-dasharray')==='7 4'),lbl=[...document.querySelectorAll('#ov text')].some(e=>e.textContent==='×3');
+        const sent=[],tg=window.tgSend,al=cfg.atAl;window.tgSend=h=>{sent.push(String(h));return Promise.resolve()};cfg.atAl=true;ATC.T=Object.keys(bars).map(Number).sort((a,b)=>a-b);const lb=ATC.T[ATC.T.length-2],bk2=bars[lb].slice();
+        const lp=tlAt(ATC.L[0],lb+o);bars[lb][3]=lp*.99;for(const k in ATS)delete ATS[k];atAlert();atAlert();const n=sent.length;bars[lb]=bk2;window.tgSend=tg;cfg.atAl=al;ATC.L=keep;ATC.k=kk;cfg.alOn=a0;cfg.atOn=t0;
+        return (ok1&&flat&&dash&&lbl&&n===1&&/вниз/.test(sent[0]))||JSON.stringify({ok1,flat,dash,lbl,n,L:L.map(x=>[x.hi,x.t])})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
