@@ -421,6 +421,16 @@ CASES = [
     ('Автонаклонки: новое касание (даже на свежей свече) продлевает линию до него', """(()=>{const B=[];for(let x=0;x<200;x++){const base=100+x*.05,off2=Math.abs(Math.sin((x%40)/40*Math.PI))*3,lo=base+off2+.15+((x*7)%5)*.01,hi=lo+1.2;B.push([x,lo+.3,hi,lo,lo+.6])}
         const n=B.length;for(let x=n-12;x<n;x++){const v=100+x*.05+1.5;B[x]=[x,v+.2,v+.5,v,v+.3]}const L0=atCalc(B,2).find(x=>!x.hi);if(!L0)return 'нет линии';const f=x=>L0.yi+L0.sl*(x-L0.i);B[n-2]=[n-2,f(n-2)+.4,f(n-2)+.6,f(n-2)+.02,f(n-2)+.3];
         const L1=atCalc(B,2).find(x=>!x.hi);return (L1&&L1.t[L1.t.length-1]===n-2&&L1.t.length===L0.t.length+1)||JSON.stringify({a:L0.t,b:L1&&L1.t})})()"""),
+    ('Призраки: разбор «где теряем» и фильтр сливающих групп', """(()=>{const keep={};GTD.forEach(g=>keep[g.id]={pos:GTS[g.id].pos,hist:GTS[g.id].hist});const gh={pos:GH.pos,hist:GH.hist},on=cfg.gtOn,fl=cfg.gtFlt;cfg.gtOn=true;cfg.gtFlt=true;
+        const s=Object.keys(D).find(x=>D[x].p&&gtCls(x)==='alt')||Object.keys(D)[0],cls=gtCls(s),now=Date.now();GTD.forEach(g=>{GTS[g.id].pos=[];GTS[g.id].hist=[]});GH.pos=[];GH.hist=[];
+        GTS.scalp.hist=Array.from({length:60},(_,i)=>({s,src:'imp',sd:1,dir:1,t:now-i*6e4-1e5,t1:now-i*6e4,r:-.3,ex:'стоп'}));GTS.be.hist=Array.from({length:50},(_,i)=>({s,src:'rb',sd:-1,dir:-1,t:now-i*6e4-1e5,t1:now-i*6e4,r:.4,ex:'тейк'}));
+        for(const k in GTF)delete GTF[k];gtAgg(true);let res={};try{
+        gtOpen('imp',s,1,'тест',60);res.blocked1=GTD.filter(g=>!g.inv&&!g.fixed&&!g.src).every(g=>!GTS[g.id].pos.length);res.contra=GTS.contra.pos.length===1;GTD.forEach(g=>GTS[g.id].pos=[]);
+        gtOpen('imp',s,1,'тест',60);res.blocked2=GTS.scalp.pos.length===0;GTD.forEach(g=>GTS[g.id].pos=[]);for(let i=0;i<3;i++){gtOpen('imp',s,1,'тест',60);if(i<2&&GTS.scalp.pos.length)res.early=false}res.scout=GTS.scalp.pos.length===1;GTD.forEach(g=>GTS[g.id].pos=[]);
+        gtOpen('rb',s,-1,'тест',60);res.good=GTS.robot.pos.length===1;GTD.forEach(g=>GTS[g.id].pos=[]);
+        const h=gtWhy();res.html=/🚫 не берём/.test(h)&&/✅ работает/.test(h)&&/-0\\.30%/.test(h);
+        cfg.gtFlt=false;gtOpen('imp',s,1,'тест',60);res.off=GTS.scalp.pos.length===1}finally{GTD.forEach(g=>{GTS[g.id].pos=keep[g.id].pos;GTS[g.id].hist=keep[g.id].hist});GH.pos=gh.pos;GH.hist=gh.hist;cfg.gtOn=on;cfg.gtFlt=fl;GTA.t=0}
+        return Object.values(res).every(Boolean)||JSON.stringify(res)})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
     ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
