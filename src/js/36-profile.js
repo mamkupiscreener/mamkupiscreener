@@ -33,7 +33,7 @@ function frameHTML(n,inner,S){if(n>100&&GFR[n])return gfHTML(n,inner,S);n=Math.m
  return `<span class="frm" style="width:${S}px;height:${S}px">${o}<span class="frin">${inner}</span></span>`}
 // --- учёт времени (только когда вкладка открыта и вы чем-то пользуетесь) ---
 ['mousemove','keydown','wheel','pointerdown'].forEach(ev=>addEventListener(ev,()=>{PF.lastIn=Date.now()},{passive:true}));
-function pfDayKey(){return new Date().toISOString().slice(0,10)}
+function pfDayKey(){const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}   // день по часам человека: по Гринвичу «сегодня» в Германии начиналось в час ночи
 setInterval(()=>{if(document.visibilityState!=='visible'||Date.now()-PF.lastIn>120000)return;const L0=pfLevel();PF.sec+=15;PF.unsent+=15;const dk=pfDayKey();if(PF.day!==dk){PF.day=dk;PF.daySec=0;PF.days=(PF.days||[]).concat(dk).slice(-60)}PF.daySec+=15;pfSave();
  const L1=pfLevel();if(L1>L0)pfLevelUp(L1);pfAchCheck();if(cfg.pfOpen)pfRender(true)},15000);
 function pfSnap(){const L=pfLevel();return {fr:frSel(L),ti:cfg.title&&cfg.title<=L?cfg.title:L,bn:cfg.banner&&cfg.banner<=L?cfg.banner:0,ach:Object.keys(PF.ach||{}),coins:(PF.coins||[]).length,streak:pfStreak(),st:pfSt()}}

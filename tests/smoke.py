@@ -736,6 +736,21 @@ CASES = [
     ('Эволюция турнира заменяет худшего', """(()=>{const now=Date.now(),mk=(id,r)=>{GTS[id].hist=[];for(let i=0;i<20;i++)GTS[id].hist.push({id:id+i,s:'BTCUSDT',src:'imp',dir:1,t:now-i*36e5-6e4,t1:now-i*36e5,r})};
         GTD.forEach(g=>{GTS[g.id].hist=[]});mk('sniper',.5);mk('scalp',-.4);mk('be',.1);const L0=GTE.log.length;gtEvolve(1);const g=GTD.find(x=>x.id==='scalp');const ok=GTE.log.length===L0+1&&/ v[0-9]/.test(g.n)&&GTS.scalp.hist.length===0;
         GTD.forEach(g=>{GTS[g.id].hist=[]});return ok||('имя '+g.n)})()"""),
+    ('Перевод часов: график загружается заново, время свечей верное', """(async()=>{setView('chart');const G=Date.prototype.getTimezoneOffset,w=ms=>new Promise(r=>setTimeout(r,ms));for(let i=0;i<30&&!lastT;i++)await w(100);
+        const o0=off(),u0=lastT+o0;try{Date.prototype.getTimezoneOffset=()=>o0/60+60;offChk();for(let i=0;i<40&&lastT+o0+3600!==u0;i++)await w(100);const r=[lastT+off()-u0,off()-o0,Object.keys(bars).length>100];return r.join()==='0,3600,true'||r.join()}finally{Date.prototype.getTimezoneOffset=G;offChk();for(let i=0;i<40&&lastT+o0!==u0;i++)await w(100)}})()"""),
+    ('Дневник призрака: дни календаря стоят под своими днями недели', """(()=>{const D0=Date,H=GH.hist,sv=[cfg.ghPer,cfg.ghJv],bad=[];try{GH.hist=[{id:'cal',s:'BTCUSDT',src:'imp',dir:1,t:D0.now()-9e5,t1:D0.now(),p:1,x:1.01,r:1,ex:'тейк',conf:60}];cfg.ghPer='all';
+        const M=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+        for(let k=0;k<7;k++){const sh=k*864e5;window.Date=class extends D0{constructor(...a){a.length?super(...a):super(D0.now()+sh)}static now(){return D0.now()+sh}};const d=document.createElement('div');for(const v of ['st','stat',1]){cfg.ghJv=v;d.innerHTML=ghJournal();if(d.querySelector('.ghcal'))break}
+          const C=[...d.querySelectorAll('.ghcd')],n=new Date();if(C.length!==35){bad.push('ячеек '+C.length);continue}C.forEach((c,i)=>{const m=c.title.split(':')[0].split(' '),mo=M.indexOf(m[1]);let y=n.getFullYear();if(mo-n.getMonth()>6)y--;if(n.getMonth()-mo>6)y++;if((new D0(y,mo,+m[0]).getDay()+6)%7!==i%7)bad.push(c.title+' в колонке '+(i%7+1))})}
+        return !bad.length||bad.slice(0,3).join('; ')}finally{window.Date=D0;GH.hist=H;cfg.ghPer=sv[0];cfg.ghJv=sv[1]}})()"""),
+    ('Под графиком: «CVD за час» не подписывает 4-часовую свечу, «До VWAP» — с начала суток', """(async()=>{setView('chart');const C=$('cinfo'),t0=tf,K=[KC.get(sel+'4h'),KC.get(sel+'5m')],V0=VWB[sel],day=Math.floor(Date.now()/864e5),D0=day*864e5,p=D[sel].p,rd=()=>{ciRender(1);const o={};C.querySelectorAll('small').forEach(e=>o[e.textContent]=(e.nextElementSibling||{}).textContent);return o};
+        try{const mk=(st,n,f)=>Array.from({length:n},(_,i)=>[f+i*st,p,p,p,p,10,1000]);tf='4h';KC.set(sel+'4h',{k:mk(144e5,3,D0-288e5),at:Date.now()});const a=rd();tf='5m';const f=D0+36e5;KC.set(sel+'5m',{k:mk(3e5,12,f),at:Date.now()});
+          VWB[sel]={day,to:f,k:[]};const b=rd();VWB[sel]={day,to:f,k:mk(3e5,12,D0).map(x=>[x[0],p*2,p*2,p*2,p*2,10])};const c=rd();const r=['CVD свечи 4h' in a,'CVD за час' in a,'CVD за час' in b,'До VWAP' in b,c['До VWAP']];return r.join()==='true,false,true,false,-33.3%'||r.join()}
+        finally{tf=t0;VWB[sel]=V0;K[0]?KC.set(sel+'4h',K[0]):KC.delete(sel+'4h');K[1]?KC.set(sel+'5m',K[1]):KC.delete(sel+'5m');ciRender(1)}})()"""),
+    ('Памп: минус показан минусом, а не «+-0.3%»', """(async()=>{const s=sel,A=[tgSend,toast,cfg.pmAl,cfg.pmTg,cfg.pmWho,PM[s],PMS[s],cfg.pmCards,cfg.btcF,cfg.ghOff],out=[];try{tgSend=h=>{out.push(String(h));return Promise.resolve()};toast=h=>out.push(String(h));cfg.pmAl=60;cfg.pmTg=true;cfg.pmWho=false;cfg.btcF='mark';cfg.ghOff=true;delete PMAL[s];
+        const o={s,st:'acc',sc:80,c15:-.3,c1:1,c4:2,rv:4,buy:60,oi:3,t0:Date.now(),seen:Date.now(),p:90,spark:[1,2,3],where:{lead:Object.keys(PMEX)[0],share:50,first:null,rows:[]}};pmAlert(o,D[s]);PM[s]=o;PMS[s]={p:100,t:Date.now()-6e5};for(const c of [true,false]){cfg.pmCards=c;pmOpen=s;cfg.pmF='all';setView('pump');pmRender(1);out.push($('pmv').querySelector('.abl').textContent)}
+        const T=out.join(' ¦ ');return /\\+\\s*[-−]/.test(T)?T.slice(0,300):(/−0\\.3%/.test(T)&&/-10(\\.0)?%/.test(T)&&/Набирают на/.test(T)&&!/Толкают на/.test(out.slice(0,2).join()))||T.slice(0,400)}
+        finally{[tgSend,toast,cfg.pmAl,cfg.pmTg,cfg.pmWho]=A;A[5]?PM[s]=A[5]:delete PM[s];A[6]?PMS[s]=A[6]:delete PMS[s];cfg.pmCards=A[7];cfg.btcF=A[8];cfg.ghOff=A[9];delete PMAL[s];pmOpen='';setView('chart')}})()"""),
     ('Арбитраж: цены без хвостов и без записи 1.2e-7', "(()=>{const r=[abNum(98.80987999999999),abNum(1.2e-7),abNum('0.00001234'),abNum(65000.1),abNum(0),abPx({mu:1000},.0123)];return r.join()==='98.80988,0.00000012,0.00001234,65000.1,0,0.0000123'||r.join()})()"),
     ('Арбитраж: кривые цены и вечный спред отсекаются', """(()=>{const now=Date.now(),q=(a,b)=>({a,b}),mk=(bu,se,sp,age)=>({s:'SOLUSDT',sp,age,bu:{x:q(bu,bu*.999)},se:{x:q(se*1.001,se)},L:[{x:q(100,99.98)},{x:q(100.02,100)},{x:q(bu,bu*.999)},{x:q(se*1.001,se)}]});
         GH.ah=[];const good=ghArbSane(mk(99.6,100.3,.7,60000),now),bigsp=ghArbSane(mk(80,100,25,60000),now),old=ghArbSane(mk(99.6,100.3,.7,40*6e4),now);
@@ -1011,7 +1026,12 @@ async def mouse_ruler(pg):
         await pg.wait_for_timeout(400)
         cdp = await pg.context.new_cdp_session(pg)
         box = lambda q: pg.evaluate(f"(()=>{{const e=document.querySelector('{q}');if(!e)return null;const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}})()")
-        rng = lambda: pg.evaluate("(()=>{const r=chart.timeScale().getVisibleLogicalRange();return [r.from,r.to].map(v=>+v.toFixed(2)).join()})()")
+        rng = lambda: pg.evaluate("(()=>{const r=chart.timeScale().getVisibleLogicalRange();return [r.from,r.to].map(v=>+v.toFixed(2)).join()+'/'+cs.data().length})()")
+
+        def moved(a, b):
+            # пока держим кнопку, могла закрыться свеча или догрузиться история: сдвиг ровно на новые свечи — это не «уехал»
+            (p, n), (q, m) = a.split('/'), b.split('/'); d = int(m) - int(n)
+            return not any(all(abs(float(u) + k - float(v)) < .02 for u, v in zip(p.split(','), q.split(','))) for k in (0, d))
 
         async def pull(x, y, btn, see, name, wheel=False):
             """зажать, повести, посмотреть линейку, отпустить, посмотреть, что её нет"""
@@ -1022,7 +1042,8 @@ async def mouse_ruler(pg):
                 await pg.wait_for_timeout(300)
             await pg.wait_for_timeout(100); on = await pg.evaluate(see); r1 = await rng(); await pg.mouse.up(button=btn); await pg.wait_for_timeout(100); off = await pg.evaluate(see)
             if not on: bad.append(name + ': линейки нет')
-            if r1 != r0 or await rng() != r0: bad.append(name + f': график уехал {r0} → {r1}')
+            r2 = await rng()
+            if moved(r0, r1) or moved(r0, r2): bad.append(name + f': график уехал {r0} → {r1} → {r2}')
             return off
         M = "/свеч\\. ·/.test($('ov').innerHTML)"; free = "(()=>{const h=chart.options().handleScroll;return h===true||h.pressedMouseMove})()"
         b = await box('#chart'); x, y = b[0] + b[2] * .45, b[1] + b[3] * .4

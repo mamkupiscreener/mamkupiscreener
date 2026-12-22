@@ -1,7 +1,7 @@
 // ===== Дневник призрака (как трейдинг-журнал): статистика, кривая, календарь, разбивки
 function ghJournal(){const per=cfg.ghPer||'30',now=Date.now(),day0=new Date();day0.setHours(0,0,0,0);
  const from=per==='today'?+day0:per==='all'?0:now-(+per)*864e5,L=GH.hist.filter(x=>x.t1>=from).slice().sort((a,b)=>a.t1-b.t1);
- const $u=x=>x.r/100*(x.sz||ghSZ()),money=v=>(v>=0?'+':'−')+'$'+Math.abs(v).toFixed(2),cls=v=>v>=0?'up':'dn';
+ const $u=x=>x.r/100*(x.sz||ghSZ()),money=v=>(Math.abs(v)<.005?'':v>0?'+':'−')+'$'+Math.abs(v).toFixed(2),cls=v=>v>=0?'up':'dn';
  const jv=cfg.ghJv||'tbl',head=`<div class="ghj-per">${[['today','Сегодня'],['7','7 дней'],['30','30 дней'],['all','Всё время']].map(([k,n])=>`<button class="${per===k?'on':''}" data-ghper="${k}">${n}</button>`).join('')}<span class="ghj-sp"></span>${[['tbl','☰ Сделки'],['st','📊 Статистика']].map(([k,n])=>`<button class="${jv===k?'on':''}" data-ghjv="${k}">${n}</button>`).join('')}</div>`;
  if(!L.length)return head+'<div class="emp">За этот период сделок нет.</div>';
  if(jv==='tbl')return head+ghTable(L);
@@ -10,14 +10,14 @@ function ghJournal(){const per=cfg.ghPer||'30',now=Date.now(),day0=new Date();da
  const pf=sumL?sumW/-sumL:Infinity,avgW=W.length?sumW/W.length:0,avgL=Ls.length?sumL/Ls.length:0,best=Math.max(...L.map($u)),worst=Math.min(...L.map($u)),dur=L.reduce((a,x)=>a+(x.t1-x.t),0)/L.length/6e4;
  let sw=0,sl=0,mw=0,ml=0;for(const x of L){if(x.r>0){sw++;sl=0}else{sl++;sw=0}mw=Math.max(mw,sw);ml=Math.max(ml,sl)}
  const kpi=(n,v,s,c='')=>`<div class="ghk"><span>${n}</span><b class="${c}">${v}</b>${s?`<i>${s}</i>`:''}</div>`;
- const K=kpi('Итог',money(tot),`${nP(L.length,'сделка','сделки','сделок')}`,cls(tot))+kpi('В плюс',Math.round(W.length/L.length*100)+'%',`${W.length} из ${L.length}`)+kpi('Профит-фактор',isFinite(pf)?pf.toFixed(2):'∞','прибыль / убыток',pf>=1?'up':'dn')+kpi('Средняя прибыль',money(avgW),'',W.length?'up':'')+kpi('Средний убыток',money(avgL),'','dn')+kpi('Ожидание',money(tot/L.length),'на сделку',cls(tot))+kpi('Макс. просадка',money(dd),'',dd<0?'dn':'')+kpi('Лучшая / худшая',`${money(best)} / ${money(worst)}`,'')+kpi('Среднее время',dur<60?Math.round(dur)+' мин':(dur/60).toFixed(1)+' ч','в сделке')+kpi('Серии',`${mw} / ${ml}`,'плюсовых / минусовых подряд');
+ const K=kpi('Итог',money(tot),`${nP(L.length,'сделка','сделки','сделок')}`,cls(tot))+kpi('В плюс',Math.round(W.length/L.length*100)+'%',`${W.length} из ${L.length}`)+kpi('Профит-фактор',isFinite(pf)?pf.toFixed(2):'∞','прибыль / убыток',pf>=1?'up':'dn')+kpi('Средняя прибыль',W.length?money(avgW):'–','',W.length?'up':'')+kpi('Средний убыток',Ls.length?money(avgL):'–','',Ls.length?'dn':'')+kpi('Ожидание',money(tot/L.length),'на сделку',cls(tot))+kpi('Макс. просадка',money(dd),'',dd<0?'dn':'')+kpi('Лучшая / худшая',`${money(best)} / ${money(worst)}`,'')+kpi('Среднее время',dur<60?Math.round(dur)+' мин':(dur/60).toFixed(1)+' ч','в сделке')+kpi('Серии',`${mw} / ${ml}`,'плюсовых / минусовых подряд');
  // кривая
  const Wd=760,Hd=170,mn=Math.min(0,...curve),mx=Math.max(0,...curve),Y=v=>10+(mx-v)/((mx-mn)||1)*(Hd-20),X=i=>i/(Math.max(1,curve.length-1))*Wd;
  const path=curve.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
  const svg=`<svg viewBox="0 0 ${Wd} ${Hd}" preserveAspectRatio="none" class="ghcv"><line x1="0" x2="${Wd}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--l)" stroke-dasharray="4 4"/><path d="${path} L ${Wd} ${Y(0)} L 0 ${Y(0)} Z" fill="${tot>=0?'rgba(79,209,139,.12)':'rgba(240,97,109,.12)'}"/><path d="${path}" fill="none" stroke="${tot>=0?'#4fd18b':'#f0616d'}" stroke-width="2"/></svg>`;
- // календарь: 5 недель
+ // календарь: 5 недель, первая ячейка — понедельник, чтобы дни стояли под своими подписями
  const byDay={};for(const x of GH.hist){const d=new Date(x.t1);d.setHours(0,0,0,0);const k=+d;(byDay[k]||(byDay[k]={v:0,n:0})).v+=$u(x);byDay[k].n++}
- const st=new Date(day0);st.setDate(st.getDate()-34-((st.getDay()+6)%7)+((day0.getDay()+6)%7));const mxd=Math.max(1,...Object.values(byDay).map(o=>Math.abs(o.v)));let cal='';
+ const st=new Date(day0);st.setDate(st.getDate()-28-(st.getDay()+6)%7);const mxd=Math.max(1,...Object.values(byDay).map(o=>Math.abs(o.v)));let cal='';
  for(let i=0;i<35;i++){const d=new Date(st);d.setDate(st.getDate()+i);const o=byDay[+d],a=o?Math.min(1,.25+Math.abs(o.v)/mxd*.75):0,fut=+d>+day0;cal+=`<div class="ghcd${fut?' fut':''}" title="${d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'})}${o?`: ${money(o.v)}, ${nP(o.n,'сделка','сделки','сделок')}`:': сделок нет'}" style="${o?`background:${o.v>=0?`rgba(79,209,139,${a})`:`rgba(240,97,109,${a})`}`:''}"><span>${d.getDate()}</span>${o?`<b>${o.v>=0?'+':'−'}${Math.abs(o.v)>=100?Math.round(Math.abs(o.v)):Math.abs(o.v).toFixed(1)}</b>`:''}</div>`}
  // разбивки
  const grp=(f,nm,sort)=>{const G={};for(const x of L){const k=f(x);if(k==null)continue;(G[k]||(G[k]=[])).push(x)}let rows=Object.entries(G).map(([k,a])=>{const v=a.reduce((s,x)=>s+$u(x),0);return {k,n:a.length,v,w:a.filter(x=>x.r>0).length/a.length*100}});rows.sort(sort||((a,b)=>b.v-a.v));
