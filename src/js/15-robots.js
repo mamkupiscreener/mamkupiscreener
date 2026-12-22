@@ -22,7 +22,7 @@ function rbFlowChk(ex,s,F,e){const N=RBFW*3,a0=e-N+1;if(a0<=F.k0)return;const W=
  let n=0,q=0;const H=[];for(let i=a0;i<=e;i++){const b=F.m[i],z=b&&b[side];if(!z||!z[2])continue;n+=z[2];q+=z[1];H.push({t:i*1e4+5e3,p:z[0]/z[1],u:z[0]})}if(n<N)return;
  rbHit({ex,s,type:ty,side,flow:true,q:q/n,p:H[H.length-1].p,usd:v/n,iv:N*10/n,cv:0,n,share,dom,p30:v/RBFW,key:'flow',hist:H})}
 const rbFlT=x=>`$${fm(x.p30)} за 30 с, ${Math.round(x.share*100)}% ленты`;
-function rbOrder(ex,s,o,c){try{prAdd(ex,s,o)}catch(e){erq(e)}rbFlow(ex,s,o,c);const usd=o.pq;if(usd<cfg.rbMin)return;const q=+o.q.toPrecision(8),pr=o.pq/o.q,tol=(cfg.rbTol||0)/100,L=c.cl||(c.cl={BUY:[],SELL:[]}),A=L[o.side];
+function rbOrder(ex,s,o,c){try{prAdd(ex,s,o)}catch(e){erq(e)}rbFlow(ex,s,o,c);rbSeen(ex,s,o);const usd=o.pq;if(usd<cfg.rbMin)return;const q=+o.q.toPrecision(8),pr=o.pq/o.q,tol=(cfg.rbTol||0)/100,L=c.cl||(c.cl={BUY:[],SELL:[]}),A=L[o.side];
  rbClock(ex,s,o,c,q,pr,tol);
  let b=null,bd=1e9;for(const g of A){const dv=Math.abs(q/g.q-1);if(dv<=tol+1e-9&&dv<bd){bd=dv;b=g}}
  if(!b){if(A.length>300){const cut=o.T-300000;L[o.side]=A.filter(g=>g.t[g.t.length-1]>=cut);if(L[o.side].length>300)return}b={q,qs:[],t:[],ps:[]};L[o.side].push(b)}
@@ -98,7 +98,7 @@ function rbList(){const hv=rbHv();return Object.values(D).filter(okS).filter(d=>
 function rbStop(){for(const k in rbWs){const w=rbWs[k];if(w){w.onclose=null;clearInterval(w._pi);try{w.close()}catch(e){erq(e)}}delete rbWs[k]}for(const k in RBX)rbSt[k]=''}
 function rbStart(force){const L=cfg.rbOn?rbList():[],RX=eco()?cfg.rbEx.filter(k=>k==='bin'):cfg.rbEx,key=L.join()+'|'+RX.join()+(eco()?'|eco':'');if(!force&&key===rbKey)return;rbKey=key;rbSyms=L;rbStop();if(!L.length)return;
  const FN={bin:rbBin,byb:rbByb,okx:rbOkx,bgt:rbBgt,gat:rbGat,mexc:rbMexc,bgx:rbBgx,hl:rbHl,ast:rbAst};if(cfg.rbMkt.includes('fut'))RX.forEach(k=>{try{FN[k]&&FN[k]()}catch(e){rbSt[k]='err'}});if(cfg.rbMkt.includes('spot')&&!eco())RX.filter(k=>RBSP[k]).forEach(k=>{try{rbSpot(k)}catch(e){rbSt[k+'.s']='err'}});rbRender()}
-function rbOpen(name,url,on,onopen){const w=new WebSocket(url);rbWs[name]=w;w.onmessage=e=>{w._got=1;try{on(e.data)}catch(_){erq(_)}};w.onopen=()=>{if(onopen)onopen(w)};w.onclose=e=>{clearInterval(w._pi);if(rbWs[name]===w){delete rbWs[name];setTimeout(()=>{if(cfg.rbOn&&!rbWs[name])rbRe(name)},wsBack('rb'+name,5000,e))}};return w}
+function rbOpen(name,url,on,onopen){const w=new WebSocket(url);rbWs[name]=w;w.onmessage=e=>{w._got=1;try{on(e.data)}catch(_){erq(_)}};w.onopen=()=>{w._op=Date.now();if(onopen)onopen(w)};w.onclose=e=>{clearInterval(w._pi);if(rbWs[name]===w){delete rbWs[name];setTimeout(()=>{if(cfg.rbOn&&!rbWs[name])rbRe(name)},wsBack('rb'+name,5000,e))}};return w}
 /* оборвался один поток роботов — переподключаем только его биржу (раньше перезапускались все девять бирж и оба потока Binance) */
 function rbRe(name){const sp=name[0]==='s'&&!!RBSP[name.slice(1)],k=sp?name.slice(1):({bint:'bin',bind:'bin',astt:'ast',astd:'ast'})[name]||name;
  if(!rbSyms.length||!cfg.rbEx.includes(k)||!cfg.rbMkt.includes(sp?'spot':'fut')||(eco()&&(sp||k!=='bin')))return;
@@ -174,8 +174,20 @@ const rbAct=x=>Date.now()-x.last<Math.max(30000,(x.iv||0)*4000);
 // доля робота в объёме монеты и активность по минутам
 const rbShare=x=>{const d=D[x.s];if(!d||!d.vol||!x.vol)return null;const mins=Math.max(1,(x.last-x.first)/6e4);return x.vol/mins/(d.vol/1440)*100};
 function rbSpark(x){const now=Date.now(),b=new Array(10).fill(0);(x.tr||[]).forEach(e=>{const i=9-Math.floor((now-e.t)/6e4);if(i>=0&&i<10)b[i]+=e.u||1});const mx=Math.max(...b);if(!mx)return '';return `<svg class="rbsp" viewBox="0 0 40 12" title="Активность за 10 минут">${b.map((v,i)=>`<rect x="${i*4}" y="${12-Math.max(1,v/mx*12)}" width="3" height="${Math.max(1,v/mx*12)}" rx="1"/>`).join('')}</svg>`}
-// робот остановился — оповещение
-setInterval(()=>{if(!cfg.rbStopAl||typeof RB==='undefined')return;RB.forEach(x=>{if(x.al===1&&!x.stopped&&!rbAct(x)&&rbwAl(x)){x.stopped=1;const t=`🤖 Робот остановился: ${rbTn(x)} ${x.s.replace('USDT','')} · ${rbExN(x.ex)} · набрал $${fm(x.vol||x.usd)} за ${rbDur(x.last-x.first)}`;toast(t,x.s,12000);arch('rb',x.s,t);if(cfg.rbTg)tgSend(t,0,null,'rb')}})},10000);
+// ===== РОБОТ ОСТАНОВИЛСЯ. Ждём от его ПОСЛЕДНЕЙ заявки в ленте столько, сколько он в среднем делал между заявками, с запасом в половину паузы и не меньше cfg.rbStopMn секунд (по умолчанию 60; 0 — ровно средняя пауза).
+// На 51 монето-дне лент ровно одна средняя пауза ошибалась в 50–75% случаев: робот бьёт сериями и через минуту-другую продолжает
+function rbSeen(ex,s,o){for(const x of RB.values()){if(!x.al||x.stopped||x.flow||x.ex!==ex||x.s!==s||x.side!==o.side||(x.type!=='buyer'&&x.type!=='seller'&&x.type!=='clock')||Math.abs(o.q/x.q-1)>Math.max(.02,(cfg.rbTol||0)/100))continue;
+ if(x.type==='clock'){const d=Math.abs((o.T%6e4)/1e3-x.sec);if(Math.min(d,60-d)>2.5)continue}
+ if(!x.pz){x.pz=rbPz(x);x.pt=x.tr.length?x.tr[x.tr.length-1].t:o.T}if(o.T>x.pt){x.pz.push(o.T-x.pt);if(x.pz.length>60)x.pz.shift();x.pt=o.T}x.sa=Date.now()}}
+function rbPz(x){const a=[],t=x.tr||[];for(let i=Math.max(1,t.length-60);i<t.length;i++)a.push(t[i].t-t[i-1].t);return a}
+// средняя пауза робота, мс
+function rbAvg(x){const a=x.pz||rbPz(x);return a.length?a.reduce((q,w)=>q+w,0)/a.length:Math.max(0,x.last-x.first)/Math.max(1,(x.n||2)-1)}
+function rbWait(x){const a=rbAvg(x),m=cfg.rbStopMn==null?60:+cfg.rbStopMn;return m?Math.max(m*1e3,a*1.5):Math.max(1e3,a)}
+// связь с лентой биржи: нет связи — тишина ничего не значит, после переподключения отсчёт начинается заново
+function rbLink(ex){const k=String(ex).split('.')[0],n=rbIsSp(ex)?'s'+k:({bin:'bint',ast:'astt'})[k]||k,w=rbWs[n];return w&&w.readyState===1?w._op||1:0}
+function rbStopTick(){if(!cfg.rbStopAl)return;const now=Date.now();RB.forEach(x=>{if(x.al!==1||x.stopped||!rbwAl(x))return;const up=rbLink(x.ex);if(!up||!rbSyms.includes(x.s))return;const la=Math.max(x.last,x.sa||0),w=rbWait(x);if(now-Math.max(la,up)<=w)return;x.stopped=1;
+ const a=rbAvg(x)/1e3,v=x.side==='BUY'?'покупал':'продавал',sec=z=>z<10?z.toFixed(1):Math.round(z),t=`🤖 Робот остановился: ${rbTn(x)} ${x.s.replace('USDT','')} · ${rbExN(x.ex)} · набрал $${fm(x.vol||x.usd)} за ${rbDur(la-x.first)}${x.type==='buyer'||x.type==='seller'||x.type==='clock'?x.flow?` · тишина ${rbDur(now-la)}`:` · ${v} в среднем раз в ${sec(a)} с, молчит ${rbDur(now-la)}`:''}`;toast(t,x.s,12000);arch('rb',x.s,t);if(cfg.rbTg)tgSend(t,0,null,'rb')})}
+setInterval(()=>{try{rbStopTick()}catch(e){erq(e)}},2000);
 const rbDur=ms=>{const s=Math.round(ms/1000);return s<60?s+' с':s<3600?Math.floor(s/60)+' мин':Math.floor(s/3600)+' ч '+Math.floor(s%3600/60)+' мин'};
 const rbPm=s=>{try{const o=PM[s];if(o&&(o.st==='run'||o.st==='sq'))return 3;if(o&&o.st==='acc')return 2;if(PMS[s]&&D[s]&&D[s].p>PMS[s].p)return 1}catch(e){erq(e)}return 0},rbPmB=s=>{const v=rbPm(s);return v>=3?' <span class="rbpm" title="Монета пампится">🚀</span>':v===2?' <span class="rbpm" title="В монете набирают позицию">🧲</span>':v===1?' <span class="rbpm" title="Был памп — монета выше старта">↗</span>':''};
 // кому звенеть: по каждому виду — от какой уверенности (0 — без отдельного порога). Раньше это задавали окна с 🔔 на старой вкладке; переносим их выбор как был
