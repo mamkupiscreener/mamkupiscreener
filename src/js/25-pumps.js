@@ -35,7 +35,9 @@ async function pmK(k,c){const N=40,sp=k.endsWith('.s'),x=k.split('.')[0];let a=[
  else if(x==='bgx')a=(await jx(`https://open-api.bingx.com/openApi/swap/v3/quote/klines?symbol=${c}-USDT&interval=1m&limit=${N}`)).data.map(z=>[+z.time,+z.close,+z.volume*+z.close]);
  return a.filter(z=>z[1]>0&&isFinite(z[2])).sort((p,q)=>p[0]-q[0])}
 async function pmWhere(o){const c=o.s.replace(/USDT$/,'');const R=[];
- await Promise.all(Object.keys(PMEX).map(async k=>{try{const a=await pmK(k,c);if(a.length<25)return;const n=a.length,b=pmMed(a.slice(0,n-15).map(z=>z[2])),rec=a.slice(n-15).reduce((s,z)=>s+z[2],0),ref=a[n-16][1],mv=(a[n-1][1]/ref-1)*100;
+ // 1000PEPE на OKX, Gate, Bitget и споте называется PEPE, 1000SHIB на Bybit — SHIB1000: не нашли под одним именем — пробуем второе
+ const c2=c.replace(/^1000(?=[A-Z])/,''),N2=k=>k==='byb'?[byN(o.s).replace(/USDT$/,'')]:c2===c||k==='bin'||k==='ast'?[c]:k==='bgt'||k==='mexc'||k==='bgx'?[c,c2]:[c2];
+ await Promise.all(Object.keys(PMEX).map(async k=>{try{let a=[];for(const q of N2(k)){try{a=await pmK(k,q)}catch(e){a=[]}if(a.length>=25)break}if(a.length<25)return;const n=a.length,b=pmMed(a.slice(0,n-15).map(z=>z[2])),rec=a.slice(n-15).reduce((s,z)=>s+z[2],0),ref=a[n-16][1],mv=(a[n-1][1]/ref-1)*100;
   let t0=null;const thr=Math.max(.5,Math.min(1.5,mv/2));for(let i=n-15;i<n;i++)if((a[i][1]/ref-1)*100>=thr){t0=a[i][0];break}
   R.push({k,mult:b>0?rec/(b*15):null,add:Math.max(0,rec-b*15),vol:rec,mv,t0})}catch(e){erq(e)}}));
  if(!R.length)return null;const tot=R.reduce((s,r)=>s+r.add,0)||1;R.forEach(r=>r.share=r.add/tot*100);R.sort((p,q)=>q.add-p.add);

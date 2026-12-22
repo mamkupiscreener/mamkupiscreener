@@ -9,8 +9,10 @@ const rbCnt={},rbRate={};setInterval(()=>{for(const k in rbCnt){rbRate[k]=rbCnt[
 const rbMul=(s,p)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,m=!/^1(000|M)/.test(s)?1:r>100?1000:r<.02?.001:r<.3?.1:1;return Math.abs(r/m-1)>.35?0:m};
 // как монета Binance называется на Bybit и Bitget, если иначе
 const BYN={'1000SHIBUSDT':'SHIB1000USDT','1000SATSUSDT':'10000SATSUSDT','1000CHEEMSUSDT':'1000000CHEEMSUSDT','1000WHYUSDT':'10000WHYUSDT','1MBABYDOGEUSDT':'1000000BABYDOGEUSDT'},byN=s=>BYN[s]||s;
+// MEXC и Bitget присылают пачку сделок от новых к старым. Без разворота соседние заявки одной стороны склеивались в одну большую, и робот на MEXC получал чужой размер
+const oldFirst=(a,t)=>a.length>1&&+a[0][t]>+a[a.length-1][t]?a.slice().reverse():a;
 function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p);if(!m)return;if(m!==1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());const A=bk&&bk.up&&bk.up.p.get(p);if(A)for(const u of A)if(u.side!==side&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});rbIce(ex,s,side,p,q);
- if(c.cur&&c.cur.side===side&&T-c.cur.T<=5){c.cur.q+=q;c.cur.pq+=p*q;c.cur.at=Date.now();return}
+ if(c.cur&&c.cur.side===side&&Math.abs(T-c.cur.T)<=5){c.cur.q+=q;c.cur.pq+=p*q;c.cur.at=Date.now();return}
  if(c.cur)rbOrder(ex,s,c.cur,c);c.cur={side,T,q,pq:p*q,at:Date.now()}}
 setInterval(()=>{const n=Date.now();for(const k in rbTr){const c=rbTr[k];if(c.cur&&n-c.cur.at>80){const [ex,s]=k.split('|');rbOrder(ex,s,c.cur,c);c.cur=null}}},100);
 // ПОТОК — покупашка/продавашка, которая бьёт по рынку мелкими заявками РАЗНОГО размера почти без пауз (SKYAI 22.12: заявки по $100–170).
@@ -138,7 +140,7 @@ async function rbOkx(){rbSt.okx='…';await psCt('okx');if(!Object.keys(okCt).le
   w=>{for(let i=0;i<args.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:args.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
 const rbBase=s=>s.replace(/USDT$/,''),rbB2=s=>rbBase(s).replace(/^1000/,'');
 function rbBgt(){const mp={};rbSyms.forEach(s=>{mp[s]=s;const b=rbB2(s)+'USDT';if(!mp[b])mp[b]=s});const ss=Object.keys(mp);/* PEPE, SHIB, FLOKI там без «1000», а BONK и SATS — с ним; незнакомое имя Bitget просто пропускает */rbSt.bgt='…';rbOpen('bgt','wss://ws.bitget.com/v2/ws/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;const s=mp[m.arg.instId];if(!s)return;
-  if(m.arg.channel==='trade')m.data.forEach(t=>rbTrade('bgt',s,t.side==='buy'?'BUY':'SELL',+t.price,+t.size,+t.ts));
+  if(m.arg.channel==='trade')oldFirst(m.data,'ts').forEach(t=>rbTrade('bgt',s,t.side==='buy'?'BUY':'SELL',+t.price,+t.size,+t.ts));
   else{const x=m.data[0];if(x)rbBook('bgt',s,x.bids.map(v=>[+v[0],+v[1]]),x.asks.map(v=>[+v[0],+v[1]]))}},
  w=>{const a=[];ss.forEach(s=>a.push({instType:'USDT-FUTURES',channel:'trade',instId:s},{instType:'USDT-FUTURES',channel:'books15',instId:s}));for(let i=0;i<a.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:a.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
 const gtCt={},mxCt={};
@@ -151,13 +153,13 @@ async function rbGat(){rbSt.gat='…';await psCt('gat');if(!Object.keys(gtCt).le
 async function rbMexc(){rbSt.mexc='…';await psCt('mexc');if(!Object.keys(mxCt).length)return rbFail('mexc');
  const map={};rbSyms.forEach(s=>{const c=[rbBase(s)+'_USDT',rbB2(s)+'_USDT'].find(x=>mxCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
  rbOpen('mexc','wss://contract.mexc.com/edge',d=>{const m=JSON.parse(d);const s=map[m.symbol],ct=mxCt[m.symbol];if(!s||!ct)return;
-  if(m.channel==='push.deal'){const a=Array.isArray(m.data)?m.data:[m.data];a.forEach(t=>t&&rbTrade('mexc',s,t.T===1?'BUY':'SELL',+t.p,+(t.v*ct).toPrecision(10),+t.t))}
+  if(m.channel==='push.deal'){const a=Array.isArray(m.data)?m.data:[m.data];oldFirst(a.filter(Boolean),'t').forEach(t=>rbTrade('mexc',s,t.T===1?'BUY':'SELL',+t.p,+(t.v*ct).toPrecision(10),+t.t))}
   else if(m.channel==='push.depth.full'&&m.data)rbBook('mexc',s,(m.data.bids||[]).map(v=>[+v[0],+(v[1]*ct).toPrecision(10)]),(m.data.asks||[]).map(v=>[+v[0],+(v[1]*ct).toPrecision(10)]))},
   w=>{cs.forEach(c=>{w.send(JSON.stringify({method:'sub.deal',param:{symbol:c}}));w.send(JSON.stringify({method:'sub.depth.full',param:{symbol:c,limit:20}}))});w._pi=setInterval(()=>{try{w.send('{"method":"ping"}')}catch(e){erq(e)}},15000)})}
 async function gunz(b){const st=new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'));return await new Response(st).text()}
 function rbBgx(){if(!window.DecompressionStream){rbSt.bgx='err';return}rbSt.bgx='…';const map={};rbSyms.forEach(s=>map[rbBase(s)+'-USDT']=s);
  const w=rbOpen('bgx','wss://open-api-swap.bingx.com/swap-market',async d=>{const t=typeof d==='string'?d:await gunz(d);if(t==='Ping'){try{w.send('Pong')}catch(e){erq(e)}return}const m=JSON.parse(t);if(!m.dataType||!m.data)return;const [sym,ch]=m.dataType.split('@'),s=map[sym];if(!s)return;
-  if(ch==='trade')(Array.isArray(m.data)?m.data:[m.data]).forEach(x=>rbTrade('bgx',s,x.m?'SELL':'BUY',+x.p,+x.q,+x.T));
+  if(ch==='trade')oldFirst(Array.isArray(m.data)?m.data:[m.data],'T').forEach(x=>rbTrade('bgx',s,x.m?'SELL':'BUY',+x.p,+x.q,+x.T));
   else if(ch.startsWith('depth'))rbBook('bgx',s,(m.data.bids||[]).map(v=>[+v[0],+v[1]]),(m.data.asks||[]).map(v=>[+v[0],+v[1]]))},
   w=>{Object.keys(map).forEach((c,i)=>{w.send(JSON.stringify({id:'t'+i,reqType:'sub',dataType:c+'@trade'}));w.send(JSON.stringify({id:'d'+i,reqType:'sub',dataType:c+'@depth20@500ms'}))})})}
 async function rbHl(){rbSt.hl='…';await psCt('hl');if(!hlSy.size)return rbFail('hl');const map={};rbSyms.forEach(s=>{map[rbBase(s)]=s;map[rbB2(s)]=s;if(rbBase(s)!==rbB2(s))map['k'+rbB2(s)]=s});const coins=[...new Set(rbSyms.map(s=>rbBase(s).startsWith('1000')?'k'+rbB2(s):rbBase(s)))].filter(c=>hlSy.has(c));if(!coins.length){rbSt.hl='нет монет';return}
@@ -180,7 +182,7 @@ function rbSpot(k){const ex=k+'.s',map={};rbSyms.forEach(s=>{map[rbB2(s)+'USDT']
    if(m.arg.channel==='trades')m.data.forEach(t=>rbTrade(ex,s,t.side==='buy'?'BUY':'SELL',+t.px,+t.sz,+t.ts));else{const x=m.data[0];if(x)rbBook(ex,s,x.bids.map(v=>[+v[0],+v[1]]),x.asks.map(v=>[+v[0],+v[1]]))}},
   w=>{const a=[];Object.keys(im).forEach(i=>a.push({channel:'trades',instId:i},{channel:'books5',instId:i}));for(let i=0;i<a.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:a.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
  else if(k==='bgt'){rbOpen('sbgt','wss://ws.bitget.com/v2/ws/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;const s=map[m.arg.instId];if(!s)return;
-   if(m.arg.channel==='trade')m.data.forEach(t=>rbTrade(ex,s,t.side==='buy'?'BUY':'SELL',+t.price,+t.size,+t.ts));else{const x=m.data[0];if(x)rbBook(ex,s,x.bids.map(v=>[+v[0],+v[1]]),x.asks.map(v=>[+v[0],+v[1]]))}},
+   if(m.arg.channel==='trade')oldFirst(m.data,'ts').forEach(t=>rbTrade(ex,s,t.side==='buy'?'BUY':'SELL',+t.price,+t.size,+t.ts));else{const x=m.data[0];if(x)rbBook(ex,s,x.bids.map(v=>[+v[0],+v[1]]),x.asks.map(v=>[+v[0],+v[1]]))}},
   w=>{const a=[];sp.forEach(x=>a.push({instType:'SPOT',channel:'trade',instId:x},{instType:'SPOT',channel:'books15',instId:x}));for(let i=0;i<a.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:a.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
  else if(k==='gat'){const gm={};sp.forEach(x=>gm[x.replace(/USDT$/,'')+'_USDT']=map[x]);const cs=Object.keys(gm);rbOpen('sgat','wss://api.gateio.ws/ws/v4/',d=>{const m=JSON.parse(d);if(m.event!=='update'&&m.event!=='all')return;
    if(m.channel==='spot.trades'){const t=m.result,s=t&&gm[t.currency_pair];if(s)rbTrade(ex,s,t.side==='buy'?'BUY':'SELL',+t.price,+t.amount,+t.create_time_ms||t.create_time*1000)}

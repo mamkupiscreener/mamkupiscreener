@@ -154,9 +154,10 @@ function ghArbTick(){if(!GH.ap)GH.ap=[];if(!GH.ah)GH.ah=[];const now=Date.now();
  if(ch){GH.ap=GH.ap.filter(p=>!p.done)}
  if(ghArbOn()&&typeof AB!=='undefined'){const mn=cfg.ghArbMin??.3;for(const o of AB){if(GH.ap.length>=10)break;if(o.fund||!(o.net>=mn)||o.vol<5e6||o.age<20000)continue;if(abSp(o.bu.k)&&abSp(o.se.k))continue;if(GH.ap.some(p=>p.s===o.s))continue;if(GH.ah.some(x=>x.s===o.s&&now-x.t1<10*6e4))continue;
   if(!ghArbSane(o,now))continue;
-  const L=ABL[o.key],liq=L&&L.dp&&L.dp.usd,sz=Math.max(10,Math.round(Math.min(ghSZ(),liq?liq*.5:ghSZ())));
+  // входим только в то, что проверено по стаканам: раньше при пустом стакане призрак брал полный объём и рисовал прибыль, которой не было
+  const liq=abReal(o);if(!(liq>=20))continue;const sz=Math.max(10,Math.round(Math.min(ghSZ(),liq*.5)));
   const p={id:'a'+now+Math.floor(Math.random()*1e4),s:o.s,bu:o.bu.k,se:o.se.k,pa:o.bu.x.a,pb:o.se.x.b,sp0:o.sp,fee:o.fee,t:now,sz,cur:-o.fee,ev:[]};
-  p.ev.push({t:now,x:`Купил на ${abTx(o.bu.k)} по ${ghP(o.bu.x.a)} и продал на ${abTx(o.se.k)} по ${ghP(o.se.x.b)}: спред ${o.sp.toFixed(2)}%, комиссии за вход и выход ${o.fee.toFixed(2)}%, чистыми ${o.net.toFixed(2)}%. Связка держится ${Math.round(o.age/1000)} с. Объём $${sz}${liq?` (в стаканах можно провести $${fm(liq)})`:''}.`});GH.ap.push(p);ch=1}}
+  p.ev.push({t:now,x:`Купил на ${abTx(o.bu.k)} по ${ghP(o.bu.x.a)} и продал на ${abTx(o.se.k)} по ${ghP(o.se.x.b)}: спред ${o.sp.toFixed(2)}%, комиссии за вход и выход ${o.fee.toFixed(2)}%, чистыми ${o.net.toFixed(2)}%. Связка держится ${Math.round(o.age/1000)} с. Объём $${sz} (в стаканах можно провести $${fm(liq)}).`});GH.ap.push(p);ch=1}}
  if(ch){ghSave();if(cfg.ghView&&cfg.ghTab==='a')ghRender()}else if(cfg.ghView&&cfg.ghTab==='a'&&GH.ap.length)ghRender()}
 // результат: заработок на сходе спреда минус комиссии (по лучшим bid/ask, без проскальзывания)
 const ghArbR=(p,bb,aa)=>((p.pb/p.pa-1)-(aa/bb-1))*100-p.fee;
