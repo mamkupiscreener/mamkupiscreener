@@ -68,7 +68,7 @@ function ciRender(force){const C=$('cinfo'),W=$('cw');if(!C||!W||document.body.c
  // моргаши: не роботы с направлением, а предупреждение
  {const L=bkList(s);if(L.length)out.push(card('👻 Моргают в стакане','не опирайтесь',L.slice(0,4).map(x=>`<div title="${hx(bkHow(x))}">${row(`<span class="${x.side==='BUY'?'up':'dn'}">${x.side==='BUY'?'покупка':'продажа'}</span>`,`$${fm(x.usd)} по ${ghP(x.p)} · ×${x.n} · ${rbExN(x.ex)}`)}</div>`).join('')))}
  // плотности
- {const A=Object.values(AN).filter(a=>a.s===s&&(a.st==='stand'||a.st==='near')).sort((a,b)=>a.dist-b.dist),Dn=(d.dens||[]).slice().sort((a,b)=>a.dist-b.dist).slice(0,6);
+ {const A=Object.values(AN).filter(a=>a.s===s&&(a.st==='stand'||a.st==='near')).sort((a,b)=>a.dist-b.dist),Dn=denNear(s).slice(0,6);
   if(!A.length&&!Dn.length)no.push('крупных заявок рядом');else out.push(card('🧱 Плотности',A.length?`${A.length} аномальн.`:'',(A.length?A.slice(0,3).map(a=>row(`<b class="${a.side>0?'up':'dn'}">⚠ ${a.side>0?'покупка':'продажа'}</b>`,`$${fm(a.usd)} по ${ghP(a.p)} · ${a.dist.toFixed(2)}%`)).join(''):'')+(Dn.length?Dn.map(x=>row(`<span class="${x.side>0||x.side==='bid'?'up':'dn'}">${x.side>0||x.side==='bid'?'покупка':'продажа'}</span>`,`$${fm(x.usd)} по ${ghP(x.p)} · ${(+x.dist).toFixed(2)}%`)).join(''):(A.length?'':emp('Крупных заявок рядом с ценой нет (или монета ещё не сканировалась).')))))}
  // киты
  {let w=null;try{w=whAgg().find(o=>o.s===s)}catch(e){erq(e)}const top=[];try{for(const x of OC.wl){const Pp=OC.pos[x.a];if(!Pp)continue;for(const k in Pp.p)if(ocFut(k)===s&&Pp.p[k].v>=1e4)top.push({x,p:Pp.p[k]})}}catch(e){erq(e)}top.sort((a,b)=>b.p.v-a.p.v);
