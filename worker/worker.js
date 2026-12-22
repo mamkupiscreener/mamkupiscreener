@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 76;
+const VERSION = 77;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -1211,8 +1211,8 @@ async function route(req, env) {
         'api-futures.kucoin.com', 'api.kucoin.com', 'api.hbdm.com', 'fapi.asterdex.com', 'futures.kraken.com', 'api.hyperliquid.xyz',
         'stats-data.hyperliquid.xyz', 'api.dexscreener.com', 'api.geckoterminal.com', 'api.etherscan.io'];
       if (t.protocol !== 'https:' || !HOSTS.includes(t.hostname)) return json(req, { ok: false, error: 'host not allowed' }, 403);
-      // POST нужен только Hyperliquid (у него все запросы такие)
-      if (req.method === 'POST' && t.hostname !== 'api.hyperliquid.xyz') return json(req, { ok: false, error: 'method' }, 405);
+      // POST нужен только Hyperliquid (у него все запросы такие), и только на чтение: /exchange (заявки) через нас не пропускаем
+      if (req.method === 'POST' && (t.hostname !== 'api.hyperliquid.xyz' || t.pathname !== '/info')) return json(req, { ok: false, error: 'method' }, 405);
       const q = req.method === 'POST' ? await body(req, 20000) : '';
       if (q == null) return json(req, { ok: false, error: 'слишком большой запрос' }, 413);
       const init = req.method === 'POST' ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: q, redirect: 'manual' } : { cf: { cacheTtl: 10, cacheEverything: true }, redirect: 'manual' };

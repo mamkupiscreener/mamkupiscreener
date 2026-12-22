@@ -8,6 +8,7 @@ eq('без Origin', await px('https://api.bybit.com/v5', ''), 403);
 eq('чужой сайт', await px('https://api.bybit.com/v5', 'https://evil.com'), 403);
 eq('чужой хост', await px('https://evil.com/'), 403);
 eq('POST к Hyperliquid', await px('https://api.hyperliquid.xyz/info', O, { method: 'POST', body: '{}' }), 200);
+eq('POST на торговый адрес Hyperliquid нельзя', await px('https://api.hyperliquid.xyz/exchange', O, { method: 'POST', body: '{}' }), 405);
 eq('POST к другим нельзя', await px('https://api.bybit.com/v5', O, { method: 'POST', body: '{}' }), 405);
 eq('огромный POST', await px('https://api.hyperliquid.xyz/info', O, { method: 'POST', body: 'x'.repeat(20001) }), 413);
 let last = 0; for (let i = 0; i < 301; i++) last = await px('https://api.bybit.com/v5', O, { ip: '2.2.2.2' }); eq('301-й запрос за минуту', last, 429);

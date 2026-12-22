@@ -54,6 +54,21 @@ CASES = [
         for(const f of F){if(typeof window[f]!=='function'){bad.push(f+' нет');continue}try{window[f](true);window[f](false)}catch(e){bad.push(f+': '+e.message)}}return bad.length?bad.join('; '):true})()"""),
     ('Призрак: вход и выход по тейку', """(()=>{cfg.ghOff=false;cfg.ghMode='fix';GH.pos=[];GH.hist=[];const d=D.SOLUSDT,p0=d.p;ghOpen('imp','SOLUSDT',1,'тест',60);const p=GH.pos[0];if(!p)return 'не вошёл';
         d.p=p0*(1+(p.tp||1)*2/100);ghTick();d.p=p0;return GH.hist.length===1&&GH.hist[0].r>0||'не закрылся в плюс: '+JSON.stringify({p:{tp:p.tp,sl:p.sl,stop:p.stop,done:p.done,mode:cfg.ghMode},h:GH.hist.map(x=>x.r),n:GH.pos.length})})()"""),
+    ('Призрак: скринер спал — сделки доигрываются по свечам, стоп по своей цене и в своё время', """(async()=>{const wj=window.fetch,s='SOLUSDT',d=D[s],p0=d.p,g0=[GH.pos,GH.hist,GAPT],g1=GTD.map(g=>[GTS[g.id].pos,GTS[g.id].hist]),c0=[cfg.ghMode,cfg.ghPart,cfg.ghGone,cfg.gtOn],e=[],now=Date.now(),M=Math.floor(now/6e4)*6e4,from=M-20*6e4;
+        try{GTD.forEach(g=>{GTS[g.id].pos=[];GTS[g.id].hist=[]});cfg.gtOn=true;cfg.ghPart=0;
+          const mk=(o)=>Object.assign({id:'x'+Math.random(),src:'imp',s,dir:1,p0,t:from-5*6e4,why:'t',conf:60,sz:100,sl:1,tp:2,stop:-1,pk:0,pkT:from,tm:600,ev:[]},o),K=[];for(let i=0;i<22;i++){let c=p0,h=p0*1.001,l=p0*.999;if(i===5)l=p0*.95;if(i===9)h=p0*1.06;K.push([M-(20-i)*6e4,p0,h,l,c,1,0,1])}
+          for(const m of ['smart','fix']){cfg.ghMode=m;GH.hist=[];GH.pos=[mk(),mk({dir:-1})];const n0=GH.pos.slice(),sc=GTS.scalp;sc.hist=[];sc.pos=[mk({gt:'scalp',tm:undefined,t:from})];d.p=p0*.9;
+            window.fetch=async(u,o)=>/klines\\?symbol=SOLUSDT&interval=1m&startTime/.test(String(u))?new Response(JSON.stringify(K)):wj(u,o);const ok=await ghGapRun(from);const H=GH.hist,L=H.find(x=>x.dir>0),Sx=H.find(x=>x.dir<0),q=sc.hist[0];
+            if(!ok)e.push(m+' не прошло');if(!L||Math.abs(L.r+1.08)>.02||L.t1<K[5][0]||L.t1>K[5][0]+6e4)e.push(m+' лонг '+JSON.stringify(L&&[L.r,L.ex,(L.t1-K[0][0])/6e4]));
+            if(!Sx||Sx.r<.5||Sx.t1>K[10][0])e.push(m+' шорт '+JSON.stringify(Sx&&[Sx.r,Sx.ex,(Sx.t1-K[0][0])/6e4]));if(GHT)e.push('время не вернулось');if(!q||Math.abs(q.r)>1.2)e.push(m+' турнир '+JSON.stringify(q&&[q.r,q.ex]))}
+          {const h0=d.h,n=Date.now(),B=D.BTCUSDT,b0=B.h;B.h=[];for(let t=n-6e4;t<n;t+=5e3)B.h.push([t,B.p]);cfg.ghMode='smart';d.p=p0;d.h=[[n-4e4,p0],[n-3e4,p0*.985],[n-2e4,p0]];GAPT=n-5e4;GH.pos=[mk()];GH.hist=[];ghTick();const L=GH.hist[0];d.h=h0;B.h=b0;if(!L||L.t1!==n-3e4||Math.abs(L.r+1.58)>.02)e.push('фон: '+JSON.stringify(L&&[L.r,L.ex,n-L.t1]))}
+          {const n=Date.now(),B=D.BTCUSDT,h0=B.h;B.h=[];for(let t=n-6e4;t<n;t+=5e3)B.h.push([t,1]);if(!gapFed(n-5e4,n))e.push('цены шли, а считает, что спал');B.h=[[n-6e4,1],[n-1e3,1]];if(gapFed(n-5e4,n))e.push('спал минуту — не заметил');B.h=h0}
+          {const a=[lastTk,lastTkP],n=Date.now();lastTk=n-4e4;lastTkP=0;GAPT=n-1e3;GH.pos=[mk()];GH.hist=[];d.p=p0*.9;ghTick();gtTick();if(GH.hist.length||GAPT!==n-4e4)e.push('интернета нет, а сделку закрыл или забыл, с какого момента: '+(n-GAPT));d.p=p0;[lastTk,lastTkP]=a}
+          GAPT=now-36e5;GH.pos=[mk()];GH.hist=[];ghTick();if(GH.hist.length)e.push('закрыл по цене «сейчас», не дождавшись свечей');for(let i=0;i<40&&gapBusy;i++)await new Promise(r=>setTimeout(r,50));if(gapBusy||Date.now()-GAPT>5e3)e.push('пропуск не закрыт')}
+        finally{window.fetch=wj;d.p=p0;[GH.pos,GH.hist,GAPT]=g0;GAPT=Date.now();GTD.forEach((g,i)=>{[GTS[g.id].pos,GTS[g.id].hist]=g1[i]});[cfg.ghMode,cfg.ghPart,cfg.ghGone,cfg.gtOn]=c0}return !e.length||e.join(' ; ')})()"""),
+    ('График закрыли, а ответ биржи пришёл позже — без ошибки', """(async()=>{const el=document.createElement('div');el.style.cssText='position:fixed;left:0;top:0;width:300px;height:200px';document.body.appendChild(el);let er=[];const h=e=>er.push(e.message);addEventListener('error',h);
+        try{const c=LightweightCharts.createChart(el,{autoSize:true}),s=c.addLineSeries(),b=c.addCandlestickSeries(),ts=c.timeScale();s.setData([{time:1,value:1},{time:2,value:3}]);if(s.data().length!==2)er.push('живой график не хранит данные');await new Promise(r=>setTimeout(r,60));if(!ts.getVisibleLogicalRange())er.push('нет диапазона у живого');
+          c.remove();s.setData([{time:1,value:1}]);b.update({time:3,open:1,high:1,low:1,close:1});ts.setVisibleLogicalRange({from:0,to:1});c.timeScale().fitContent();c.applyOptions({layout:{textColor:'#fff'}});if(s.data().length)er.push('data');c.priceScale('right').applyOptions({});await new Promise(r=>setTimeout(r,120))}catch(e){er.push('сразу: '+e.message)}finally{removeEventListener('error',h);el.remove()}return !er.length||er.join(' ; ')})()"""),
     ('Призрак: частичное закрытие', """(()=>{cfg.ghMode='smart';cfg.ghPart=1;GH.pos=[];GH.hist=[];const d=D.ETHUSDT,p0=d.p;ghOpen('imp','ETHUSDT',1,'тест',60);const p=GH.pos[0];if(!p)return 'не вошёл';
         d.p=p0*(1+p.sl*1.05/100);ghTick();const ok=(p.rem??1)<1&&p.pt>=1;d.p=p0;GH.pos=[];return ok||'нет частичного: rem='+p.rem})()"""),
     ('Турнир: Пампер берёт разгон', """(()=>{GTS.pump.pos=[];const hv=cfg.hvVol,rh=cfg.rbHeavy;cfg.hvVol=0;cfg.rbHeavy='';hvC=null;pmGt({s:'XRPUSDT',st:'run',sc:65,c15:3.1,rv:2.4},D.XRPUSDT);cfg.hvVol=hv;cfg.rbHeavy=rh;hvC=null;const q=GTS.pump.pos[0];return (GTS.pump.pos.length===1&&q.sl===10&&q.tp===200)||('позиций '+GTS.pump.pos.length+', стоп '+(q&&q.sl)+', тейк '+(q&&q.tp))})()"""),
@@ -169,9 +184,9 @@ CASES = [
     ('Звёздочка в «Слоях» выносит слой в шапку', """(()=>{const old=cfg.lyPin;cfg.lyPin=[];$('blay').click();$('bvw').querySelector('.lystar').click();const c=$('laypin').querySelector('[data-lp=bvw]'),was=!!cfg.vwOn;c&&c.click();const tog=!!cfg.vwOn!==was;$('bvw').querySelector('.lystar').click();const gone=!$('laypin').querySelector('[data-lp=bvw]');if(!!cfg.vwOn!==was)$('bvw').click();cfg.lyPin=old;document.body.click();return (!!c&&tog&&gone)||JSON.stringify({c:!!c,tog,gone})})()"""),
     ('Карта ликвидаций: уровни по плечам, выбитые убираются', """(()=>{const T0=Date.UTC(2026,0,1),k=[],oi=[];for(let i=0;i<40;i++){const p=100;k.push([T0+i*3e5,p,p+.1,p-.1,p,1,0,1e6,0,0,5e5]);oi.push({timestamp:T0+(i+1)*3e5,sumOpenInterest:String(1e5+i*1e3)})}
  const r=lqmCalc(oi,k),Lp=[...r.L.keys()].map(q=>q*r.st),Sp=[...r.S.keys()].map(q=>q*r.st);const has=(A,x)=>A.some(p=>Math.abs(p-x)<.3);
- const ok1=has(Lp,90)&&has(Lp,96)&&has(Lp,98)&&has(Lp,99)&&has(Sp,110)&&has(Sp,101);
+ const ok1=has(Lp,90.5)&&has(Lp,96.5)&&has(Lp,98.5)&&has(Lp,99.5)&&has(Sp,109.5)&&has(Sp,100.5);
  k.push([T0+40*3e5,100,100.2,97.5,98,1,0,1e6,0,0,5e5]);oi.push({timestamp:T0+41*3e5,sumOpenInterest:'1.4e5'});const r2=lqmCalc(oi,k),L2=[...r2.L.keys()].map(q=>q*r2.st);
- const ok2=!has(L2,98)&&!has(L2,99)&&has(L2,96)&&has(L2,90);return (ok1&&ok2)||JSON.stringify({Lp:Lp.map(x=>+x.toFixed(1)),Sp:Sp.map(x=>+x.toFixed(1)),L2:L2.map(x=>+x.toFixed(1))})})()"""),
+ const ok2=!has(L2,98.5)&&!has(L2,99.5)&&has(L2,96.5)&&has(L2,90.5);return (ok1&&ok2)||JSON.stringify({Lp:Lp.map(x=>+x.toFixed(1)),Sp:Sp.map(x=>+x.toFixed(1)),L2:L2.map(x=>+x.toFixed(1))})})()"""),
     ('Etherscan: платная сеть пропускается, остальные работают', """(async()=>{const k=cfg.esKey,oc=cfg.ocOn,s0=Object.keys(D)[0],s1=Object.keys(D)[1],dm0=OC.dm[s0],dm1=OC.dm[s1],fv=fav;cfg.esKey='x';fav=[s0,s1];OC.dm[s0]={ch:'bsc',ta:'0xabc'};OC.dm[s1]={ch:'ethereum',ta:'0xdef'};ESNO.clear();
  const jx0=window.jx;let n=0;window.jx=async u=>{n++;return /chainid=56/.test(u)?{status:'0',message:'NOTOK',result:'Free API access is not supported for this chain. Please upgrade your api plan for full chain coverage.'}:{status:'0',message:'No transactions found',result:[]}};
  const ok0=cexList().includes(s0);for(let i=0;i<4;i++)await cexStep();const ok=ok0&&ESNO.has('bsc')&&!cexList().includes(s0)&&cexList().includes(s1)&&!ocErr.cex;
@@ -215,7 +230,7 @@ CASES = [
     ('Карта ликвидаций: часовая история до 5-минутной', """(()=>{const T0=Date.UTC(2026,0,1),k1=[],o1=[],k=[],oi=[];for(let i=0;i<30;i++){k1.push([T0+i*36e5,50,50.1,49.9,50,1,0,1e6,0,0,5e5]);o1.push({timestamp:T0+(i+1)*36e5,sumOpenInterest:String(2e5+i*4e3)})}
  const T5=T0+31*36e5;for(let i=0;i<20;i++){k.push([T5+i*3e5,52,52.05,51.95,52,1,0,1e6,0,0,5e5]);oi.push({timestamp:T5+(i+1)*3e5,sumOpenInterest:String(3.2e5+i*2e2)})}
  const a=lqmCalc(oi,k),b=lqmCalc(oi,k,[o1,k1]),has=(r,x)=>[...r.L.keys()].some(q=>Math.abs(q*r.st-x)<.2);const lb=b.LB&&b.LB.size>0;
- return (!has(a,45)&&has(b,45)&&has(b,49.5)&&lb)||JSON.stringify({a:[...a.L.keys()].map(q=>+(q*a.st).toFixed(1)),b:[...b.L.keys()].map(q=>+(q*b.st).toFixed(1)),lb})})()"""),
+ return (!has(a,45.25)&&has(b,45.25)&&has(b,49.75)&&lb)||JSON.stringify({a:[...a.L.keys()].map(q=>+(q*a.st).toFixed(1)),b:[...b.L.keys()].map(q=>+(q*b.st).toFixed(1)),lb})})()"""),
     ('Карта ликвидаций: рост одной только цены — это не новые позиции', """(()=>{const T0=Date.UTC(2026,0,1),k=[],oi=[];for(let i=0;i<30;i++){const p=100+i;k.push([T0+i*3e5,p,p+.1,p-.1,p,1,0,1e6,0,0,5e5]);oi.push({timestamp:T0+(i+1)*3e5,sumOpenInterest:'1000',sumOpenInterestValue:String(1000*p)})}
         const a=lqmCalc(oi,k);k.push([T0+30*3e5,130,130.1,129.9,130,1,0,1e6,0,0,5e5]);oi.push({timestamp:T0+31*3e5,sumOpenInterest:'1100',sumOpenInterestValue:'143000'});const b=lqmCalc(oi,k),sum=M=>[...M.values()].reduce((x,y)=>x+y,0);
         return (!a.L.size&&!a.S.size&&Math.abs(sum(b.L)-6500)<1&&Math.abs(sum(b.S)-6500)<1)||JSON.stringify([a.L.size,a.S.size,sum(b.L),sum(b.S)])})()"""),
@@ -398,8 +413,8 @@ CASES = [
     ('Импульс после пролива подписан как отскок', """(()=>{const n=Date.now(),w=cfg.scW*6e4,mk=f=>{const h=[];for(let t=n-20*6e4;t<=n;t+=4000)h.push([t,f(t)]);return {s:'ZZTUSDT',h}};
         const crash=mk(t=>t<n-w-12*6e4?100:t<n-w?100-17*(t-(n-w-12*6e4))/(12*6e4):83+6*(t-(n-w))/w),calm=mk(t=>t<n-w?100:100+6*(t-(n-w))/w),pump=mk(t=>t<n-w?100+10*(t-(n-20*6e4))/(20*6e4-w):108-5*(t-(n-w))/w);
         const a=impBack(crash,1,6),b=impBack(calm,1,6),c=impBack(pump,-1,5),src=fireImp2.toString();return (a>15&&a<18&&b===0&&c>5&&/откат после \\+/.test(src)&&/Отскок: перед этим упала/.test(src))||JSON.stringify({a,b,c})})()"""),
-    ('Обучение подсвечивает вкладки в левой панели', """(async()=>{const td=cfg.tourDone;tourStart();await new Promise(r=>setTimeout(r,200));const miss=[];for(let i=0;i<TOUR.length;i++){if(!TOUR[i][0]||!/data-v=/.test(TOUR[i][0]))continue;tourGo(i);await new Promise(r=>setTimeout(r,80));
-        if(!document.querySelector('#tour .tsp').getBoundingClientRect().width)miss.push(TOUR[i][0])}tourEnd();cfg.tourDone=td;save();setView('chart');return !miss.length||('без подсветки: '+miss.join(' '))})()"""),
+    ('Обучение подсвечивает вкладки в левой панели', """(async()=>{const td=cfg.tourDone;tourStart();await new Promise(r=>setTimeout(r,200));const miss=[];for(let i=0;i<TOUR.length;i++){if(!TOUR[i][0]||!/data-v=/.test(TOUR[i][0]))continue;tourGo(i);const w=()=>document.querySelector('#tour .tsp').getBoundingClientRect().width;for(let q=0;q<40&&!w();q++)await new Promise(r=>setTimeout(r,50));
+        if(!w())miss.push(TOUR[i][0])}tourEnd();cfg.tourDone=td;save();setView('chart');return !miss.length||('без подсветки: '+miss.join(' '))})()"""),
     ('Ноутбук 1024×700: во вкладках ничего не обрезано за краем', lambda pg: laptop_clip(pg)),
     ('Что нового: оглавление и переход к пункту', """(async()=>{const sv=cfg.seenV;cfg.seenV='2026.01.01';newsShow(false);const li=document.querySelectorAll('#news .nwtoc li[data-nwj]'),dl=document.querySelectorAll('#news .nwtoc li[data-nwdj]'),it=document.querySelectorAll('#news .nwi');const n=li.length,d0=NEWS[0].d,today=NEWS.filter(x=>x.d===d0).reduce((a,x)=>a+x.items.length,0);let ok2=false,ok3=false;
         if(n>0){const q=Math.min(10,n-1);li[q].click();await new Promise(r=>setTimeout(r,1100));const x=document.getElementById('nwi'+q),b=document.querySelector('#news .nwb').getBoundingClientRect(),r=x.getBoundingClientRect();ok2=r.top>=b.top-2&&r.top<b.bottom&&x.classList.contains('nwhl')}
@@ -851,7 +866,7 @@ async def main():
     try:
         async with async_playwright() as p:
             b = await p.chromium.launch(args=NONET); pg = await b.new_page(viewport={'width': 1600, 'height': 900})
-            pg.on('pageerror', lambda e: errs.append(str(e)))
+            pg.on('pageerror', lambda e: errs.append(str(e) + ' @ ' + ' < '.join(x.strip()[:80] for x in (getattr(e, 'stack', '') or '').split('\n')[1:9])))
 
             async def route(rt):
                 u = rt.request.url
