@@ -5,10 +5,12 @@ if(cfg.col){const MM={'#6f6f78':'#80808a','#97968f':'#a3a29b','#787b86':'#8a8d98
 if(cfg.skin==='light'&&cfg.col.g==='#059669')cfg.col.g='#047857'}   // «Минимал»: серый текст был слишком тусклым (контраст 3.9 → 4.9)
 function wmRgba(c,a){c=String(c||'').trim();let r,g,b;const m=c.match(/^rgba?\(([^)]+)\)/i);if(m){[r,g,b]=m[1].split(',').map(x=>parseFloat(x))}else{c=c.replace('#','');if(c.length===3)c=c.split('').map(x=>x+x).join('');const n=parseInt(c.slice(0,6),16);if(isNaN(n))return 'rgba(128,128,128,'+a+')';r=n>>16&255;g=n>>8&255;b=n&255}return 'rgba('+r+','+g+','+b+','+a+')'}
 var WMW=0;/* ---- сколько процентов от текущей цены до уровня под курсором — рядом с ярлыком перекрестия на шкале: «до плотности 0.84%» видно без линейки */
-function xhPctShow(p){let E=$('xhp');const C=$('chart');if(!C)return;if(!E){E=document.createElement('div');E.id='xhp';C.appendChild(E)}const d=D[sel],hide=()=>{E.style.display='none'};
+function xhPctShow(p){let E=$('xhp');const C=$('chart');if(!C)return;if(!E){E=document.createElement('div');E.id='xhp';C.appendChild(E)}const d=D[sel],hide=()=>{if(E._on!==0){E._on=0;E.style.display='none'}};
  if(cfg.xhPct===false||!p||!p.point||!d||!d.p||document.body.classList.contains('nochart'))return hide();let pr=null,psw=0;try{pr=cs.coordinateToPrice(p.point.y);psw=chart.priceScale('right').width()}catch(e){erq(e)}if(pr==null||!psw)return hide();
- const v=(pr/d.p-1)*100;if(Math.abs(v)<.005)return hide();E.textContent=(v>0?'+':'')+(Math.abs(v)<10?v.toFixed(2):v.toFixed(1))+'%';E.className=v>0?'up':'dn';E.style.display='block';
- E.style.left=Math.round(C.clientWidth-psw-E.offsetWidth)+'px';E.style.top=Math.round(p.point.y-E.offsetHeight/2)+'px'}
+ const v=(pr/d.p-1)*100;if(Math.abs(v)<.005)return hide();const t=(v>0?'+':'')+(Math.abs(v)<10?v.toFixed(2):v.toFixed(1))+'%',c=v>0?'up':'dn';
+ /* размеры не читаем: чтение после записи заставляло браузер считать раскладку на каждое движение мыши. Прижато к шкале через right, высота строки одна и та же */
+ if(E._t!==t){E._t=t;E.textContent=t}if(E._c!==c){E._c=c;E.className=c}if(E._on!==1){E._on=1;E.style.display='block'}if(!E._h)E._h=E.offsetHeight;
+ const r=Math.round(psw)+'px',y=Math.round(p.point.y-E._h/2)+'px';if(E._r!==r){E._r=r;E.style.right=r}if(E._y!==y){E._y=y;E.style.top=y}}
 /* ---- таймер до закрытия свечи (как в TradingView): под ярлыком последней цены на шкале. Часы — по времени событий Binance, а не по часам компьютера */
 let cdOff=null;
 function cdFmt(ms){const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=v=>String(v).padStart(2,'0');return h?`${h}:${p(m)}:${p(x)}`:`${p(m)}:${p(x)}`}

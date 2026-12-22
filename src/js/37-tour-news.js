@@ -50,8 +50,9 @@ function tourGo(i){if(i<0)return;if(i>=TOUR.length)return tourEnd();const tdir=i
  cd.style.left=Math.max(10,Math.min(innerWidth-cw-10,x))+'px';cd.style.top=Math.max(10,Math.min(innerHeight-ch-10,y))+'px'}
 addEventListener('keydown',e=>{const T=$('tour');if(!T||T.hidden)return;if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();e.stopPropagation();tourGo(tourI+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();tourGo(tourI-1)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd()}},true);
 addEventListener('resize',()=>{const T=$('tour');if(T&&!T.hidden)tourGo(tourI)});
-const APPV='2026.12.22u';
-const NEWS=[{v:'2026.12.22u',d:'22 декабря',items:[['🌊','Лента: «Где сейчас ходит»','Первая колонка показывает монеты, которые прямо сейчас ходят шире своей нормы: во сколько раз и почему. Сверху — самые размашистые, затихшая монета уходит сама.','Вкладка «Лента» → первая колонка.']]},
+const APPV='2026.12.22v';
+const NEWS=[{v:'2026.12.22v',d:'22 декабря',items:[['🏎','График снова плавный','Убраны лаги при перетаскивании и зуме, в том числе на длинной истории и с окнами ОИ.','']]},
+ {v:'2026.12.22u',d:'22 декабря',items:[['🌊','Лента: «Где сейчас ходит»','Первая колонка показывает монеты, которые прямо сейчас ходят шире своей нормы: во сколько раз и почему. Сверху — самые размашистые, затихшая монета уходит сама.','Вкладка «Лента» → первая колонка.']]},
  {v:'2026.12.22t',d:'22 декабря',items:[['🛰','Сервер 24/7: настоящий объём и импульсы вниз','Сервер принимал рост цены за всплеск объёма и почти не присылал падения. Теперь объём считается верно, импульсы вниз приходят, а сигналы без объёма — нет.','']]},
  {v:'2026.12.22s',d:'22 декабря',items:[['🔕','Меньше шума в алертах','Проверили сигналы на истории. Поток мелких заявок больше не присылается, он остался в списке роботов. Импульсы после тихого часа тоже не приходят: такие движения чаще гаснут. Оба правила отключаются.','Настройки → Роботы и Сканер импульсов'],['📏','Честные подписи','Пометка «чаще откатывают» убрана: на новых данных она не подтвердилась. У ершей и прострелов написано, что это не вход в сделку.','']]},
  {v:'2026.12.22r',d:'22 декабря',items:[['🧼','Чистый график','Одной кнопкой выключаются все слои и все оповещения. У новых пользователей так с самого начала.','Настройки → Основное → «Чистый график»']]},
@@ -165,6 +166,8 @@ function lgAnim(){const cv=$('lgcv'),x=cv.getContext('2d'),K=.5,RH=15,LT=9000,rn
 // вернулись кнопкой «назад» со страницы Telegram — браузер показывает старую страницу, и кнопка оставалась бы выключенной
 addEventListener('pageshow',e=>{if(e.persisted){$('tgbtn').classList.remove('wait');$('lgmsg').textContent=''}});
 function tgLib(){return new Promise(res=>{if(window.Telegram&&Telegram.Login)return res(true);const s=document.createElement('script');s.src='https://telegram.org/js/telegram-widget.js?22';s.onload=()=>res(!!(window.Telegram&&Telegram.Login));s.onerror=()=>res(false);document.head.appendChild(s)})}
+// Окно входа открыто — класс на body. Через body:has(#login…) нельзя: браузер пересчитывал стили всей страницы при каждом изменении в ней (20–50 мс на кадр, график лагал)
+const lgSync=()=>document.body.classList.toggle('lgon',!$('login').hidden);new MutationObserver(lgSync).observe($('login'),{attributes:true,attributeFilter:['hidden']});lgSync();
 async function loginGate(){if(tgReturn())return;if(cfg.user){meUI();return}$('login').hidden=false;lgAnim();avPlay();botName();tgLib()}
 $('tgbtn').onclick=()=>{const id=botId();if(!id){$('lgmsg').textContent='Вход ещё не настроен: не указан бот.';return}
  $('tgbtn').classList.add('wait');$('lgmsg').textContent='Открываем Telegram…';

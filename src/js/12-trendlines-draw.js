@@ -19,8 +19,8 @@ function atCalc(B,N){const n=B.length,out=[];if(n<30)return out;let atr=0;for(le
    C.push({hi,i,j:T[T.length-1],t:T,yi,sl,sc:T.length*10+(T[T.length-1]-T[0])/n*20+T[T.length-1]/n*5})}
   C.sort((a,b)=>b.sc-a.sc);const used=[];for(const c of C){if(used.length>=N)break;if(used.some(u=>c.t.filter(x=>u.t.includes(x)).length>=2))continue;used.push(c)}out.push(...used)}
  return out}
-function atUpd(){if(!(cfg.alOn&&cfg.atOn!==false)||typeof bars==='undefined'||!bars){ATC.L=[];return}const ks=Object.keys(bars).map(Number).sort((a,b)=>a-b).slice(-300);if(ks.length<30){ATC.L=[];return}
- const key=sel+'|'+tf+'|'+ks[0]+'|'+ks[ks.length-1]+'|'+(cfg.atN||2);if(key===ATC.k)return;ATC.k=key;const B=ks.map(t=>[t,...bars[t]]);ATC.T=ks;
+function atUpd(){if(!(cfg.alOn&&cfg.atOn!==false)||typeof bars==='undefined'||!bars){ATC.L=[];return}const q=[sel,tf,nBars,firstT,lastT,cfg.atN||2].join('|');if(ATC.L.length&&ATC.k&&ATC.q===q&&ATC.qk===ATC.k)return;const ks=Object.keys(bars).map(Number).sort((a,b)=>a-b).slice(-300);if(ks.length<30){ATC.L=[];return}
+ const key=sel+'|'+tf+'|'+ks[0]+'|'+ks[ks.length-1]+'|'+(cfg.atN||2);ATC.q=q;ATC.qk=key;if(key===ATC.k)return;ATC.k=key;const B=ks.map(t=>[t,...bars[t]]);ATC.T=ks;
  ATC.L=atCalc(B.map(b=>[b[0],b[1],b[2],b[3],b[4]]),cfg.atN||2).map(c=>({hi:c.hi,t1:ks[c.i]+off(),p1:c.yi,t2:ks[c.j]+off(),p2:c.yi+c.sl*(c.j-c.i),n:c.t.length,tt:c.t.map(x=>ks[x]+off()),s:sel}))}
 setInterval(()=>{try{atUpd();atAlert()}catch(e){erq(e)}},3000);
 const ATS={};function atAlert(){if(!cfg.atAl||!ATC.L.length)return;const d=D[sel];if(!d||!d.p)return;const now=Date.now()/1000,lb=ATC.T&&ATC.T[ATC.T.length-2];const cl=lb!=null&&bars[lb]?bars[lb][3]:null;if(cl==null)return;
@@ -101,8 +101,8 @@ function smoothWheel(ch,el,getS){if(!ch||!el)return;el._swCh=ch;if(getS)el._swS=
  // анимируем шаг между свечами (в логарифме) вокруг точки под курсором — точка не уезжает вбок, а у предела масштаба ничего не двигается
  const A={on:0,a:0,f:0,bs:1,bsT:1,x:-1,fr:0};let raf=0;
  // слева догрузилась история — номера свечей сдвинулись, опорную точку зума двигаем вместе с ними. Иначе следующий кадр возвращал график на тысячу свечей назад (5м — 3.5 дня)
- el._swSh=n=>{A.a+=n};el._swStop=()=>{A.on=0};
- const lim=(c,W)=>{let mn=.5,mx=80;try{const o=c.options().timeScale;if(o.minBarSpacing>0)mn=o.minBarSpacing;if(o.maxBarSpacing>0)mx=Math.min(mx,o.maxBarSpacing)}catch(e){erq(e)}try{const s=el._swS&&el._swS(),N=s?s.data().length:0;if(N>0&&W>0)mn=Math.max(mn,W/(N*1.15+12))}catch(e){erq(e)}return [mn,Math.max(mx,mn)]};
+ el._swSh=n=>{A.a+=n;el._swNt=0};el._swStop=()=>{A.on=0};
+ const lim=(c,W)=>{let mn=.5,mx=80;try{const o=c.options().timeScale;if(o.minBarSpacing>0)mn=o.minBarSpacing;if(o.maxBarSpacing>0)mx=Math.min(mx,o.maxBarSpacing)}catch(e){erq(e)}try{/* data() копирует все свечи (до 30 000) — на каждый щелчок колеса это дорого */const s=el._swS&&el._swS(),nw=performance.now();if(s&&(el._swNs!==s||!(nw-el._swNt<1000))){el._swNs=s;el._swNt=nw;el._swN=s.data().length}const N=s?el._swN:0;if(N>0&&W>0)mn=Math.max(mn,W/(N*1.15+12))}catch(e){erq(e)}return [mn,Math.max(mx,mn)]};
  const step=()=>{raf=0;const c=el._swCh;let ts;try{ts=c.timeScale()}catch(e){A.on=0;return}const W=ts.width();if(!A.on||!W){A.on=0;return}
   const l0=Math.log(A.bs),d=Math.log(A.bsT)-l0,done=Math.abs(d)<.004||++A.fr>90;A.bs=done?A.bsT:Math.exp(l0+d*zoomPar().a);
   const from=A.a-A.f*W/A.bs;try{ts.setVisibleLogicalRange({from,to:from+W/A.bs})}catch(e){A.on=0;return}
@@ -119,7 +119,7 @@ function mk(){chart=LightweightCharts.createChart($('chart'),{autoSize:true,time
  cs=chart.addCandlestickSeries({borderVisible:false});try{cs.attachPrimitive(HMP)}catch(e){erq(e)}vs=chart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v',lastValueVisible:false,priceLineVisible:false});
  chart.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});chart.priceScale('right').applyOptions({scaleMargins:{top:.08,bottom:.22}});theme();
  const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.id='ov';$('chart').appendChild(sv);
- chart.timeScale().subscribeVisibleLogicalRangeChange(lr=>{if(lr&&lr.from<40)kMore();for(const k in oc)if(!oiShort(oc[k]))oiFollow(oc[k])});
+ chart.timeScale().subscribeVisibleLogicalRangeChange(lr=>{if(lr&&lr.from<40)kMore();oiFollowQ()});
  chart.subscribeCrosshairMove(p=>{if(xhMain)xhSync(p.time,null);tip(p);try{xhPctShow(p)}catch(e){erq(e)}const pr=p.point?cs.coordinateToPrice(p.point.y):null;hov=p.point&&pr!=null?{x:p.point.x,y:p.point.y,p:snap(p,pr),raw:pr,time:p.time,pt:p,l:chart.timeScale().coordinateToLogical(p.point.x)}:null});
  chart.subscribeClick(p=>{if(!tool||!p.point)return;const r0=cs.coordinateToPrice(p.point.y);if(r0==null)return;const pr=snap(p,r0);
   if(tool==='level'){(cfg.lv[sel]=cfg.lv[sel]||[]).push(pr);save();lines();setTool(null)}else if(tool==='alert'){addAl(sel,pr);setTool(null)}else if(tool==='ray'){const t=tOf(p);if(t==null)return;(cfg.rays[sel]=cfg.rays[sel]||[]).push({t:t+off(),p:pr});save();lines();setTool(null)}

@@ -94,6 +94,11 @@ function xhSync0(t,src){if(xhLock)return;xhLock=1;xhProg=Date.now();try{for(cons
  if(src&&chart&&cs){try{if(t==null)chart.clearCrosshairPosition();else{const T=Object.keys(bars).map(Number).sort((a,b)=>a-b),i=xhAt(T,t);if(i<0)chart.clearCrosshairPosition();else chart.setCrosshairPosition(bars[T[i]][3],T[i],cs)}}catch(e){erq(e)}}}finally{xhLock=0}}
 function oiFollow(o){try{const T=o.T;if(!T||T.length<2||!nBars)return;const lr=chart.timeScale().getVisibleLogicalRange();if(!lr)return;const ts=TSEC[tf],tAt=l=>lastT+(l-(nBars-1))*ts;
  o.ch.timeScale().setVisibleLogicalRange({from:oiIdx(T,tAt(lr.from)),to:oiIdx(T,tAt(lr.to))})}catch(e){erq(e)}}
+// Окна ОИ едут за графиком по очереди, половина за кадр: дюжина окон разом съедала кадр при прокрутке и зуме. Последнее положение доводится всегда; окна за краем экрана ждут, пока их увидят
+let oiFQ=0;const oiFD=new Set();
+function oiSeen(o){const P=$('oip');if(!P||P.hidden)return false;if(!oiSeen.io)oiSeen.io=new IntersectionObserver(E=>{for(const e of E){e.target._vis=e.isIntersecting;if(e.isIntersecting&&oiFD.size)oiFollowQ(1)}});if(!o.el._io){o.el._io=1;oiSeen.io.observe(o.el)}return o.el._vis!==false}
+function oiFollowQ(keep){if(!keep)for(const k in oc)oiFD.add(k);if(!oiFQ)oiFQ=requestAnimationFrame(oiFStep)}
+function oiFStep(){oiFQ=0;let n=Math.max(2,Math.ceil(Object.keys(oc).length/2)),more=0;for(const k of [...oiFD]){const o=oc[k];if(!o||oiShort(o)){oiFD.delete(k);continue}if(!oiSeen(o))continue;if(n--<=0){more=1;break}oiFD.delete(k);oiFollow(o)}if(more)oiFQ=requestAnimationFrame(oiFStep)}
 function syncR(){for(const k in oc){const o=oc[k];try{if(oiShort(o)){o.ch.timeScale().applyOptions({barSpacing:6,rightOffset:Math.max(4,cfg.rOff)});o.ch.timeScale().scrollToRealTime()}else oiFollow(o)}catch(e){erq(e)}}}
 function oiBuild(load){const P=$('oip');for(const k in oc){try{oc[k].ch.remove()}catch(e){erq(e)}delete oc[k]}P.innerHTML='';P.hidden=!cfg.oi;$('hs').hidden=!cfg.oi;if(!cfg.oi)return;prevS='';
  (cfg.moi?cfg.ex:['bin']).forEach(k=>{const el=document.createElement('div');el.className='oc';el.innerHTML=`<div class="ot"><b>${EXS[k]}</b> <span></span></div><div class="oh"></div><svg class="oov"></svg>`;P.appendChild(el);
@@ -129,7 +134,7 @@ async function alevLoad(s,force){if(!cfg.alOn)return alevDraw();const c=ALC[s];i
   ALC[s]={t:Date.now(),lv,v:ALV}}catch(e){erq(e)}alevDraw()}
 function alevLive(){const c=ALC[sel];if(!c||!cfg.alOn||!firstT)return;const o=off(),t0=c.t/1000-o;let ch=0;
  const lp=D[sel]&&D[sel].p;const chk=(cl,x)=>{const e=x.p*.0008;if(cl>x.p+e)x.ab=true;if(cl<x.p-e)x.bl=true};if(lp)c.lv.forEach(x=>{if(!x.brk){chk(lp,x);if(x.ab&&x.bl){x.brk=true;ch=1}}});
- const LB=(cfg.alBrkH||24)*3600;for(const t in bars){if(+t<lastT-LB)continue;const cl=bars[t][3];c.lv.forEach(x=>{if(x.brk||(x.kind==='pk'&&+t<=x.ts/1000-o))return;/* хай пампа пробивают только свечи после него */const e=x.p*.0008;if(cl>x.p+e)x.ab=true;if(cl<x.p-e)x.bl=true;if((x.ab&&x.bl)||(+t>t0&&x.dir&&(x.dir==='h'?cl>x.p+x.p*.001:cl<x.p-x.p*.001))){x.brk=true;ch=1}})}if(ch)alevDraw()}
+ /* идём с конца по шагу свечи: перебор всех 15–30 тысяч загруженных свечей раз в секунду давал рывок */const LB=(cfg.alBrkH||24)*3600,st=TSEC[tf]||60;for(let t=lastT;t>=lastT-LB&&t>=firstT;t-=st){const b=bars[t];if(!b)continue;const cl=b[3];c.lv.forEach(x=>{if(x.brk||(x.kind==='pk'&&+t<=x.ts/1000-o))return;/* хай пампа пробивают только свечи после него */const e=x.p*.0008;if(cl>x.p+e)x.ab=true;if(cl<x.p-e)x.bl=true;if((x.ab&&x.bl)||(+t>t0&&x.dir&&(x.dir==='h'?cl>x.p+x.p*.001:cl<x.p-x.p*.001))){x.brk=true;ch=1}})}if(ch)alevDraw()}
 setInterval(alevLive,1000);
 let alRays=[];
 function alevDraw(){alLines.forEach(l=>{try{cs.removePriceLine(l)}catch(e){erq(e)}});alLines=[];alRays=[];if(!cfg.alOn)return;const c=ALC[sel],d=D[sel];if(!c||!d)return;
