@@ -44,5 +44,5 @@ async function impWhy(d,hit,K,W,pct){const nw=Date.now();WHYT=WHYT.filter(t=>nw-
  return o}
 const whyPf=p=>(+p).toFixed(dp(+p));
 // причина готова через секунду-две — дописываем её в уже показанный алерт, в архив и в панель
-function impWhyPut(e){const w=e.m&&e.m.why;if(!w||e.wOk)return;e.wOk=1;const x=(impRb(e.dir,e.pct,e.m)&&!e.rb?IRB:'');if(e.el&&e.el.isConnected){const b=e.el.querySelector('.cb'),q=document.createElement('em');q.className='cwhy';q.textContent='Из-за чего: '+w+(x?'. '+x:'');b.insertBefore(q,b.querySelector('.cbt'))}
+function impWhyPut(e){const w=e.m&&e.m.why;if(!w||e.wOk)return;e.wOk=1;if(e.el&&e.el.isConnected){const b=e.el.querySelector('.cb'),q=document.createElement('em');q.className='cwhy';q.textContent='Из-за чего: '+w;b.insertBefore(q,b.querySelector('.cbt'))}
  if(e.arc){e.arc.txt+=' · '+w;e.arc.why=w;try{localStorage.setItem('arc',JSON.stringify(ARC))}catch(er){erq(er)}}impDirty=1}

@@ -124,10 +124,12 @@ function mgBuild(force){const G=$('mg'),on=cfg.mgOn;['chart','hs','oip','tools',
   const se=ch.addCandlestickSeries({upColor:c0.cu,downColor:c0.cdn,wickUpColor:c0.cu,wickDownColor:c0.cdn,borderVisible:false}),c={s:i.s,tf:i.t,el,ch,se,t:el.querySelector('.mt')};mgCh.push(c);mgTitle(c);mgLoad(c)});
  mgSub(it)}
 const top60=()=>Object.values(D).sort((a,b)=>b.vol-a.vol).slice(0,60);
+// обычный час монеты — медиана размаха 24 последних полных часов (для «тихого часа» у импульсов). Раз в час на монету, вес 1
+async function hourMed(d){const H=await j(`${F}/fapi/v1/klines?symbol=${d.s}&interval=1h&limit=25`);if(!Array.isArray(H))return;const c0=Math.floor(Date.now()/36e5)*36e5,a=H.filter(x=>+x[0]<c0&&+x[3]>0).slice(-24).map(x=>(+x[2]/+x[3]-1)*100).sort((p,q)=>p-q);d.hT=Date.now();d.hM=a.length>=24?(a[11]+a[12])/2:0}
 async function natrLoop(){const L0=Object.values(D).filter(d=>typeof okS==='function'?okS(d):true).sort((a,b)=>b.vol-a.vol).slice(0,200);try{btcK=await j(`${F}/fapi/v1/klines?symbol=BTCUSDT&interval=5m&limit=49`)}catch(e){erq(e)}for(const d of L0){while((window.bnBan&&bnBan())||(window.bnBusy&&bnBusy()))await sleep(5000);if(!mkLead)await sleep(1500);try{const K=await j(`${F}/fapi/v1/klines?symbol=${d.s}&interval=5m&limit=49`),k=K.slice(-15);{const hs=d.h||(d.h=[]),t0=hs.length?hs[0][0]:Date.now(),pre=K.filter(x=>+x[0]+3e5<t0&&+x[0]>Date.now()-20*6e4).flatMap(x=>[[+x[0]+1,+x[1]],[+x[0]+1.5e5,(+x[2]+ +x[3])/2],[+x[0]+3e5-1,+x[4]]]);if(pre.length)d.h=pre.concat(hs)}d.cor=corr(K);let s=0;
   for(let i=1;i<k.length;i++){const h=+k[i][2],l=+k[i][3],pc=+k[i-1][4];s+=Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc))}
   const L=k.length-1,c=+k[L][4],qv=(a,b)=>k.slice(a,b).reduce((z,x)=>z+ +x[7],0);
-  d.natr=s/L/c*100;d.ch15=(c/+k[L-3][4]-1)*100;d.ch1h=(c/+k[L-12][4]-1)*100;d.v5=+k[L][7];d.v1h=qv(L-11,L+1);d.vavg=qv(0,L)/L;dirty=1}catch(e){erq(e)}await sleep(300)}setTimeout(natrLoop,5000)}   // 300 мс между монетами: круг по 200 монетам ≈ 1 мин, ~200 из 2400 веса в минуту (было ~340)
+  d.natr=s/L/c*100;d.ch15=(c/+k[L-3][4]-1)*100;d.ch1h=(c/+k[L-12][4]-1)*100;d.v5=+k[L][7];d.v1h=qv(L-11,L+1);d.vavg=qv(0,L)/L;d.k5=K.slice(-15).map(x=>[+x[0],+x[2],+x[3]]);d.k5T=Date.now();dirty=1;if(cfg.scOn&&cfg.scQ!==false&&!(Date.now()-d.hT<36e5))await hourMed(d)}catch(e){erq(e)}await sleep(300)}setTimeout(natrLoop,5000)}   // 300 мс между монетами: круг по 200 монетам ≈ 1 мин, ~200 из 2400 веса в минуту (было ~340)
 async function oiLoop(){if(cfg.cols.includes('oi'))for(const d of top60()){try{
   const k=await j(`${F}/futures/data/openInterestHist?symbol=${d.s}&period=1h&limit=25`);
   if(Array.isArray(k)&&k.length>1)d.oi=(+k[k.length-1].sumOpenInterest/+k[0].sumOpenInterest-1)*100;if(!isFinite(d.oi))d.oi=null;
