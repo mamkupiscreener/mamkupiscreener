@@ -100,6 +100,8 @@ function zoomPar(){const v=cfg.zoomSp||1;return {k:[0,.00045,.0008,.0013][v]||.0
 function smoothWheel(ch,el,getS){if(!ch||!el)return;el._swCh=ch;if(getS)el._swS=getS;if(el._sw)return;el._sw=1;
  // анимируем шаг между свечами (в логарифме) вокруг точки под курсором — точка не уезжает вбок, а у предела масштаба ничего не двигается
  const A={on:0,a:0,f:0,bs:1,bsT:1,x:-1,fr:0};let raf=0;
+ // слева догрузилась история — номера свечей сдвинулись, опорную точку зума двигаем вместе с ними. Иначе следующий кадр возвращал график на тысячу свечей назад (5м — 3.5 дня)
+ el._swSh=n=>{A.a+=n};el._swStop=()=>{A.on=0};
  const lim=(c,W)=>{let mn=.5,mx=80;try{const o=c.options().timeScale;if(o.minBarSpacing>0)mn=o.minBarSpacing;if(o.maxBarSpacing>0)mx=Math.min(mx,o.maxBarSpacing)}catch(e){erq(e)}try{const s=el._swS&&el._swS(),N=s?s.data().length:0;if(N>0&&W>0)mn=Math.max(mn,W/(N*1.15+12))}catch(e){erq(e)}return [mn,Math.max(mx,mn)]};
  const step=()=>{raf=0;const c=el._swCh;let ts;try{ts=c.timeScale()}catch(e){A.on=0;return}const W=ts.width();if(!A.on||!W){A.on=0;return}
   const l0=Math.log(A.bs),d=Math.log(A.bsT)-l0,done=Math.abs(d)<.004||++A.fr>90;A.bs=done?A.bsT:Math.exp(l0+d*zoomPar().a);

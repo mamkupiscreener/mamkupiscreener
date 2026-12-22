@@ -74,7 +74,10 @@ function upd(x){if(!x.s.endsWith('USDT')||x.s.includes('_'))return;
  const n=Date.now(),hs=d.h||(d.h=[]);{const nh=d.nh||(d.nh=[]);if(!nh.length||n-nh[nh.length-1][0]>=2000){nh.push([n,d.n]);while(nh.length>2&&nh[1][0]<=n-60000)nh.shift();const a0=nh[0],dt=(n-a0[0])/1000;if(dt>=30){const avg=d.n/86400;d.tpsN=Math.max(0,(d.n-a0[1])/dt+avg);d.tps=avg>0?d.tpsN/avg:null}}}if(!hs.length||n-hs[hs.length-1][0]>=4000){hs.push([n,d.p]);while(hs[0][0]<n-20*6e4)hs.shift();try{pmFastChk(d,n)}catch(e){erq(e)}}if(cfg.scOn&&hs.length)scan(d,n)}
 const okS=d=>d.vol>=(isEq(d.s)?cfg.mvs:cfg.mvc)*1e6&&!cfg.bl.includes(d.s)&&!(cfg.dHide&&dimmed(d))&&(isEq(d.s)?cfg.showS:cfg.showC);
 const dimmed=d=>!(d.hot>Date.now())&&((cfg.dnOn&&d.natr!=null&&d.natr<cfg.dnN)||(cfg.dmOn&&d.ch!=null&&Math.abs(d.ch)<cfg.dmV));
-function scan(d,n){if(!okS(d))return;let th=cfg.scP;if(d.hot>n){if(d.hlv!=='imp'||cfg.pdP<=cfg.scP)return;th=cfg.pdP}const w=cfg.scW*6e4,hs=d.h;if(hs[0][0]>n-w*.7)return;let mn=d.p,mx=d.p;
+// порог у каждой монеты свой: не меньше заданного и не меньше scK её обычных 5-минутных свечей (NATR). На 28 днях по всему рынку при 1.5 алертов вдвое меньше (около 165 в день вместо 330),
+// а самая шумная монета даёт 10–14 вместо 42–74; доля продолжений та же
+const impTh=d=>Math.max(cfg.scP,d.natr>0&&cfg.scK>0?Math.min(cfg.pdP>cfg.scP?cfg.pdP:1e9,cfg.scK*d.natr):0);
+function scan(d,n){if(!okS(d))return;let th=impTh(d);if(d.hot>n){if(d.hlv!=='imp'||cfg.pdP<=th)return;th=cfg.pdP}const w=cfg.scW*6e4,hs=d.h;if(hs[0][0]>n-w*.7)return;let mn=d.p,mx=d.p;
  for(let i=hs.length-1;i>=0&&hs[i][0]>=n-w;i--){if(hs[i][1]<mn)mn=hs[i][1];if(hs[i][1]>mx)mx=hs[i][1]}
  const up=(d.p/mn-1)*100,dn=(1-d.p/mx)*100,hit=(cfg.scD!=='down'&&up>=th)?1:(cfg.scD!=='up'&&dn>=th)?-1:0;if(!hit)return;
  if(cfg.scV&&!(d.v5!=null&&d.vavg&&d.v5>=cfg.scV*d.vavg))return;

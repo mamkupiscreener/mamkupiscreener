@@ -6,9 +6,10 @@ function fsRender(){const E=$('fsets');if(!E)return;const L=cfg.fsets||[];const 
 function fsApply(i){const o=(cfg.fsets||[])[i];if(!o)return;FSK.forEach(k=>{if(o.f[k]!==undefined)cfg[k]=o.f[k]});if(o.f.sk){sk=o.f.sk;sd=o.f.sd}save();try{volUI();syncBtns();$('bhv').classList.toggle('off',!!cfg.hideHv)}catch(e){erq(e)}dirty=1;fsRender();toast('Набор фильтров «'+o.name+'»')}
 {const E=$('fsets');if(E)E.onclick=e=>{const d=e.target.closest('[data-fsdel]');if(d){e.stopPropagation();const i=+d.dataset.fsdel,o=cfg.fsets[i];cfg.fsets.splice(i,1);save();fsRender();toast('Набор «'+o.name+'» удалён');return}
  const a=e.target.closest('[data-fs]');if(a)return fsApply(+a.dataset.fs);if(e.target.closest('[data-fsadd]')){const nm=(prompt('Название набора фильтров',`от ${cfg.mvc}M${cfg.hideHv?' без тяжей':''}`)||'').trim();if(!nm)return;(cfg.fsets=cfg.fsets||[]).push({name:nm.slice(0,24),f:fsGet()});save();fsRender();toast('Набор «'+nm+'» сохранён — переключайте одним кликом над списком')}};setInterval(fsRender,1000)}
-function volUI(){['c','s'].forEach(k=>{$('mv'+k).value=cfg['mv'+k];$('rv'+k).value=near(cfg['mv'+k])})}
-['c','s'].forEach(k=>{const kk='mv'+k;$('rv'+k).max=VST.length-1;$('rv'+k).oninput=()=>{cfg[kk]=VST[+$('rv'+k).value];$('mv'+k).value=cfg[kk];save();dirty=1};
- $('mv'+k).oninput=()=>{cfg[kk]=parseFloat(String($('mv'+k).value).replace(',','.'))||0;$('rv'+k).value=near(cfg[kk]);save();dirty=1}});volUI();
+function volFill(k){const r=$('rv'+k),v=$('mv'+k);r.style.setProperty('--f',(r.value/(VST.length-1)*100).toFixed(1)+'%');v.style.width=Math.max(1,String(v.value).length)+.3+'ch'}
+function volUI(){['c','s'].forEach(k=>{$('mv'+k).value=cfg['mv'+k];$('rv'+k).value=near(cfg['mv'+k]);volFill(k)})}
+['c','s'].forEach(k=>{const kk='mv'+k;$('rv'+k).max=VST.length-1;$('rv'+k).oninput=()=>{cfg[kk]=VST[+$('rv'+k).value];$('mv'+k).value=cfg[kk];volFill(k);save();dirty=1};
+ $('mv'+k).oninput=()=>{cfg[kk]=parseFloat(String($('mv'+k).value).replace(',','.'))||0;$('rv'+k).value=near(cfg[kk]);volFill(k);save();dirty=1}});volUI();
 $('q').onkeydown=e=>{if(e.key==='Enter'&&vis[0]){pick(vis[0]);e.target.blur()}};
 const kc=e=>(e.shiftKey?'Shift+':'')+e.code;let bindSh=false,shT=null;
 function placeRay(){if(!hov)return toast('Наведите курсор на график');const t=hov.time||tOf(hov.pt);if(t==null)return;const pr=snapM(hov.time,hov.y,hov.raw,magFor('ray'));(cfg.rays[sel]=cfg.rays[sel]||[]).push({t:t+off(),p:pr});save();lines()}
