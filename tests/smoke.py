@@ -199,6 +199,12 @@ CASES = [
  D[sel].p=111;LQM.pp=109;lqmTick();LQM.chk[0].t-=61000;lqmTick();const m2=LQM.mk[1];
  Object.assign(LQM,keep,{chk:[],mk:[],rl:[]});D[sel].p=p0;LQACC=JSON.parse(acc);try{localStorage.setItem('lqmAcc',acc)}catch(e){}cfg.lqmOn=on;
  return (n1===1&&gone&&m&&m.ok&&m.sum===5e4&&m2&&!m2.ok)||JSON.stringify({n1,gone,m,m2})})()"""),
+    ('Лента: «Где сейчас ходит» — по NATR, тихая уходит, старый импульс не висит', """(()=>{const now=Date.now(),S=Object.keys(D).filter(s=>D[s].p&&s!=='BTCUSDT'&&okS(D[s])),K=Object.keys(D).map(s=>[D[s],{hM:D[s].hM,hT:D[s].hT,k5:D[s].k5,k5T:D[s].k5T,natr:D[s].natr,v1h:D[s].v1h,h:D[s].h}]),A0=ARC.splice(0),P0=Object.assign({},PM);for(const k in PM)delete PM[k];SGW.in={};
+ const put=(s,q,natr,hM=2)=>{const d=D[s];Object.assign(d,{hM,hT:now,k5T:now,natr,v1h:0,h:[],k5:[...Array(12)].map((_,i)=>[now-(12-i)*3e5+1e3,d.p*(1+(i===5?q*2/100:0)),d.p])})};
+ for(const [d] of K)d.hM=0;const [a,b,c,e]=S;put(a,1.5,1);put(b,3,2);put(c,1.2,5);const run=()=>sgCards().run,g=()=>run().map(o=>o.s).join();
+ const r1=g()===[b,a].join(),x=run()[0],r2=x.big==='×3.0'&&x.st&&/За час 6.0%, обычно 2.0%/.test(x.ds);put(a,1.2,1);const r3=g()===[b,a].join();put(a,1.05,1);const r4=g()===b;put(a,1.2,1);const r5=g()===b;
+ ARC.unshift({k:'imp',s:e,t:now-40*6e4,txt:'+3% за минуту',dir:1});const r6=g()===b;ARC[0].t=now-6e4;const r7=g()===[b,e].join();
+ ARC.length=0;ARC.push(...A0);for(const k in P0)PM[k]=P0[k];for(const [d,o] of K)Object.assign(d,o);SGW.in={};return (r1&&r2&&r3&&r4&&r5&&r6&&r7)||JSON.stringify({r1,r2,r3,r4,r5,r6,r7,x})})()"""),
     ('Лента: карточки не пересоздаются при обновлении', """(()=>{const now=Date.now(),s=Object.keys(D).find(x=>D[x].p&&x!=='BTCUSDT');ARC.unshift({k:'lc',s,t:now,txt:'Каскад ликвидаций шортов: $1M за 30 с',dir:1,st:1});setView('sig');sgRender();const e1=$('sgv').querySelector('.sgcol[data-col="wh"] .sgc[data-sgs="'+s+'"]');sgRender();sgRender();const e2=$('sgv').querySelector('.sgcol[data-col="wh"] .sgc[data-sgs="'+s+'"]');ARC.shift();setView('chart');return (!!e1&&e1===e2)||JSON.stringify({e1:!!e1,same:e1===e2})})()"""),
     ('Фандинг: та же монета не чаще раза в 4 часа', """(()=>{const now=Date.now(),s='SOLUSDT',o=[D[s].fr,D[s].nf];FRC={};Object.keys(FRAL).forEach(k=>delete FRAL[k]);const n0=ARC.filter(x=>x.k==='fr').length;
  D[s].fr=-.003;D[s].nf=now+5*6e4;frAlChk();const n1=ARC.filter(x=>x.k==='fr').length;D[s].nf=now+5*6e4+36e5;D[s].nf=now+6*6e4;frAlChk();const n2=ARC.filter(x=>x.k==='fr').length;
