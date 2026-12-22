@@ -15,7 +15,7 @@ function whyText(x,m,pf){const up=x.dir>0,R=[],tp=(x.tape||[]).filter(q=>q[1]&&q
   if(q>=.4)R.push([.3+q*.5,`на ${z[0]} за 10 секунд ${up?'купили':'продали'} $${m(z[1].b10)} по рынку`])}
  if(x.lvl){const w=`пробит ${up?'максимум':'минимум'} за ${x.lvl} ч`;if(x.oi!=null&&x.oi<=-.5)R.push([.62,`похоже на стопы: ${w}, открытый интерес −${Math.abs(x.oi).toFixed(1)}%`]);else R.push([.33,w])}
  if(x.rob)R.push([.35,x.rob]);R.sort((a,b)=>b[0]-a[0]);
- if(!R.some(r=>r[0]>.35)&&sd!=null)R.unshift([0,sd>=.55?`крупных заявок не видно — много мелких ${up?'покупок':'продаж'} (${pc(sd)}% ленты)`:'явной причины не видно: крупных заявок нет, перевеса в ленте тоже']);
+ if(!R.some(r=>r[0]>.35)&&sd!=null){const E=[...new Set(tp.map(q=>q[0]))],w=E.length>3?`на ${E.length} биржах`:'на '+E.join(', ').replace(/, ([^,]+)$/,' и $1');R.unshift([0,sd>=.55?`крупных заявок ${w} не видно — много мелких ${up?'покупок':'продаж'} (${pc(sd)}% ленты)`:`явной причины не видно: крупных заявок ${w} нет, перевеса в ленте тоже`])}
  return R.slice(0,R[2]&&R[2][0]>=.6?3:2).map(r=>r[1]).join('; ')}
 // плотности исчезают из списка, как только цена их прошла, — помним те, что видели за последние 10 минут
 function whyWalls(d,L){const n=Date.now(),W=d.wl||(d.wl={});for(const x of L){const k=x.side+':'+x.p,o=W[k];W[k]={side:x.side,p:x.p,usd:Math.max(x.usd,o?o.usd:0),t:n}}for(const k in W)if(n-W[k].t>6e5)delete W[k]}

@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 78;
+const VERSION = 79;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -847,8 +847,16 @@ function lstCoins(t) {
   for (const m of String(t).matchAll(/\(([A-Za-z0-9]{2,12})\)/g)) add(m[1]);
   for (const m of String(t).matchAll(/\b([A-Z0-9]{2,15})(?:\/)?USDT\b/g)) add(m[1]);
   for (const m of String(t).matchAll(/\b([A-Z0-9]{2,15})\/(?:USD|USDC|KRW|BTC)\b/g)) add(m[1]);
-  return [...S].slice(0, 6);
+  // голый список без скобок и USDT: «Will Delist PNUT on…», «to delist ZKJ, NAVX and RVN spot trading pairs», «Notice of PNUT Delisting». Раньше такие делистинги проходили без алерта
+  const lst = '([A-Z0-9]{1,12}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*)[A-Z0-9]{1,12})*)';
+  const bare = (x) => x.split(/\s*,\s*(?:and\s+)?|\s+and\s+|\s*&\s*/).forEach((c) => { if (!/^\d+$/.test(c)) { if (/^[A-Z]$/.test(c)) S.add(c); else add(c); } });
+  for (const m of String(t).matchAll(new RegExp('\\b(?:[Dd]elist|[Rr]emove)\\s+' + lst + '(?=\\s*$|\\s+(?:on|from|spot|perpetual|trading)\\b|\\s*[(–—-])', 'g'))) bare(m[1]);
+  for (const m of String(t).matchAll(new RegExp('\\bof\\s+' + lst + '\\s+Delisting\\b', 'g'))) bare(m[1]);
+  if (/Inverse/.test(t)) for (const m of String(t).matchAll(/\b([A-Z0-9]{2,12})USD\b/g)) add(m[1]);
+  return [...S].slice(0, 15);
 }
+// маржа, займы, Binance Alpha, местные сайты OKX: сама монета с биржи не уходит — в список попадает, но не звенит
+const lstMinor = (a) => (a.kind === 'del' && a.ex === 'Binance' && /\b(?:Margin|Loans?|Alpha|Collateral|Earn)\b/.test(a.title) && !/\b(?:Spot|Futures)\b/i.test(a.title)) || /\bOKX (?:Brazil|Australia|TR|US|EEA|Singapore|UAE)\b/.test(a.title);
 async function lstFetch() {
   const out = [], why = [], ms = (e) => String(e && e.message || e).slice(0, 60);
   try { const j = await jf('https://www.binance.com/bapi/composite/v1/public/cms/article/list/query?type=1&pageNo=1&pageSize=15', 5000); const C = (j && j.data && j.data.catalogs) || []; let n = 0;
@@ -859,7 +867,7 @@ async function lstFetch() {
   for (const [ty, k] of [['announcements-new-listings', 'new'], ['announcements-delistings', 'del']]) { try { const j = await jf(`https://www.okx.com/api/v5/support/announcements?annType=${ty}`, 5000); const L = (j && j.data && j.data[0] && j.data[0].details) || [];
     L.slice(0, 10).forEach((a) => out.push({ id: 'ok:' + (a.url || a.title), ex: 'OKX', kind: k, title: a.title, t: +a.pTime || 0, url: a.url })); why.push('OKX ' + k + ' ' + L.length + (L.length ? '' : ' ' + JSON.stringify(j).slice(0, 60))); } catch (e) { why.push('OKX ✕ ' + ms(e)); } }
   try { const j = await jf('https://api-manager.upbit.com/api/v1/announcements?os=web&page=1&per_page=20&category=trade', 5000); const L = (j && j.data && j.data.notices) || [];
-    L.forEach((a) => { const t = String(a.title || ''); const k = /거래지원 종료|delist/i.test(t) ? 'del' : /유의 종목|유의종목/.test(t) ? 'warn' : /디지털 자산 추가|신규 거래지원|마켓 추가|거래지원 안내|listing/i.test(t) ? 'new' : null;
+    L.forEach((a) => { const t = String(a.title || ''); const k = /거래지원 종료|delist/i.test(t) ? 'del' : /유의 ?종목.*해제/.test(t) ? 'ok' : /유의 종목|유의종목/.test(t) ? 'warn' : /디지털 자산 추가|신규 거래지원|마켓 추가|거래지원 안내|listing/i.test(t) ? 'new' : null;
       if (k) out.push({ id: 'up:' + a.id, ex: 'Upbit', kind: k, title: t, t: Date.parse(a.listed_at || a.first_listed_at || '') || 0, url: 'https://upbit.com/service_center/notice?id=' + a.id }); });
     why.push('Upbit ' + L.length); } catch (e) { why.push('Upbit ✕ ' + ms(e)); }
   return { out, why };
@@ -870,19 +878,22 @@ async function srvListings(env, users) {
   const { out, why } = await lstFetch(); const now = Date.now();
   // первый проход по бирже — запоминаем всё без алертов, чтобы не прислать пачку старых анонсов
   const known = {}; for (const r of (await env.DB.prepare('SELECT ex, COUNT(*) AS n FROM lst2 GROUP BY ex').all()).results || []) known[r.ex] = r.n > 0;
-  const fresh = [], A = out.filter((a) => a.title), isF = (a) => known[a.ex] && (!a.t || now - a.t < 6 * 3600e3) && lstCoins(a.title).length > 0;
+  const fresh = [], A = out.filter((a) => a.title), isF = (a) => known[a.ex] && (!a.t || now - a.t < 6 * 3600e3) && !lstMinor(a) && lstCoins(a.title).length > 0;
   if (A.length) { const st = env.DB.prepare('INSERT OR IGNORE INTO lst2 (id,seen,al,ex,kind,title,coins,url) VALUES (?,?,?,?,?,?,?,?)'); const res = await env.DB.batch(A.map((a) => st.bind(a.id, now, isF(a) ? 1 : 0, a.ex, a.kind, String(a.title).slice(0, 300), lstCoins(a.title).join(','), a.url || '')));
     A.forEach((a, i) => { const r = res[i]; if (r && r.meta && r.meta.changes && isF(a)) fresh.push(a); }); }
   if ((await env.KV.get('lstProbe')) !== String(VERSION)) { await env.KV.put('lstProbe', String(VERSION)); await srvLog(env, 'LST', out.length ? 1 : 0, why.join(' · ')); }
   if (Math.floor(now / 60e3) % 60 === 0) { await env.DB.prepare('DELETE FROM lst2 WHERE seen < ?').bind(now - 30 * 864e5).run(); try { await env.DB.prepare("DELETE FROM kc WHERE k LIKE 'gs:%' AND t < ?").bind(now - 864e5).run(); } catch {} }
-  const KN = { new: ['🆕', 'Листинг'], del: ['⛔', 'Делистинг'], warn: ['⚠️', 'Предупреждение о делистинге'] };
-  for (const a of fresh.slice(0, 5)) {
-    const cs = lstCoins(a.title), k = KN[a.kind] || KN.new;
-    const text = `${k[0]} <b>${k[1]} на ${a.ex}</b>${cs.length ? ': ' + cs.map((c) => '<code>' + esc(c) + '</code>').join(', ') : ''}\n<i>${esc(a.title)}</i>` +
-      (a.kind === 'new' ? `\n${a.ex === 'Upbit' ? 'После листинга на Upbit монета часто резко растёт на всех биржах в первые минуты' : 'Монета может резко двигаться сразу после анонса и в момент начала торгов'}` : '\nПосле анонса делистинга монету обычно продают') + '\n<i>Сервер 24/7</i>';
+  const KN = { new: ['🆕', 'Листинг'], del: ['⛔', 'Делистинг'], warn: ['⚠️', 'Предупреждение о делистинге'], ok: ['✅', 'Снято предупреждение о делистинге'] };
+  // объявления одной биржи — одним сообщением: Bybit снимает по 7 монет за раз, а раньше всё после пятого терялось
+  const G = []; for (const a of fresh) { const g = G.find((x) => x.ex === a.ex && x.kind === a.kind); if (g) g.L.push(a); else G.push({ ex: a.ex, kind: a.kind, url: a.url, L: [a] }); }
+  for (const a of G) {
+    const cs = [...new Set(a.L.flatMap((x) => lstCoins(x.title)))].slice(0, 30), k = KN[a.kind] || KN.new, more = a.L.length - 4;
+    const tt = a.L.slice(0, 4).map((x) => '<i>' + esc(String(x.title).trim().slice(0, 300)) + '</i>').join('\n') + (more > 0 ? `\n<i>… и ещё ${more}</i>` : '');
+    const text = `${k[0]} <b>${k[1]} на ${a.ex}</b>${cs.length ? ': ' + cs.map((c) => '<code>' + esc(c) + '</code>').join(', ') : ''}\n${tt}` +
+      (a.kind === 'new' ? `\n${a.ex === 'Upbit' ? 'После листинга на Upbit монета часто резко растёт на всех биржах в первые минуты' : 'Монета может резко двигаться сразу после анонса и в момент начала торгов'}` : a.kind === 'ok' ? '\nБиржа сняла с монеты пометку «под риском»: торги продолжаются' : '\nПосле анонса делистинга монету обычно продают') + '\n<i>Сервер 24/7</i>';
     const kb = { inline_keyboard: [[...(cs[0] ? [{ text: '📈 ' + cs[0] + ' в скринере', url: SITE + '#' + cs[0] }] : []), ...(a.url ? [{ text: 'Анонс', url: a.url }] : [])]] };
     for (const u of users) { const pr = await getPrefs(env, u); if (pr.pause || pr.lst === 0 || (pr.quiet && isQuietNow())) continue; await alSave(env, u, 'lst', text, kb); try { await send(env, u, text, kb); } catch {} }
-    await srvLog(env, 'LST:' + a.ex, 1, a.kind + ' ' + a.title);
+    await srvLog(env, 'LST:' + a.ex, 1, a.kind + ' ' + cs.join(',') + ' · ' + a.L[0].title);
   }
 }
 
@@ -968,7 +979,7 @@ function whyText(x,m,pf){const up=x.dir>0,R=[],tp=(x.tape||[]).filter(q=>q[1]&&q
   if(q>=.4)R.push([.3+q*.5,`на ${z[0]} за 10 секунд ${up?'купили':'продали'} $${m(z[1].b10)} по рынку`])}
  if(x.lvl){const w=`пробит ${up?'максимум':'минимум'} за ${x.lvl} ч`;if(x.oi!=null&&x.oi<=-.5)R.push([.62,`похоже на стопы: ${w}, открытый интерес −${Math.abs(x.oi).toFixed(1)}%`]);else R.push([.33,w])}
  if(x.rob)R.push([.35,x.rob]);R.sort((a,b)=>b[0]-a[0]);
- if(!R.some(r=>r[0]>.35)&&sd!=null)R.unshift([0,sd>=.55?`крупных заявок не видно — много мелких ${up?'покупок':'продаж'} (${pc(sd)}% ленты)`:'явной причины не видно: крупных заявок нет, перевеса в ленте тоже']);
+ if(!R.some(r=>r[0]>.35)&&sd!=null){const E=[...new Set(tp.map(q=>q[0]))],w=E.length>3?`на ${E.length} биржах`:'на '+E.join(', ').replace(/, ([^,]+)$/,' и $1');R.unshift([0,sd>=.55?`крупных заявок ${w} не видно — много мелких ${up?'покупок':'продаж'} (${pc(sd)}% ленты)`:`явной причины не видно: крупных заявок ${w} нет, перевеса в ленте тоже`])}
  return R.slice(0,R[2]&&R[2][0]>=.6?3:2).map(r=>r[1]).join('; ')}
 const whyM = (v) => v >= 1e6 ? (v / 1e6).toFixed(1).replace('.0', '') + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : String(Math.round(v));
 async function whyTrades(ex, s) {

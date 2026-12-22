@@ -4,7 +4,7 @@ const dir = path.dirname(fileURLToPath(import.meta.url)); process.chdir(dir);
 // старые сценарии только печатают: здесь записано, что они обязаны напечатать (n — сколько сообщений ушло)
 const imp1 = '▲ +2.5% за минуту', imp5 = '▲ +2.6% за 5 мин';
 const WANT = {
-  'run.mjs': { n: 4, has: ['проход 1 (тихий): в базе 4 отправлено 0', 'Листинг на Binance</b>: <code>KITE', 'Листинг на Bybit</b>: <code>ABC', 'Листинг на Upbit</b>: <code>API3'] },
+  'run.mjs': { n: 7, has: ['проход 1 (тихий): в базе 5 отправлено 0', 'Листинг на Binance</b>: <code>KITE', 'Листинг на Bybit</b>: <code>ABC</code>, <code>AB2</code>, <code>AB3</code>, <code>AB4</code>, <code>AB5</code>, <code>AB6</code>, <code>AB7</code>', '… и ещё 3', 'Листинг на Upbit</b>: <code>API3', 'Делистинг на OKX</b>: <code>ZKJ</code>, <code>NAVX</code>, <code>J</code>, <code>RVN</code>', 'Делистинг на Binance</b>: <code>PNUT', 'Снято предупреждение о делистинге на Upbit</b>: <code>EGLD', 'пометку «под риском»'], not: ['INIT'] },
   'run2.mjs': { n: 1, has: ['у 3 монет', '<code>AAA</code> -0.400%', '<code>FFF</code> 0.300%'], not: ['CCC', 'DDD'] },
   'run3.mjs': { n: 1, has: [imp1] }, 'run5.mjs': { n: 0 }, 'run6.mjs': { n: 1, has: [imp5] }, 'run7.mjs': { n: 0 }, 'run8.mjs': { n: 0 }, 'run9.mjs': { n: 1, has: [imp5] },
   'run4.mjs': { has: ['sym DOGEUSDT PEPEUSDT', 'muted DOGE true XRP false', 'imp muted true', 'after unmute DOGE false'] },
