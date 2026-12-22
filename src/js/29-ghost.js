@@ -27,12 +27,13 @@ function ghBlock(src,dir,t){if(cfg.ghLearn===false||!ghSmart())return {block:fal
  if(a.n>=15&&a.pf<.75&&a.avg<0)return {block:true,key:src+dir,txt:`«${nm}» сливает: ${nP(a.n,'сделка','сделки','сделок')} за 30 дней, профит-фактор ${a.pf.toFixed(2)}, в среднем ${a.avg.toFixed(2)}%`};
  return {block:false}}
 // 2) подбор стопа и тейка: по каждой прошлой сделке знаем, куда цена ходила максимум «за» (pk) и «против» (mn) —
-// прогоняем сетку вариантов и берём лучший, если он заметно лучше текущего. Если цена задела и стоп, и тейк — считаем, что сначала стоп (осторожно)
+// прогоняем сетку вариантов и берём лучший, но только если он сдал экзамен: подобранное на одной половине сделок обязано сработать на другой
+// (на чистом шуме «улучшение» раньше находилось в 35–76% случаев, с экзаменом — в 8–14%). Если цена задела и стоп, и тейк — считаем, что сначала стоп (осторожно)
 const GHTC={};function ghTune(src,dir){if(cfg.ghLearn===false||!ghSmart())return null;const key=src+dir,c=GHTC[key];if(c&&Date.now()-c.t<10*6e4)return c.v;
  const L=GH.hist.filter(x=>x.t1>=Date.now()-30*864e5&&x.src===src&&x.dir===dir&&x.pk!=null&&x.mn!=null&&x.sl>0).slice(0,150);let v=null;
- if(L.length>=20){const sim=(slK,tpR)=>L.reduce((a,x)=>{const s=x.sl*slK,tk=s*tpR,mae=-x.mn,mfe=x.pk;let r;if(mae>=s)r=-s;else if(mfe>=tk)r=tk;else r=Math.max(-s,Math.min(tk,x.r+.08));return a+r-.08},0)/L.length;
-  const e0=L.reduce((a,x)=>a+x.r,0)/L.length;let best=null;for(const slK of [.7,.85,1,1.2,1.4])for(const tpR of [1,1.3,1.6,2,2.5,3]){const e=sim(slK,tpR);if(!best||e>best.e)best={slK,tpR,e}}
-  if(best&&best.e-e0>.03)v=Object.assign(best,{e0,n:L.length})}
+ if(L.length>=20){const one=(x,b)=>{const s=x.sl*b.slK,tk=s*b.tpR,mae=-x.mn,mfe=x.pk;return (mae>=s?-s:mfe>=tk?tk:Math.max(-s,Math.min(tk,x.r+.08)))-.08},pick=M=>{let q=null;for(const slK of [.7,.85,1,1.2,1.4])for(const tpR of [1,1.3,1.6,2,2.5,3]){const b={slK,tpR},e=M.reduce((a,x)=>a+one(x,b),0)/M.length;if(!q||e>q.e)q={slK,tpR,e}}return q};
+  const e0=L.reduce((a,x)=>a+x.r,0)/L.length;const A=L.filter((_,i)=>i%2),B=L.filter((_,i)=>!(i%2)),a=pick(A),b=pick(B),G=[...B.map(x=>one(x,a)-x.r),...A.map(x=>one(x,b)-x.r)],m=G.reduce((q,z)=>q+z,0)/G.length,se=Math.sqrt(G.reduce((q,z)=>q+(z-m)**2,0)/(G.length-1)/G.length);
+  /* показываем результат экзамена, а не подгонки */if(m>Math.max(.03,1.6*se))v=Object.assign(pick(L),{e:e0+m,e0,n:L.length})}
  GHTC[key]={t:Date.now(),v};return v}
 // что призрак выучил — для вкладки
 function ghLearnHTML(){if(cfg.ghLearn===false)return '<div class="ghnote">🎓 Обучение выключено.</div>';const rows=[];

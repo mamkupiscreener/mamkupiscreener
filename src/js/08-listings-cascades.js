@@ -116,7 +116,7 @@ function corr(K){if(!btcK||K.length<20)return null;const bm=new Map(btcK.map(x=>
  for(let i=1;i<K.length;i++){const b0=bm.get(K[i-1][0]),b1=bm.get(K[i][0]);if(b0&&b1){a.push(Math.log(+K[i][4]/+K[i-1][4]));b.push(Math.log(b1/b0))}}
  const n=a.length;if(n<15)return null;const ma=a.reduce((x,y)=>x+y,0)/n,mb=b.reduce((x,y)=>x+y,0)/n;let sab=0,saa=0,sbb=0;
  for(let i=0;i<n;i++){const x=a[i]-ma,y=b[i]-mb;sab+=x*y;saa+=x*x;sbb+=y*y}return saa&&sbb?sab/Math.sqrt(saa*sbb):null}
-function findDenP(bk,price,mn,mu){const lv=[...bk.bids.map(x=>[+x[0],+x[1],1]),...bk.asks.map(x=>[+x[0],+x[1],-1])].map(x=>({p:x[0],usd:x[0]*x[1],side:x[2],dist:Math.abs(x[0]/price-1)*100}));
+function findDenP(bk,price,mn,mu){const lv=[...((bk&&bk.bids)||[]).map(x=>[+x[0],+x[1],1]),...((bk&&bk.asks)||[]).map(x=>[+x[0],+x[1],-1])].map(x=>({p:x[0],usd:x[0]*x[1],side:x[2],dist:Math.abs(x[0]/price-1)*100}));
  if(!lv.length)return [];const s=lv.map(x=>x.usd).sort((x,y)=>x-y),med=s[Math.floor(s.length/2)]||1;lv.forEach(x=>x.k=x.usd/med);
  return lv.filter(x=>x.usd>=mn&&x.k>=mu).sort((x,y)=>y.usd-x.usd)}
 function findDen(bk,price){const lv=[...bk.bids.map(x=>[+x[0],+x[1],1]),...bk.asks.map(x=>[+x[0],+x[1],-1])].map(x=>({p:x[0],usd:x[0]*x[1],side:x[2],dist:Math.abs(x[0]/price-1)*100}));
