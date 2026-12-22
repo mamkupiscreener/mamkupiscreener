@@ -12,6 +12,7 @@ async function syPull(ask){if(!WORKER_URL||!cfg.auth||typeof DecompressionStream
   if(!ask&&info.t<=syT)return;if(ask&&!confirm('Загрузить данные с сервера (сохранены '+new Date(info.t).toLocaleString('ru-RU')+')? Данные в этом браузере заменятся.'))return;
   const r=await syPost('/sync/get');if(!r.ok||!r.data)return;const o=JSON.parse(await syUnzip(r.data));
   for(const k of SYK){if(o[k]==null)continue;let v=o[k];if(k==='cfg'){try{const c=JSON.parse(v),cur=JSON.parse(localStorage.getItem('cfg')||'{}');SYKEEP.forEach(x=>{if(cur[x]!=null)c[x]=cur[x];else delete c[x]});v=JSON.stringify(c)}catch(e){continue}}localStorage.setItem(k,v)}
+  if(+r.t)localStorage.setItem('ghLt',String(r.t));   // сделки призрака пришли такими, какими были в момент сохранения, — с него и доигрываем
   localStorage.setItem('syncT',String(r.t));Storage.prototype.setItem=function(){};toast('☁ Данные загружены с сервера — перезагружаю скринер');setTimeout(()=>location.reload(),600)}catch(e){syErr='не удалось загрузить: '+e.message;syUI()}}
 function syUI(){const el=$('systat');if(el)el.textContent=cfg.syncOff?'выключено':syErr?'⚠ '+syErr:syT?'сохранено '+new Date(syT).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'ещё не сохранялось'}
 setTimeout(()=>{if(cfg.auth&&!cfg.syncOff)syPull()},4000);setInterval(()=>{if(!document.hidden)syPush()},3*6e4);setTimeout(()=>syPush(),90000);

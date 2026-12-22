@@ -97,14 +97,15 @@ function ghStep(p,d,now){let ch=0;const r=(d.p/p.p0-1)*100*p.dir,age=(now-p.t)/6
 let GAPT=0,gapT1=0,gapBusy=0,gapN=0,gapTry=0;try{GAPT=+localStorage.getItem('ghLt')||0}catch(e){erq(e)}
 // шли ли цены всё это время (вкладка просто в фоне) или компьютер спал и за пропуск ничего не известно
 function gapFed(from,now){let a=from;for(const x of D.BTCUSDT&&D.BTCUSDT.h||[]){if(x[0]<=from)continue;if(x[0]-a>15e3)return false;a=x[0]}return now-a<=15e3}
+const ghHas=()=>GH.pos.length>0||GTD.some(g=>GTS[g.id].pos.length>0),gapTf=ms=>ms<1400*6e4?['1m',6e4]:ms<7000*6e4?['5m',3e5]:['1h',36e5];
 function ghGap(){const now=Date.now();if(gapBusy)return true;if(!GAPT||GAPT>now)GAPT=now;
  // интернет пропал: страница работает, а цена старая. Ждём, не сверяясь с ней; когда цены вернутся — доиграем по свечам
  const fr=Math.max(lastTk||0,lastTkP||0);if(fr&&now-fr>25e3){GAPT=Math.min(GAPT,fr);return true}
 
- if((now-GAPT>9e4||now-GAPT>2e4&&!gapFed(GAPT,now))&&gapN<5&&(GH.pos.length||GTD.some(g=>GTS[g.id].pos.length))){if(now>=gapTry&&Object.keys(D).length&&!(window.bnBan&&bnBan())){gapBusy=1;ghGapRun(GAPT).then(ok=>{if(ok){GAPT=Date.now();gapN=0}else{gapN++;gapTry=Date.now()+8000}}).catch(e=>{erq(e);gapN++;gapTry=Date.now()+8000}).finally(()=>{gapBusy=0})}return true}
+ if((now-GAPT>9e4||now-GAPT>2e4&&!gapFed(GAPT,now))&&gapN<5&&(ghHas()||cfg.al.length)){if(now>=gapTry&&Object.keys(D).length&&!(window.bnBan&&bnBan())){gapBusy=1;(async()=>{const f=GAPT;if(ghHas())await ghGapRun(f);await alGap(f);GAPT=Date.now();gapN=0})().catch(e=>{erq(e);gapN++;gapTry=Date.now()+8000}).finally(()=>{gapBusy=0})}return true}
  gapN=0;if(now-GAPT>7e3&&now-GAPT<=9e4)try{ghGapH(GAPT)}catch(e){erq(e)}GAPT=now;if(now-gapT1>1e4){gapT1=now;try{localStorage.setItem('ghLt',String(now))}catch(e){erq(e)}}return false}
 // K — свечи, from — с какого момента не смотрели, iv — длина свечи; go(цена, время) возвращает true, когда сделка закрыта
-function ghWalk(p,K,from,iv,go){const R=x=>(x/p.p0-1)*100*p.dir,X=r=>p.p0*(1+r/100*p.dir);let was=1e9;
+function ghWalk(p,K,from,iv,go){from=Math.max(from,p.t||0);/* сделку могли открыть уже после пропуска, пока грузились свечи */const R=x=>(x/p.p0-1)*100*p.dir,X=r=>p.p0*(1+r/100*p.dir);let was=1e9;
  const st=(x,t,gap)=>{let r=R(x);if(!gap&&r<=p.stop&&was>p.stop){x=X(p.stop-1e-6);r=p.stop}was=r;return go(x,t)};
  for(const k of K){const t=+k[0],o=+k[1],h=+k[2],l=+k[3],c=+k[4];if(!(c>0)||t+iv<=from)continue;if(t<from){if(st(c,t+iv-1))return;continue}
   const ad=p.dir>0?l:h,fa=p.dir>0?h:l;if(st(o,t,1)||st(ad,t+iv*.3))return;for(let q=0;q<5&&p.tp&&R(fa)>=p.tp;q++)if(st(X(p.tp+1e-6),t+iv*.6))return;if(st(fa,t+iv*.6)||st(c,Math.min(Date.now(),t+iv-1)))return}}
@@ -114,7 +115,7 @@ function ghGapQ(from,iv){const Q=new Map(),add=(s,f)=>(Q.get(s)||Q.set(s,[]).get
 function ghGapEnd(){GH.pos=GH.pos.filter(p=>!p.done);GH.hist.sort((a,b)=>b.t1-a.t1);ghSave();for(const g of GTD){const S=GTS[g.id];S.pos=S.pos.filter(p=>!p.done);S.hist.sort((a,b)=>b.t1-a.t1)}gtDirty=1;if(cfg.ghView)ghRender()}
 // вкладка в фоне: браузер будит нас раз в минуту, но цены приходили — проходим по ним, без запросов к бирже
 function ghGapH(from){const Q=ghGapQ(from,1),n=()=>GH.hist.length+GH.pos.reduce((a,p)=>a+p.ev.length,0)+GTD.reduce((a,g)=>a+GTS[g.id].hist.length,0),a=n();for(const [s,F] of Q){const K=(D[s]&&D[s].h||[]).filter(x=>x[0]>from).map(([t,p])=>[t,p,p,p,p]);if(K.length)for(const f of F)f(K)}if(n()!==a)ghGapEnd()}
-async function ghGapRun(from){const now=Date.now(),mn=(now-from)/6e4,[tfq,iv]=mn<1400?['1m',6e4]:mn<7000?['5m',3e5]:['1h',36e5],Q=ghGapQ(from,iv),L=[...Q.keys()].filter(s=>D[s]),KK={};for(let i=0;i<L.length;i+=4)await Promise.all(L.slice(i,i+4).map(async s=>{const K=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=${tfq}&startTime=${Math.floor(from/iv)*iv}&limit=${Math.min(1500,Math.ceil((now-from)/iv)+2)}`);if(!Array.isArray(K))throw new Error('нет свечей '+s);KK[s]=K}));
+async function ghGapRun(from){const now=Date.now(),[tfq,iv]=gapTf(now-from),Q=ghGapQ(from,iv),L=[...Q.keys()].filter(s=>D[s]),KK={};for(let i=0;i<L.length;i+=4)await Promise.all(L.slice(i,i+4).map(async s=>{const K=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=${tfq}&startTime=${Math.floor(from/iv)*iv}&limit=${Math.min(1500,Math.ceil((now-from)/iv)+2)}`);if(!Array.isArray(K))throw new Error('нет свечей '+s);KK[s]=K}));
  for(const s of L)for(const f of Q.get(s))f(KK[s]);ghGapEnd();return true}
 function ghTick(){if(ghGap())return;const now=Date.now();let ch=0;for(const p of GH.pos){const d=D[p.s];if(d&&d.p)ch|=ghStep(p,d,now)}
  if(ch){GH.pos=GH.pos.filter(p=>!p.done);ghSave();if(cfg.ghView)ghRender();try{if(ghSel)marks()}catch(e){erq(e)}}else if(cfg.ghView&&GH.pos.length)ghRender()}
