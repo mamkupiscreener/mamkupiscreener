@@ -9,6 +9,8 @@ from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 8795
+# наружу нельзя: иначе живые потоки бирж (WebSocket) подмешивают настоящие цены к тестовым, и проверки падают случайно
+NONET = ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost']
 SY = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'LINKUSDT', 'AVAXUSDT']
 TK = [{"symbol": s, "priceChangePercent": str(5 - i), "quoteVolume": str(9e9 / (i + 1)), "count": "86400", "lastPrice": "100"} for i, s in enumerate(SY)]
 BK = [{"symbol": s, "bidPrice": "99.99", "askPrice": "100.01"} for s in SY]
@@ -82,7 +84,7 @@ async def main():
     res = []; errs = []
     try:
         async with async_playwright() as p:
-            b = await p.chromium.launch(); W = int(os.environ.get('SWEEP_W', '1280')); pg = await b.new_page(viewport={'width': W, 'height': 720 if W > 800 else 844}, is_mobile=W <= 800, has_touch=W <= 800)
+            b = await p.chromium.launch(args=NONET); W = int(os.environ.get('SWEEP_W', '1280')); pg = await b.new_page(viewport={'width': W, 'height': 720 if W > 800 else 844}, is_mobile=W <= 800, has_touch=W <= 800)
             pg.on('pageerror', lambda e: errs.append(str(e)));pg.on('console', lambda m: errs.append('console: '+m.text[:160]) if m.type=='error' and 'net::' not in m.text and 'Failed to load' not in m.text and 'CORS' not in m.text and 'fstream' not in m.text and 'WebSocket' not in m.text else None)
 
             async def route(rt):

@@ -7,6 +7,8 @@ from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = 8791
+# наружу нельзя: иначе живые потоки бирж (WebSocket) подмешивают настоящие цены к тестовым, и проверки падают случайно
+NONET = ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost']
 SY = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'LINKUSDT', 'AVAXUSDT']
 TK = [{"symbol": s, "priceChangePercent": str(5 - i), "quoteVolume": str(9e9 / (i + 1)), "count": "86400", "lastPrice": "100"} for i, s in enumerate(SY)]
 BK = [{"symbol": s, "bidPrice": "99.99", "askPrice": "100.01"} for s in SY]
@@ -493,7 +495,7 @@ async def main():
     res = []; errs = []
     try:
         async with async_playwright() as p:
-            b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1600, 'height': 900})
+            b = await p.chromium.launch(args=NONET); pg = await b.new_page(viewport={'width': 1600, 'height': 900})
             pg.on('pageerror', lambda e: errs.append(str(e)))
 
             async def route(rt):
