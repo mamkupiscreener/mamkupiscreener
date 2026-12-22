@@ -182,6 +182,9 @@ tr.hot td{background:color-mix(in srgb,var(--g) 13%,var(--bg))}tr.hot.hdn td{bac
 #dmt{flex:1;overflow:auto;margin-top:6px}#dmt table{width:100%}#dmt th{position:sticky;top:0}#dmt td,#dmt th{text-align:right;padding:6px 8px}#dmt td:first-child,#dmt th:first-child{text-align:left}#dmt tr{cursor:pointer}#dmt .em{text-align:center!important;color:var(--m);padding:30px}
 /* ===== окно входа: стена стаканов, плашка входа ниже спреда, чтобы его было видно. Всегда тёмное, от темы не зависит ===== */
 #login{position:fixed;inset:0;z-index:30;overflow:hidden;background:#07080b;color:#c6cad3}#login[hidden]{display:none}
+/* пока открыт вход, всё остальное спрятано: и сам скринер, и его подсказки, и всплывашки. Размеры сохраняются — графику они нужны */
+body:has(>#login:not([hidden]))>:not(#login){visibility:hidden!important;pointer-events:none!important}
+
 #lgcv{position:absolute;inset:0;width:100%;height:100%;display:block;filter:blur(4px);transform:scale(1.02)}
 .lgbox{position:absolute;left:0;right:0;top:72%;transform:translateY(-50%);display:grid;grid-template:"n g a" auto/auto minmax(0,1fr) auto;align-items:center;gap:20px 48px;padding:22px max(32px,6vw);background:#07080b;border:solid #23262f;border-width:1px 0}
 .lgimg{grid-area:n;display:block;width:280px;max-width:70vw;height:auto}.lgact{grid-area:a;position:relative}

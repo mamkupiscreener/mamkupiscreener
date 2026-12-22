@@ -50,8 +50,9 @@ function tourGo(i){if(i<0)return;if(i>=TOUR.length)return tourEnd();const tdir=i
  cd.style.left=Math.max(10,Math.min(innerWidth-cw-10,x))+'px';cd.style.top=Math.max(10,Math.min(innerHeight-ch-10,y))+'px'}
 addEventListener('keydown',e=>{const T=$('tour');if(!T||T.hidden)return;if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();e.stopPropagation();tourGo(tourI+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();tourGo(tourI-1)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd()}},true);
 addEventListener('resize',()=>{const T=$('tour');if(T&&!T.hidden)tourGo(tourI)});
-const APPV='2026.12.22q';
-const NEWS=[{v:'2026.12.22q',d:'22 декабря',items:[['📗','Новое окно входа','Живые стаканы на весь экран: сделки бьют прямо по спреду, как в настоящем приводе.',''],['✈️','Самолётик на экране входа','Ставишь демо-монеты и забираешь, пока он не улетел. Есть автоигра и автовывод.','']]},
+const APPV='2026.12.22r';
+const NEWS=[{v:'2026.12.22r',d:'22 декабря',items:[['🧼','Чистый график','Одной кнопкой выключаются все слои и все оповещения. У новых пользователей так с самого начала.','Настройки → Основное → «Чистый график»']]},
+ {v:'2026.12.22q',d:'22 декабря',items:[['📗','Новое окно входа','Живые стаканы на весь экран: сделки бьют прямо по спреду, как в настоящем приводе.',''],['✈️','Самолётик на экране входа','Ставишь демо-монеты и забираешь, пока он не улетел. Есть автоигра и автовывод.','']]},
  {v:'2026.12.22n',d:'22 декабря',items:[['🔧','Арбитраж → «Фандинг» снова работает','Таблица не открывалась из-за ошибки. Теперь видно и время до выплаты на каждой бирже.',''],['🚀','Легче для телефона и слабого компьютера','Список монет и таймер у цены меньше нагружают процессор. Биржа, которая не отвечает, больше не опрашивается без остановки.','']]},
  {v:'2026.12.22m',d:'22 декабря',items:[['🤖','«Робот остановился» — без спешки','Алерт ждёт от последней заявки робота: проходит его средняя пауза с запасом, но не меньше минуты. Если робот за это время купил или продал, отсчёт начинается заново. Обрыв связи с биржей остановкой не считается. Время меняется в ⚙ → Роботы.','']]},
  {v:'2026.12.22l',d:'22 декабря',items:[['⭐','Ерши, которые торчат из диапазона','Звёздочка в списке: оба ерша в одну сторону, а глубина — от 0.6 ширины диапазона. Для них отдельный алерт и подсчёт: скринер сам проверяет, чем закончился бы вход на уровне кончиков. Это отметка, а не сигнал на вход: на 60 днях истории вышло около нуля.','']]},
@@ -167,7 +168,7 @@ $('tgbtn').onclick=()=>{const id=botId();if(!id){$('lgmsg').textContent='Вхо�
  const back=location.origin+location.pathname;location.href=`https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(id)}&origin=${encodeURIComponent(location.origin)}&request_access=write&return_to=${encodeURIComponent(back)}`};
 function tgReturn(){const m=location.hash.match(/tgAuthResult=([^&]+)/);if(!m)return false;history.replaceState(null,'',location.pathname+location.search);
  try{let s=decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const u=JSON.parse(decodeURIComponent(escape(atob(s))));if(u&&u.id){onTelegramAuth(u);return true}}catch(e){erq(e)}
- toast('Не удалось войти через Telegram. Попробуйте ещё раз.');return false}
+ $('lgmsg').textContent='Не удалось войти через Telegram. Попробуйте ещё раз.';return false}
 
 $('me').onclick=()=>pfOpen();
 (async()=>{try{applyTheme();loginGate();mk();tfBtns();syncBtns();oiBuild(0);loadInfo();lqSync();impRender();$('balv').classList.toggle('on',cfg.alOn);$('bden').classList.toggle('on',cfg.denOn);

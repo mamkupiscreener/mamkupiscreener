@@ -55,8 +55,7 @@ function avPlay(){if(!AV)avInit();const R=$('lgav'),cv=$('avcv'),x=cv.getContext
  if(!R.dataset.on){R.dataset.on=1;
   R.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='avgo')return avBtn();if(b.dataset.av){const s=AV.st,g=s<20?1:s<100?10:s<1000?50:500;return stake(b.dataset.av==='+'?s+g:s-(s<=20?1:s<=100?10:s<=1000?50:500))}if(b.dataset.avs)return stake(+b.dataset.avs);
    if(b.id==='avap'){AV.ap=!AV.ap;if(AV.ap&&AV.b<AV.st)AV.ap=false;if(!AV.ap)AV.q=false}if(b.id==='avac')AV.ac=!AV.ac;avSave();avUi()};
-  $('avst').onchange=e=>stake(num(e.target.value));$('avam').onchange=e=>{const v=num(e.target.value);AV.am=Math.max(1.01,Math.min(1000,Math.round((v||2)*100)/100));AV.ac=true;avSave();e.target.value=AV.am.toFixed(2);avUi()};
-  for(const id of ['avst','avam'])$(id).onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')e.target.blur()}}
+  $('avst').onchange=e=>stake(num(e.target.value));$('avam').onchange=e=>{const v=num(e.target.value);AV.am=Math.max(1.01,Math.min(1000,Math.round((v||2)*100)/100));AV.ac=true;avSave();e.target.value=AV.am.toFixed(2);avUi()};}
  const loop=now=>{if($('login').hidden){W=0;cv.width=cv.height=1;return}avRaf=requestAnimationFrame(loop);const dt=Math.min(.1,(now-(last||now))/1000);last=now;
   const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(2,devicePixelRatio||1);if(!w||!h)return;if(w!==W||h!==H||cv.width!==Math.round(w*d)){W=w;H=h;cv.width=Math.round(w*d);cv.height=Math.round(h*d);x.setTransform(d,0,0,d,0,0)}
   // просили поменьше движения — сам не взлетает, ждёт ставки

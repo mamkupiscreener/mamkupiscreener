@@ -37,6 +37,7 @@ $('nv').onclick=e=>{const a=e.target.closest('[data-s]');if(a){sec=a.dataset.s;c
 $('ct').onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const x=t.dataset;
  if(x.c){const on=cfg.cols.includes(x.c);if(!on&&cfg.cols.length>=10)return;cfg.cols=Object.keys(NAMES).filter(k=>k===x.c?!on:cfg.cols.includes(k));ord='';hh='';dragged=0}
  else if(x.h){const on=cfg.hb.includes(x.h);cfg.hb=Object.keys(HN).filter(k=>k===x.h?!on:cfg.hb.includes(k))}
+ else if(x.cfgclean){if(!confirm('Выключить все слои на графике и все оповещения скринера? Рисунки и ценовые алерты останутся.'))return;cfgClean();cfg.sgView=false;save();toast('График очищен — перезагружаю');setTimeout(()=>location.reload(),500);return}
  else if(x.tz){cfg.tz=x.tz;lastOI='';pick(sel)}else if(x.pin)cfg.pin=!cfg.pin;
  else if(x.ff){cfg.ff=x.ff;dragged=0}else if(x.fs){cfg.fs=+x.fs;dragged=0}else if(x.cfs)cfg.cfs=+x.cfs;else if(x.sw){cfg.sw=Math.max(swMin,+x.sw);dragged=1}
  else if(x.caadd!=null){const p=CAP[+x.caadd];(cfg.ca=cfg.ca||[]).push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),n:p?p[0]:'Своё условие',on:true,c:p?p[1].map(([m,o,v])=>({m,o,v})):[{m:'ch5',o:'ab',v:2}],cd:30,tg:true,snd:true})}

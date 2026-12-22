@@ -1,3 +1,8 @@
+// ОКНО ВХОДА открыто — скринер под ним не должен видеть ни мышь, ни клавиши: раньше сквозь него всплывали подсказки графика и срабатывали горячие клавиши.
+// Стоит первым, поэтому срабатывает раньше остальных обработчиков. Набор текста, Tab и нажатие кнопок в самом окне это не ломает
+(()=>{const L=document.getElementById('login');if(!L)return;const stop=e=>{if(!L.hidden)e.stopImmediatePropagation()};
+ for(const t of ['mousemove','mouseover','mouseout','mousedown','mouseup','dblclick','contextmenu','wheel','pointermove','pointerdown','pointerup','pointerover','pointerout','touchstart','touchmove','touchend','keydown','keyup','keypress'])addEventListener(t,stop,{capture:true,passive:true});
+ L.addEventListener('click',e=>e.stopPropagation())})();
 // ===== ЖУРНАЛ ОШИБОК: раньше сотни мест молча глотали любую ошибку, и поломка была видна только по «почему-то не работает».
 // erq(e) стоит в каждом таком catch: сетевые сбои и прочее ожидаемое пропускает, а ошибки в коде (TypeError, ReferenceError, RangeError) считает
 // и показывает в «Здоровье скринера». Никуда не отправляет. Стек читаем только у первых 20 одинаковых — это дорого, а catch бывает и в отрисовке
