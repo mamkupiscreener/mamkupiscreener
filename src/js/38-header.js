@@ -21,5 +21,6 @@
  const items=[$('sym'),$('tf'),$('tph'),$('hb'),sp2,$('hdx'),$('px')].filter(Boolean);let one=null,fitT=0;
  const fit1=()=>{const w=T.clientWidth;if(!w)return;items.forEach(x=>A.insertBefore(x,wrap));sp.style.display='none';A.classList.add('one');B.style.display='none';
   A.classList.remove('c1','c2','c3');for(const c of ['c1','c2','c3']){if(A.scrollWidth<=A.clientWidth+1)break;A.classList.add(c)}
-  if(A.scrollWidth>A.clientWidth+1){items.forEach(x=>B.appendChild(x));A.insertBefore($('px'),wrap);sp.style.display='';A.classList.remove('one','c1','c2','c3');B.style.display='';one=false}else one=true;sh()};
+  if(A.scrollWidth>A.clientWidth+1){items.forEach(x=>B.appendChild(x));A.insertBefore($('px'),wrap);sp.style.display='';A.classList.remove('one','c1','c2','c3');B.style.display='';one=false;
+   B.classList.remove('c1','c2','c3');if(innerWidth>800)for(const c of ['c1','c2','c3']){if(B.scrollWidth<=B.clientWidth+1)break;B.classList.add(c)}/* второй ряд тоже ужимается: на 1366 кнопка «Про» уходила за край */}else one=true;sh()};
  new ResizeObserver(()=>{clearTimeout(fitT);fitT=setTimeout(fit1,120)}).observe(T);setTimeout(fit1,300);setInterval(()=>{if(!document.hidden)fit1()},5000);try{chart.applyOptions({})}catch(e){erq(e)}dispatchEvent(new Event('resize'))})();

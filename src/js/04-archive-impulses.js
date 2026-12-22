@@ -13,7 +13,7 @@ let arK='all',arP=24,arQ='';
 function arRender(full){if(!cfg.arView)return;const H=$('arh');
  if(!H.dataset.ok){H.dataset.ok=1;H.innerHTML=`<div class="rbtop"><div><b class="tt">Архив алертов</b><div class="rbs" id="arsub"></div></div><div class="rbbtn"><button class="btn" data-arcsv="1">Скачать CSV</button><button class="btn" data-arclr="1">Очистить</button></div></div><div id="arst"></div><div class="rbbar"><input id="arq" placeholder="Монета…" autocomplete="off"><div id="arfl"></div></div>`;$('arq').oninput=e=>{arQ=e.target.value.trim().toUpperCase();arRender()}}
  const now=Date.now(),inP=x=>!arP||now-x.t<=arP*3600e3,base=ARC.filter(x=>inP(x)&&(!arQ||x.s.includes(arQ))),a=base.filter(x=>arK==='all'||x.k===arK);
- $('arsub').textContent=`Хранится ${ARC.length} событий в этом браузере · новые появляются сразу`;
+ $('arsub').textContent=`Хранится ${nP(ARC.length,'событие','события','событий')} в этом браузере · новые появляются сразу`;
  const cnt={};base.forEach(x=>cnt[x.k]=(cnt[x.k]||0)+1);const tc={};base.forEach(x=>tc[x.s]=(tc[x.s]||0)+1);const top=Object.entries(tc).sort((a,b)=>b[1]-a[1]).slice(0,3);
  $('arst').innerHTML=`<div class="rbk"><span>Событий за период</span><b>${base.length}</b><i>${arP?'за '+(arP<24?arP+' ч':arP/24+' д'):'за всё время'}</i></div>`+Object.keys(ARK).map(k=>`<div class="rbk"><span>${ARK[k][0]}</span><b style="color:color-mix(in srgb,${ARK[k][1]} 68%,var(--t,#888))">${cnt[k]||0}</b></div>`).join('')+`<div class="rbk wide"><span>Чаще всего</span><b class="rbx">${top.map(([s,n])=>`<em>${s.replace('USDT','')} <b>${n}</b></em>`).join('')||'—'}</b></div>`;
  const chip=(a,on,t,c)=>`<button ${a} class="${on?'on':''}"${on&&c?` style="--cc:${c}"`:''}>${t}</button>`;

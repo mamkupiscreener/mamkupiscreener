@@ -558,7 +558,7 @@ CASES = [
         const L=atCalc(B,2),sup=L.find(x=>!x.hi),ok1=!!sup&&sup.t.length>=3&&sup.sl>0;
         const N=[];for(let x=0;x<200;x++){const v=100+((x*37)%11)*.01;N.push([x,v,v+.02,v-.02,v])}const flat=atCalc(N,2).length===0;
         setView('chart');const a0=cfg.alOn,t0=cfg.atOn;cfg.alOn=true;cfg.atOn=true;const d=D[sel],o=off(),tf0=TSEC[tf],T=lastT+o;
-        const keep=ATC.L,kk=ATC.k,upd=window.atUpd;window.atUpd=()=>{};ATC.k='lock';ATC.L=[{hi:false,t1:T-60*tf0,p1:d.p*.97,t2:T-10*tf0,p2:d.p*.99,n:3,tt:[T-60*tf0,T-35*tf0,T-10*tf0],s:sel}];await new Promise(r=>setTimeout(r,80));
+        const keep=ATC.L,kk=ATC.k,upd=window.atUpd;window.atUpd=()=>{};ATC.k='lock';ATC.L=[{hi:false,t1:T-60*tf0,p1:d.p*.97,t2:T-10*tf0,p2:d.p*.99,n:3,tt:[T-60*tf0,T-35*tf0,T-10*tf0],s:sel}];for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,50));if([...document.querySelectorAll('#ov text')].some(e=>e.textContent==='×3'))break}
         const xe=xOf(ATC.L[0].t2-o),dash=[...document.querySelectorAll('#ov line')].some(e=>!e.getAttribute('stroke-dasharray')&&Math.abs(+e.getAttribute('x2')-xe)<1.5&&+e.getAttribute('x2')<chart.timeScale().width()-5),lbl=[...document.querySelectorAll('#ov text')].some(e=>e.textContent==='×3');
         const sent=[],tg=window.tgSend,al=cfg.atAl;window.tgSend=h=>{sent.push(String(h));return Promise.resolve()};cfg.atAl=true;ATC.T=Object.keys(bars).map(Number).sort((a,b)=>a-b);const lb=ATC.T[ATC.T.length-2],bk2=bars[lb].slice();
         const lp=tlAt(ATC.L[0],lb+o);bars[lb][3]=lp*.99;for(const k in ATS)delete ATS[k];atAlert();atAlert();const n=sent.length;bars[lb]=bk2;window.tgSend=tg;cfg.atAl=al;ATC.L=keep;ATC.k=kk;window.atUpd=upd;cfg.alOn=a0;cfg.atOn=t0;
