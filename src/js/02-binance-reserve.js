@@ -124,7 +124,8 @@ if(!cfg.ui2){cfg.ui2=1;cfg.col=Object.assign({},COL0,PRE['Графит и зол
 // настройки важнее истории: если память браузера переполнена — освобождаем место за счёт старой истории (архив, призраки) и сохраняем снова
 const save=()=>{const put=()=>{localStorage.setItem('cfg',JSON.stringify(cfg));localStorage.setItem('fav',JSON.stringify(fav))};try{put()}catch(e){
  for(const [k,n] of [['arc',300],['ghT',0],['ghost',0],['oiacc',0]])try{if(k==='ghT'){for(const g in GTS)GTS[g].hist=GTS[g].hist.slice(0,200);localStorage.setItem('ghT',JSON.stringify(GTS))}else if(k==='ghost'){GH.hist=GH.hist.slice(0,500);localStorage.setItem('ghost',JSON.stringify(GH))}else if(k==='arc'){const A=JSON.parse(localStorage.getItem('arc')||'[]');localStorage.setItem('arc',JSON.stringify(A.slice(0,n)))}else localStorage.removeItem(k);put();return}catch(e2){erq(e2)}}};
-function fm(n){return n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?Math.round(n/1e6)+'M':n>=1e3?Math.round(n/1e3)+'K':n.toFixed(n<10?2:n<100?1:0)}
+// до десяти — с десятыми: 1.4M и 1.6M это не «1M» и «2M». Границы сдвинуты, чтобы не выходило «1000K»
+function fm(n){const f=x=>x<9.95?+x.toFixed(1):Math.round(x);return n===0?'0':n>=999.5e6?(n/1e9).toFixed(1)+'B':n>=999.5e3?f(n/1e6)+'M':n>=999.5?f(n/1e3)+'K':n.toFixed(n<10?2:n<100?1:0)}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),dp=p=>Math.max(2,Math.min(8,Math.ceil(-Math.log10(p||1))+3));
 const off=()=>cfg.tz==='utc'?0:new Date().getTimezoneOffset()*60,j=async u=>{const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()};
 const vc=(c,o)=>(+c>=+o?cfg.col.cu:cfg.col.cdn)+'66',isEq=s=>EQ.has(s)||FB.has(s.replace('USDT',''));
