@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 70;
+const VERSION = 71;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -512,7 +512,7 @@ async function gGame(env, url, data, a) {
 // ===== Мини-приложение в Telegram: лента алертов (база D1, привязка DB)
 const APP_URL = SITE + 'app.html';
 let dbReady = false;
-async function dbInit(env) { if (!env.DB || dbReady) return !!env.DB; await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS al (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, t INTEGER, kind TEXT, text TEXT, kb TEXT)'), env.DB.prepare('CREATE INDEX IF NOT EXISTS al_u ON al(uid, id)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS sy (uid TEXT PRIMARY KEY, t INTEGER, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS gb (uid TEXT PRIMARY KEY, n TEXT, t INTEGER, data TEXT)')]); dbReady = true; return true; }
+async function dbInit(env) { if (!env.DB || dbReady) return !!env.DB; await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS al (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, t INTEGER, kind TEXT, text TEXT, kb TEXT)'), env.DB.prepare('CREATE INDEX IF NOT EXISTS al_u ON al(uid, id)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS sy (uid TEXT PRIMARY KEY, t INTEGER, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS sig (t INTEGER, k TEXT, s TEXT, d INTEGER, PRIMARY KEY (t, k, s))'), env.DB.prepare('CREATE TABLE IF NOT EXISTS gb (uid TEXT PRIMARY KEY, n TEXT, t INTEGER, data TEXT)')]); dbReady = true; return true; }
 // скринер открыт сразу на двух устройствах (компьютер и телефон) — каждый пришлёт тот же алерт. Второй за 90 секунд не отправляем:
 // сравниваем вид алерта и первую строку без цифр (цены и проценты на двух устройствах чуть расходятся)
 const alHead = (t) => String(t || '').split('\n')[0].replace(/<[^>]+>/g, '').replace(/[\d.,$%×+\-−]+/g, '#').replace(/\s+/g, ' ').trim();
@@ -958,7 +958,7 @@ async function srvScan(env, plan) {
   const m = Math.floor((plan || Date.now()) / 60e3), cur = {}, RG = {};
   for (const [s, p, v, rg] of T.L) if (p > 0 && v >= SRV.minVol) { cur[s] = [p, v]; RG[s] = rg || 0; }
   await env.DB.prepare('INSERT OR REPLACE INTO px (m,ex,data) VALUES (?,?,?)').bind(m, T.ex, JSON.stringify(cur)).run();
-  if (m % 10 === 0) { await env.DB.prepare('DELETE FROM px WHERE m < ?').bind(m - 20).run(); await env.DB.prepare('DELETE FROM srvlog WHERE t < ?').bind(Date.now() - 3 * 864e5).run(); await env.DB.prepare('DELETE FROM smsg WHERE a < ?').bind(Date.now() - 864e5).run(); }
+  if (m % 10 === 0) { await env.DB.prepare('DELETE FROM px WHERE m < ?').bind(m - 20).run(); await env.DB.prepare('DELETE FROM srvlog WHERE t < ?').bind(Date.now() - 3 * 864e5).run(); await env.DB.prepare('DELETE FROM smsg WHERE a < ?').bind(Date.now() - 864e5).run(); try { await env.DB.prepare('DELETE FROM sig WHERE t < ?').bind(Date.now() - 30 * 864e5).run(); } catch {} }
   // снимки той же биржи минуту, 5 и 15 минут назад; если cron пропустил минуту — берём соседнюю
   const { results } = await env.DB.prepare('SELECT m,ex,data FROM px WHERE m IN (?,?,?,?,?,?) ').bind(m - 1, m - 2, m - 5, m - 6, m - 15, m - 16).all();
   // если та биржа в ту минуту молчала — берём снимок другой: цены почти совпадают, а сигнал ниже перепроверяется по свечам (cross)
@@ -993,6 +993,8 @@ async function srvScan(env, plan) {
     if (mv && now - mv.t < 10 * 6e4) { const mvv = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind('mvv:' + x.s).first(); if (!mvv || mag < 1.6 * (mvv.t / 1000)) continue; }
     await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?)').bind(key, now).run();
     await env.DB.prepare('INSERT OR REPLACE INTO srvd (k,t) VALUES (?,?),(?,?)').bind('mv:' + x.s, now, 'mvv:' + x.s, Math.round(mag * 1000)).run();
+    // общий список сигналов сервера — скринер в браузере потом проверяет по свечам, куда ушла цена (/sig)
+    try { await dbInit(env); await env.DB.prepare('INSERT OR IGNORE INTO sig (t,k,s,d) VALUES (?,?,?,?)').bind(now, x.k, x.s, srvDir(x)).run(); } catch (e) {}
     const fmtP = x.p >= 100 ? x.p.toFixed(2) : x.p >= 1 ? x.p.toFixed(4) : x.p.toPrecision(4);
     const ctx = srvCtx(x);
     // монета идёт волнами (EDEN 13.12: памп в 11:15, 12:38, импульс в 13:11, памп в 13:13) — трейдеру важно знать, что это не первый сигнал
@@ -1047,6 +1049,7 @@ export default {
 
     if (req.method === 'GET' && url.pathname === '/') return json(req, { ok: true, service: 'mamkupiscreener', version: VERSION, kv: !!env.KV, db: !!env.DB });
     if (req.method === 'GET' && url.pathname === '/lst') { let items = []; try { items = ((await env.DB.prepare('SELECT id,seen,al,ex,kind,title,coins,url FROM lst2 ORDER BY seen DESC LIMIT 30').all()).results || []).map((x) => ({ id: x.id, t: x.al ? x.seen : 0, ex: x.ex, kind: x.kind, title: x.title, url: x.url, coins: x.coins ? x.coins.split(',') : [] })); } catch {} return json(req, { ok: true, items }); }
+    if (req.method === 'GET' && url.pathname === '/sig') { let items = []; try { await dbInit(env); items = (await env.DB.prepare('SELECT t,k,s,d FROM sig WHERE t > ? ORDER BY t DESC LIMIT 1500').bind(Date.now() - 7 * 864e5).all()).results || []; } catch {} return json(req, { ok: true, items }); }
     if (req.method === 'GET' && url.pathname === '/srv') { let n = 0, ex = '', last = 0, cards = []; try { const r = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(m) AS m, (SELECT ex FROM px ORDER BY m DESC LIMIT 1) AS ex FROM px').first(); n = r.n; last = r.m * 60e3; ex = r.ex; } catch {} try { cards = (await env.DB.prepare('SELECT t,s,ok,info FROM srvlog ORDER BY t DESC LIMIT 10').all()).results || []; } catch {} return json(req, { ok: true, version: VERSION, snapshots: n, last, ex, ago: last ? Math.round((Date.now() - last) / 1000) : null, cards }); }
 
     if (url.pathname === '/botinfo') {

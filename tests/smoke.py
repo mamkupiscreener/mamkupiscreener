@@ -71,9 +71,15 @@ CASES = [
         for(let i=0;i<6;i++)flAdd({s,p:100,q:900,m:false,T:now-3000+i*200});FL.thrT=0;const n0=ARC.length;flRender();await new Promise(r=>setTimeout(r,50));
         const W=$('flw'),vis=W&&!W.hidden,txt=W?W.textContent:'',hit=ARC.length>n0&&ARC[0].k==='flow';cfg.flP={};FL.ag=false;
         return (vis&&/Покупки/.test(txt)&&/Поток против шорта/.test(txt)&&hit)||('виден '+vis+', алерт '+hit+', текст: '+txt.slice(0,120))})()"""),
-    ('Статистика алертов считает и выключает тип', """(async()=>{const s='SOLUSDT',d=D[s],p0=d.p;ALS.q=[];delete ALS.st.imp;ALS.last={};arch('imp',s,'тест статистики',1);const o=ALS.q[ALS.q.length-1];if(!o)return 'не записалось';
-        o.t-=16*6e4;d.p=p0*1.01;alsTick();d.p=p0;const c5=ALS.st.imp&&ALS.st.imp[5],c15=ALS.st.imp&&ALS.st.imp[15];if(!(c5&&c5.w===1&&c15&&c15.w===1))return 'не посчиталось: '+JSON.stringify(ALS.st.imp);
-        cfg.alMute={imp:1};$('ctoasts').innerHTML='';arch('imp','ETHUSDT','тест выкл',1);toast('Импульс ETH','ETHUSDT',5000);const shown=$('ctoasts').children.length;cfg.alMute={};
+    ('Результаты алертов: по свечам, даже если скринер был закрыт', """(async()=>{const s='SOLUSDT',f0=window.fetch,A0=ARC,o={R:AO.R,K:AO.K,srv:AO.srv,bad:AO.bad},bg=window.bnBg,L0=mkLead;const urls=[];
+        const t0=Math.floor((Date.now()-5*36e5)/6e4)*6e4+20000;try{mkLead=true;window.bnBg=()=>false;AO.R=[];AO.K=new Map();AO.bad={};AO.busy=false;
+        ARC=[{t:t0,k:'ps',s,dir:1,txt:'a'},{t:t0+3*6e4,k:'ps',s,dir:1,txt:'повтор того же движения'},{t:t0+40*6e4,k:'ps',s,dir:-1,txt:'b'},{t:t0+5*6e4,k:'rb',s,dir:0,txt:'Робот остановился'},{t:Date.now()-20*6e4,k:'ps',s,dir:1,txt:'рано'}];AO.srv=[{t:t0,k:'spd',s,dir:1}];
+        window.fetch=async u=>{u=String(u);if(!/interval=1m&startTime/.test(u))return f0(u);urls.push(u);const q=new URLSearchParams(u.split('?')[1]),a=+q.get('startTime'),n=+q.get('limit');return new Response(JSON.stringify(Array.from({length:n},(_,i)=>{const p=100+i*.1;return [a+i*6e4,String(p),String(p+.1),String(p-.5),String(p+.1)]})))};
+        aoFill();await aoTick();const r=AO.R.find(x=>x[1]==='ps'&&x[3]===1),r2=AO.R.find(x=>x[3]===-1),c=ALS.st.ps&&ALS.st.ps[15];
+        const res={req:urls.length,rows:AO.R.length,r,r2:!!r2&&r2[5]<0,n:c&&c.n,w:c&&c.w,srv:!!(ALS.st.spd&&ALS.st.spd[60].w===1),rb:!!ALS.st.rb};
+        return (res.req===1&&res.rows===4&&Math.abs(r[4]-.5)<.01&&Math.abs(r[5]-1.5)<.01&&Math.abs(r[6]-6)<.01&&Math.abs(r[7]-6)<.01&&Math.abs(r[8]-.5)<.01&&res.r2&&res.n===2&&res.w===1&&res.srv&&!res.rb)||JSON.stringify(res)}
+        finally{window.fetch=f0;ARC=A0;Object.assign(AO,o);AO.Q=new Map();window.bnBg=bg;mkLead=L0;aoStat()}})()"""),
+    ('Выключенный тип алертов молчит, таблица на месте', """(async()=>{cfg.alMute={imp:1};$('ctoasts').innerHTML='';arch('imp','ETHUSDT','тест выкл',1);toast('Импульс ETH','ETHUSDT',5000);const shown=$('ctoasts').children.length;cfg.alMute={};
         setView('chart');$('cigo').click();await new Promise(r=>setTimeout(r,700));const t=$('cinfo').textContent;$('cw').scrollTop=0;
         return (shown===0&&/Насколько работают алерты/.test(t)&&/Импульс/.test(t))||('всплывашек '+shown+', карточка '+/Насколько работают алерты/.test(t))})()"""),
     ('Таймеры тикают из фонового потока', """(async()=>{if(!window.WT||!WT.on())return 'Web Worker не запущен';let n=0;const i=setInterval(()=>n++,120);let t=0;setTimeout(()=>t=1,150);await new Promise(r=>WT.native.setTimeout(r,700));clearInterval(i);const n1=n;await new Promise(r=>WT.native.setTimeout(r,300));
@@ -471,7 +477,7 @@ CASES = [
         sk=k0;sd=d0;cfg.chMode=m0;fav.push(...f0);render();return (ok1&&ok2&&line&&ok3&&up.length>0&&dn.length>0)||JSON.stringify({ch,b,ok1,ok2,line,ok3})})()"""),
     ('Стили интерфейса переключаются', """(()=>{const c0=JSON.stringify(cfg.col),ff=cfg.ff;const bad=[];for(const k of ['term','glass','min','feed','light']){skinSet(k);if(!document.body.classList.contains('sk-'+k))bad.push(k+': нет класса');if(cfg.col.bg!==SK[k][2].bg)bad.push(k+': цвета')}
         skinSet('classic');const cl=[...document.body.classList].some(c=>c.startsWith('sk-'));return (!bad.length&&!cl)||(bad.join('; ')+(cl?'; классика не сняла стиль':''))})()"""),
-    ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Сводка/.test(t)&&/Какие бывают роботы/.test(t)&&/Айсберг/.test(t)&&/Роботы/.test(t)&&/Призрак/.test(t)&&t.includes(sel.replace('USDT',''));
+    ('Под графиком — всё о монете, вкладки Радар нет', """(async()=>{const W=$('cw');$('cigo').click();await new Promise(r=>setTimeout(r,900));const t=$('cinfo').textContent,ok=/Объём 24ч/.test(t)&&/Роботы по видам/.test(t)&&/Айсберг/.test(t)&&/Насколько работают алерты/.test(t)&&/[Пп]ризрак/.test(t)&&/CVD|VWAP|Фандинг/.test(t)&&t.includes(sel.replace('USDT',''));
         const sc=W.scrollTop>40;W.scrollTop=0;const nr=!document.querySelector('[data-v=radar],[data-rv=radar]');return (ok&&sc&&nr)||('карточки '+ok+', прокрутка '+sc+', радара нет '+nr)})()"""),
     ('Переполнение памяти не теряет настройки и турнир', """(()=>{const big='x'.repeat(1e5);let k=0;try{for(;k<60;k++)localStorage.setItem('fill'+k,big)}catch(e){}for(let i=0;i<5;i++)localStorage.removeItem('fill'+(--k));
         const ev=[{t:1,p:1,k:'in',x:'y'.repeat(300)}];for(const g in GTS){GTS[g].hist=[];for(let i=0;i<1500;i++)GTS[g].hist.push({id:g+i,s:'BTCUSDT',src:'imp',dir:1,t:1,t1:2,r:.1,ex:'тейк',why:'z'.repeat(80),ev})}
