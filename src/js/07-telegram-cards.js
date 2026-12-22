@@ -136,6 +136,7 @@ function marks(){if(!cs)return;const out=[];
   m.forEach(x=>out.push({time:x.t,position:x.side==='BUY'?'belowBar':'aboveBar',color:(x.side==='BUY'?cfg.col.cu:cfg.col.cdn),shape:'square',size:x.usd>=mn*5?2:1,text:'$'+fm(x.usd)}))}
  if(typeof RB!=='undefined'&&rbFocus){const F=RB.get(rbFocus);if(F&&F.s===sel){const B=F.side==='BUY',m=new Map();(F.tr&&F.tr.length?F.tr:[{t:F.last,u:F.usd}]).forEach(e=>{const t=bk(e.t),v=m.get(t)||{n:0,u:0};v.n++;v.u+=e.u||F.usd;m.set(t,v)});
   m.forEach((v,t)=>out.push({time:t,position:B?'belowBar':'aboveBar',color:B?cfg.col.g:cfg.col.r,shape:B?'arrowUp':'arrowDown',size:1.3,text:(v.n>1?v.n+'× ':'')+'$'+fm(v.u)}))}}
+ if(typeof prMarks==='function'&&!(rbFocus&&RB.get(rbFocus)&&RB.get(rbFocus).s===sel))prMarks(out,bk);
  if(cfg.rbMk&&cfg.rbOn&&typeof RB!=='undefined'){
   // одна метка на робота — на свече, где он появился (а не на каждой его сделке); роботы одной стороны в пределах 3 свечей склеиваются в «🤖3»;
   // по каждой стороне — не больше 6 последних меток. Подробности по свече — в подсказке при наведении

@@ -1,0 +1,68 @@
+// ===== ПРИНТЫ: лента заявок по рынку выбранного размера по открытой монете сразу со всех бирж.
+// Робота видно по следам: одинаковые суммы через равное время. Задаёте размер от–до, сторону и биржу — в ленте и на графике остаётся только он.
+// Данные — та же лента, что слушает поиск роботов (rbOrder склеивает куски одной заявки).
+// var и function, а не const: график и роботы зовут этот файл раньше, чем он успел загрузиться
+var PR={s:'',L:[],h:'',n:-1,mt:0},PXL={};
+function prOn(){return !!PR&&cfg.prOn===true}
+function prEx(ex){return rbExN(ex)+(rbIsSp(ex)?' спот':'')}
+function prAdd(ex,s,o){if(!PR)return;const p=o.pq/o.q;PXL[ex+'|'+s]=p;if(s!==sel)return;if(PR.s!==s){PR.s=s;PR.L=[];PR.n=-1}if(o.pq<50)return;PR.L.push({t:o.T,ex,d:o.side==='BUY'?1:-1,p,u:o.pq});if(PR.L.length>12000)PR.L.splice(0,3000)}
+function prF(){return Object.assign({lo:1000,hi:0,d:0,ex:''},(cfg.prS||{})[sel])}
+function prSet(s,f){const S=Object.assign({},cfg.prS);delete S[s];S[s]=f;const k=Object.keys(S);if(k.length>40)delete S[k[0]];cfg.prS=S;save();PR.n=-1;PR.h=''}
+function prList(){if(PR.s!==sel)return [];const f=prF(),from=Date.now()-20*6e4;return PR.L.filter(e=>e.t>=from&&e.u>=f.lo&&(!f.hi||e.u<=f.hi)&&(!f.d||e.d===f.d)&&(!f.ex||e.ex===f.ex))}
+// ритм: у робота паузы между заявками почти одинаковые (или ровно двойные, тройные — если заявку пропустили).
+// sc — насколько это не похоже на случайность: у случайных заявок в допуск попадает около 15% пауз. Порог PRT подобран на настоящей ленте Binance:
+// (8 монет, сутки, 1144 проверки): 46 находок, а на тех же заявках с перемешанными размерами — ни одной
+var PRT=14;
+function prRhy(L){if(L.length<8)return null;const iv=[];for(let i=1;i<L.length;i++)iv.push(L[i].t-L[i-1].t);const a=iv.slice().sort((x,y)=>x-y),m=a[a.length>>1];if(m<200)return null;let g=0;for(const x of iv){const k=Math.max(1,Math.round(x/m));if(k<=3&&Math.abs(x-k*m)<=.12*m)g++}
+ const n=iv.length,ok=g/n,sc=ok<=.15?0:n*(ok*Math.log(ok/.15)+(ok<1?(1-ok)*Math.log((1-ok)/.85):0));return {m,ok,sc}}
+// самый похожий на робота набор заявок: одна биржа, одна сторона, близкий размер (сначала ищем в пределах 1.5%, потом 8%), ровные паузы
+function prFind(L){const G={},from=Date.now()-6*6e4;let best=null;for(const e of L)if(e.t>=from)(G[e.ex+'|'+e.d]||(G[e.ex+'|'+e.d]=[])).push(e);
+ for(const k in G){const A=G[k].sort((a,b)=>a.u-b.u);for(const w of [1.015,1.08]){let j=0,j0=0;for(let i=0;i<A.length;i++){while(j<A.length&&A[j].u<=A[i].u*w)j++;const n=j-i;if(j===j0||n<8||n*1.9<Math.max(PRT,best?best.sc:0))continue;j0=j;const W=A.slice(i,j).sort((a,b)=>a.t-b.t),r=prRhy(W);if(!r||r.ok<.5||r.sc<PRT||(best&&r.sc<=best.sc))continue;best={sc:r.sc,n,lo:A[i].u,hi:A[j-1].u,ex:W[0].ex,d:W[0].d,m:r.m,ok:r.ok}}}}
+ return best}
+const prNice=(v,up)=>{const e=Math.pow(10,Math.floor(Math.log10(v))-1);return up?Math.ceil(v/e)*e:Math.floor(v/e)*e};
+// показать следы конкретного робота: диапазон его заявок, биржа и сторона; то, что он уже сделал, берём из поиска роботов
+function prRobot(id){const x=RB.get(id);if(!x)return;if(x.s!==sel){setView('chart');pick(x.s)}const T=x.tr||[],u=T.map(e=>e.u).filter(v=>v>0),lo=x.flow||!u.length?0:prNice(Math.min(...u)*.97),hi=x.flow||!u.length?0:prNice(Math.max(...u)*1.03,1);
+ if(PR.s!==x.s){PR.s=x.s;PR.L=[]}if(!x.flow){const H=new Set(PR.L.filter(e=>e.ex===x.ex).map(e=>e.t)),d=x.side==='BUY'?1:-1;for(const e of T)if(!H.has(e.t))PR.L.push({t:e.t,ex:x.ex,d,p:e.p,u:e.u});PR.L.sort((a,b)=>a.t-b.t)}
+ prSet(x.s,{lo,hi,d:x.side==='BUY'?1:-1,ex:x.ex});cfg.prOn=true;save();prShell(1);prRender()}
+// последние заявки робота строкой: время, размер, куда с тех пор ушла цена на той же бирже
+function rbPrt(x,n){const T=(x.flow?[]:x.tr||[]).slice(-n).reverse(),q=PXL&&PXL[x.ex+'|'+x.s];if(!T.length)return '';return `<div class="rbprt" title="Последние заявки робота: время, размер и куда с тех пор ушла цена">${T.map(e=>{const v=q&&e.p?(q/e.p-1)*100:null;return `<div><time>${new Date(e.t).toTimeString().slice(0,8)}</time><b style="color:${x.side==='BUY'?cfg.col.g:cfg.col.r}">$${prTxt(e.u,2)}</b><em>${v==null?'':`<span class="${v>=0?'up':'dn'}">${v>=0?'+':'−'}${Math.abs(v).toFixed(2)}%</span>`}</em></div>`}).join('')}</div>`}
+const prNum=v=>{const m=String(v||'').replace(',','.').replace(/[\s$]/g,'').match(/^([\d.]+)([kкmм]?)/i);if(!m)return 0;return Math.max(0,+m[1]*(/[kк]/i.test(m[2])?1e3:/[mм]/i.test(m[2])?1e6:1)||0)};
+function prTxt(v,n){return v?(v>=1e6?+(v/1e6).toPrecision(n||4)+'M':v>=1e3?+(v/1e3).toPrecision(n||4)+'K':String(+v.toPrecision(n||3))):''}
+function prPos(){const W=$('prw');if(!W||W.hidden)return;const P=W.parentElement,o=cfg.prPos;if(!P)return;const mx=Math.max(0,P.clientWidth-W.offsetWidth-4),my=Math.max(0,P.clientHeight-W.offsetHeight-4);W.style.left=Math.max(4,Math.min(mx,o?o.l*P.clientWidth:58))+'px';W.style.top=Math.max(4,Math.min(my,o?o.t*P.clientHeight:110))+'px'}
+function prShell(force){const W=$('prw');if(!W)return;const f=prF(),k=sel+JSON.stringify(f)+cfg.rbEx.join()+cfg.rbMkt.join();if(!force&&W._k===k)return;if(!force&&W._s===sel&&W.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;W._k=k;W._s=sel;
+ const E=(cfg.rbMkt.includes('fut')?cfg.rbEx:[]).concat(cfg.rbMkt.includes('spot')?cfg.rbEx.filter(x=>RBSP[x]).map(x=>x+'.s'):[]);if(f.ex&&!E.includes(f.ex))E.push(f.ex);
+ W.innerHTML=`<div class="flh" title="Тяните, чтобы переместить · двойной клик — на место"><b>Принты · ${hx(sel.replace('USDT',''))}</b><button type="button" class="prfind" data-prfind="1" title="Найти повторяющиеся заявки за последние 6 минут и поставить фильтр на них">Найти робота</button><button type="button" data-prx="1" title="Скрыть (вернуть: «Слои» → «Принты»)">✕</button></div>
+ <div class="prf"><input data-prl="lo" inputmode="decimal" value="${prTxt(f.lo)}" placeholder="от $" title="Размер заявки от, $ — можно 1.5K" aria-label="Размер от, долларов"><i>–</i><input data-prl="hi" inputmode="decimal" value="${prTxt(f.hi)}" placeholder="до $" title="Размер заявки до, $. Пусто — без верхней границы" aria-label="Размер до, долларов"><button type="button" data-prd="1" class="up${f.d===1?' on':''}" title="Только покупки">▲</button><button type="button" data-prd="-1" class="dn${f.d===-1?' on':''}" title="Только продажи">▼</button><select data-prex="1" aria-label="Биржа"><option value="">Все биржи</option>${E.map(x=>`<option value="${x}"${f.ex===x?' selected':''}>${prEx(x)}</option>`).join('')}</select></div><div class="prl"></div><div class="prs"></div>`;PR.h='';prPos()}
+function prRender(){const W=$('prw');if(!W)return;const b=$('bprt');if(b)b.classList.toggle('on',prOn());const hide=!prOn()||!sel||document.body.classList.contains('nochart');if(W.hidden!==hide){W.hidden=hide;W._k=''}if(hide){if(PR.n>0){PR.n=-1;marks()}return}prShell();
+ const L=prList(),R=L.slice(-10).reverse(),r=prRhy(L.filter(e=>e.t>=Date.now()-6*6e4)),sum=L.reduce((a,e)=>a+e.u,0);
+ const ls=R.length?R.map(e=>{const q=PXL[e.ex+'|'+sel],v=q?(q/e.p-1)*100:null;return `<div><time>${new Date(e.t).toTimeString().slice(0,8)}</time><span>${prEx(e.ex)}</span><b class="${e.d>0?'up':'dn'}">$${prTxt(e.u,2)}</b><em>${v==null?'–':`<span class="${v>=0?'up':'dn'}">${v>=0?'+':'−'}${Math.abs(v).toFixed(2)}%</span>`}</em></div>`}).join(''):`<p>${!cfg.rbOn?'Включите поиск роботов: принты берутся из его ленты.':'Пока нет заявок такого размера. Измените границы или нажмите «Найти робота».'}</p>`;
+ const ss=L.length?`${L.length} шт. · $${fm(sum)}${r&&r.sc>=PRT&&r.ok>=.5?` · <b>ровно каждые ${r.m<1e4?(r.m/1e3).toFixed(1):Math.round(r.m/1e3)} с</b>`:L.length>=8?' · ровного ритма нет':''}`:'';
+ const h=ls+'|'+ss;if(PR.h!==h){PR.h=h;W.querySelector('.prl').innerHTML=ls;W.querySelector('.prs').innerHTML=ss;prPos()}
+ if(L.length!==PR.n&&Date.now()-PR.mt>1500){PR.n=L.length;PR.mt=Date.now();marks()}}
+// стрелки на графике: только когда задан верхний размер — иначе это просто вся лента
+function prMarks(out,bk){if(!prOn()||!prF().hi)return;const m=new Map();for(const e of prList()){const t=bk(e.t),k=t+'|'+e.d,v=m.get(k)||{t,d:e.d,n:0,u:0};v.n++;v.u+=e.u;m.set(k,v)}m.forEach(v=>out.push({time:v.t,position:v.d>0?'belowBar':'aboveBar',color:v.d>0?cfg.col.g:cfg.col.r,shape:v.d>0?'arrowUp':'arrowDown',size:1,text:(v.n>1?v.n+'× ':'')+'$'+fm(v.u)}))}
+setInterval(()=>{if(!document.hidden)try{prRender()}catch(e){erq(e)}},1000);
+document.addEventListener('click',e=>{const t=e.target,rb=t.closest('[data-prr]');if(rb){e.stopPropagation();e.preventDefault();prRobot(rb.dataset.prr);return}if(!t.closest('#prw'))return;
+ if(t.closest('[data-prx]')){cfg.prOn=false;save();prRender();toast('«Принты» скрыты — вернуть: «Слои» → «Принты»');return}
+ const d=t.closest('[data-prd]');if(d){const f=prF(),v=+d.dataset.prd;f.d=f.d===v?0:v;prSet(sel,f);prShell(1);prRender();return}
+ if(t.closest('[data-prfind]')){const b=prFind(PR.s===sel?PR.L:[]);if(!b){toast('За последние 6 минут повторяющихся заявок с ровным ритмом не видно');return}prSet(sel,{lo:prNice(b.lo*.98),hi:prNice(b.hi*1.02,1),d:b.d,ex:b.ex});prShell(1);prRender();toast(`Похоже на робота: ${prEx(b.ex)}, ${b.d>0?'покупает':'продаёт'} по $${prTxt(b.lo,2)}–${prTxt(b.hi,2)} каждые ${(b.m/1e3).toFixed(1)} с`)}},true);
+document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#prw'))return;const f=prF();if(t.dataset.prl)f[t.dataset.prl]=prNum(t.value);else if(t.dataset.prex)f.ex=t.value;else return;if(f.hi&&f.lo>f.hi)[f.lo,f.hi]=[f.hi,f.lo];prSet(sel,f);prShell(1);prRender()});
+{let dg=null;document.addEventListener('mousedown',e=>{const hd=e.target.closest('#prw .flh');if(!hd||e.target.closest('button'))return;const W=$('prw'),r=W.getBoundingClientRect(),pr=W.parentElement.getBoundingClientRect();dg={dx:e.clientX-r.left,dy:e.clientY-r.top,pr};e.preventDefault()});
+ document.addEventListener('mousemove',e=>{if(!dg)return;const P=$('prw').parentElement;cfg.prPos={l:(e.clientX-dg.pr.left-dg.dx)/P.clientWidth,t:(e.clientY-dg.pr.top-dg.dy)/P.clientHeight};prPos()});
+ document.addEventListener('mouseup',()=>{if(dg){dg=null;save()}});document.addEventListener('dblclick',e=>{if(e.target.closest('#prw .flh')&&!e.target.closest('button')){delete cfg.prPos;save();prPos()}});addEventListener('resize',()=>{try{prPos()}catch(er){erq(er)}})}
+{const b=$('bprt');if(b){b.classList.toggle('on',prOn());b.onclick=()=>{cfg.prOn=!prOn();save();prShell(1);prRender();toast(prOn()?'«Принты» включены: лента заявок выбранного размера со всех бирж':'«Принты» выключены')}}}
+// ===== ЛЕНТА ОТКРЫТОЙ МОНЕТЫ: поиск роботов слушает самые объёмные монеты. Если открыта другая — слушаем и её, пока она открыта.
+// Те биржи, где название монеты совпадает и объём приходит сразу в монетах: Binance, Bybit, Bitget — фьючерсы и спот
+const OW={s:'',w:[],want:'',at:0};
+function owStop(){for(const w of OW.w){w.onclose=null;clearInterval(w._pi);try{w.close()}catch(e){erq(e)}}OW.w=[];OW.s=''}
+function owOpen(s,url,on,onopen){let w;try{w=new WebSocket(url)}catch(e){erq(e);return}OW.w.push(w);w.onmessage=e=>{try{if(e.data!=='pong')on(JSON.parse(e.data))}catch(_){erq(_)}};w.onopen=()=>{if(onopen)onopen(w)};
+ w.onclose=()=>{clearInterval(w._pi);OW.w=OW.w.filter(x=>x!==w);setTimeout(()=>{if(OW.s===s)owOpen(s,url,on,onopen)},15000)}}
+function owStart(s){owStop();OW.s=s;const l=s.toLowerCase(),b2=rbB2(s)+'USDT',E=k=>cfg.rbEx.includes(k),F=cfg.rbMkt.includes('fut'),S=cfg.rbMkt.includes('spot'),bin=ex=>m=>{const x=m.data;if(x&&x.e==='aggTrade')rbTrade(ex,s,x.m?'SELL':'BUY',+x.p,+x.q,x.T)};
+ if(E('bin')&&F)owOpen(s,W+'/stream?streams='+l+'@aggTrade',bin('bin'));
+ if(E('bin')&&S)owOpen(s,'wss://stream.binance.com:9443/stream?streams='+b2.toLowerCase()+'@aggTrade',bin('bin.s'));
+ const by=(ex,y,u)=>owOpen(s,u,m=>{if(m.topic&&m.topic.startsWith('publicTrade.'))m.data.forEach(t=>rbTrade(ex,s,t.S==='Buy'?'BUY':'SELL',+t.p,+t.v,+t.T))},w=>{w.send(JSON.stringify({op:'subscribe',args:['publicTrade.'+y]}));w._pi=setInterval(()=>{try{w.send('{"op":"ping"}')}catch(e){erq(e)}},20000)});
+ if(E('byb')&&F)by('byb',s,'wss://stream.bybit.com/v5/public/linear');if(E('byb')&&S)by('byb.s',b2,'wss://stream.bybit.com/v5/public/spot');
+ if(E('bgt')&&(F||S))owOpen(s,'wss://ws.bitget.com/v2/ws/public',m=>{if(m.arg&&m.action==='update'&&Array.isArray(m.data)){const ex=m.arg.instType==='SPOT'?'bgt.s':'bgt';m.data.slice().reverse().forEach(t=>rbTrade(ex,s,t.side==='buy'?'BUY':'SELL',+t.price,+t.size,+t.ts))}},w=>{w.send(JSON.stringify({op:'subscribe',args:[...(F?[{instType:'USDT-FUTURES',channel:'trade',instId:s}]:[]),...(S?[{instType:'SPOT',channel:'trade',instId:b2}]:[])]}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
+// ждём 2 с после переключения: при быстром листании списка соединения не дёргаем
+function owTick(){const want=cfg.rbOn&&sel&&D[sel]&&!isEq(sel)&&!eco()&&rbSyms.length&&!rbSyms.includes(sel)&&!document.body.classList.contains('nochart')?sel:'';if(want!==OW.want){OW.want=want;OW.at=Date.now();if(OW.s&&OW.s!==want)owStop();return}if(want&&OW.s!==want&&Date.now()-OW.at>=2000)owStart(want)}
+setInterval(()=>{try{owTick()}catch(e){erq(e)}},1000);

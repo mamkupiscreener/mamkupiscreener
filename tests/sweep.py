@@ -101,6 +101,8 @@ async def main():
             await pg.route('**/*', route)
             await pg.add_init_script("localStorage.setItem('cfg',JSON.stringify({mvc:1,denOn:false,user:{id:1,name:'T'},tourDone:true,newsSeen:'9999'}))")
             await pg.goto(f'http://localhost:{PORT}/'); await pg.wait_for_timeout(4000)
+            be = await pg.evaluate("window.bootErr?String(window.bootErr):''")   # скринер мог не запуститься, а страница при этом без ошибок
+            if be: errs.append('скринер не запустился: ' + be)
             await pg.evaluate("document.querySelectorAll('#news').forEach(e=>e.remove())")
             await pg.evaluate("window.alert=()=>{};window.confirm=()=>false;window.prompt=()=>null;document.querySelectorAll('#news').forEach(e=>e.remove());window.open=()=>null")
             views=['chart','grid','mtf','dmap','arb','robots','dos','pump','ghost','chain','archive']

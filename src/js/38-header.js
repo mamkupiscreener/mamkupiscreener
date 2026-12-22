@@ -1,7 +1,7 @@
 // ===== шапка: два ряда — навигация и инструмент; переключатели слоёв в меню «Слои»
 (()=>{const T=$('top');if(!T||$('topA'))return;const A=document.createElement('div'),B=document.createElement('div');A.id='topA';B.id='topB';
  const lb=document.createElement('button');lb.id='blay';lb.type='button';lb.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/><path d="m2 18 10 5 10-5" opacity=".5"/></svg>Слои<i id="blayn"></i><svg class="cv" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>';lb.title='Что показывать на графике и под ним';
- const P=document.createElement('div');P.id='layp';P.hidden=true;const G=[['На графике',['bden','balv','bbt','bflw','brbo']],['Под графиком',['boi','bmo']],['Панели справа',['bimp','blq']],['Режимы экрана',['bmg','bmtf']]];
+ const P=document.createElement('div');P.id='layp';P.hidden=true;const G=[['На графике',['bden','balv','bbt','bflw','bprt','brbo']],['Под графиком',['boi','bmo']],['Панели справа',['bimp','blq']],['Режимы экрана',['bmg','bmtf']]];
  const F=$('feat');P.innerHTML=G.map(([n])=>`<div class="lyg"><span>${n}</span><div></div></div>`).join('');G.forEach(([n,ids],i)=>{const box=P.querySelectorAll('.lyg>div')[i];ids.forEach(id=>{const b=$(id);if(b)box.appendChild(b)})});
  F.querySelectorAll('.tg').forEach(b=>P.querySelector('.lyg:first-child>div').appendChild(b));F.style.display='none';
  const sp=document.createElement('span');sp.className='tsp0';const wrap=document.createElement('span');wrap.id='laywrap';wrap.append(lb,P);

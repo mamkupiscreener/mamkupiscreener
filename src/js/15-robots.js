@@ -22,7 +22,7 @@ function rbFlowChk(ex,s,F,e){const N=RBFW*3,a0=e-N+1;if(a0<=F.k0)return;const W=
  let n=0,q=0;const H=[];for(let i=a0;i<=e;i++){const b=F.m[i],z=b&&b[side];if(!z||!z[2])continue;n+=z[2];q+=z[1];H.push({t:i*1e4+5e3,p:z[0]/z[1],u:z[0]})}if(n<N)return;
  rbHit({ex,s,type:ty,side,flow:true,q:q/n,p:H[H.length-1].p,usd:v/n,iv:N*10/n,cv:0,n,share,dom,p30:v/RBFW,key:'flow',hist:H})}
 const rbFlT=x=>`$${fm(x.p30)} за 30 с, ${Math.round(x.share*100)}% ленты`;
-function rbOrder(ex,s,o,c){rbFlow(ex,s,o,c);const usd=o.pq;if(usd<cfg.rbMin)return;const q=+o.q.toPrecision(8),pr=o.pq/o.q,tol=(cfg.rbTol||0)/100,L=c.cl||(c.cl={BUY:[],SELL:[]}),A=L[o.side];
+function rbOrder(ex,s,o,c){try{prAdd(ex,s,o)}catch(e){erq(e)}rbFlow(ex,s,o,c);const usd=o.pq;if(usd<cfg.rbMin)return;const q=+o.q.toPrecision(8),pr=o.pq/o.q,tol=(cfg.rbTol||0)/100,L=c.cl||(c.cl={BUY:[],SELL:[]}),A=L[o.side];
  rbClock(ex,s,o,c,q,pr,tol);
  let b=null,bd=1e9;for(const g of A){const dv=Math.abs(q/g.q-1);if(dv<=tol+1e-9&&dv<bd){bd=dv;b=g}}
  if(!b){if(A.length>300){const cut=o.T-300000;L[o.side]=A.filter(g=>g.t[g.t.length-1]>=cut);if(L[o.side].length>300)return}b={q,qs:[],t:[],ps:[]};L[o.side].push(b)}
@@ -205,7 +205,7 @@ function rbRender(){if(!cfg.rbView)return;const now=Date.now(),all=[...RB.values
   <div class="rbc1"><b>${x.s.replace('USDT','')}</b>${rbPmB(x.s)}<span class="rbe">${rbExN(x.ex)}</span><span class="mkb ${rbIsSp(x.ex)?'sp':''}">${rbIsSp(x.ex)?'СПОТ':'ФЬЮЧ'}</span><span class="rbt">${RBT[x.type][0]}</span>${x.twap?'<span class="rbt" style="--c:#fbbf24" title="Ровный алгоритм: одинаковый объём через одинаковое время дольше 2 минут">TWAP</span>':''}<span class="rbsd" style="color:${x.type==='mm'?'var(--m)':x.side==='BUY'?cfg.col.g:cfg.col.r}">${x.type==='mm'?'⇅ обе стороны':x.side==='BUY'?'▲ покупает':'▼ продаёт'}</span><button class="rbm" data-rbmute="${x.id}" title="Не робот: больше не показывать и не алертить такой объём на этой монете">✕</button></div>
   <div class="rbc2">${how(x)}</div>
   <div class="rbc3"><div><span>Заявка</span><b>${fq(x)}</b><i>$${fm(x.usd)}</i></div><div><span>Набрал</span><b>${x.vol?'$'+fm(x.vol):'–'}</b><i>за ${rbDur(x.last-x.first)}</i></div><div><span title="Как изменилась цена с момента, когда робот найден">Цена</span><b>${mv(x)}</b><i>${rbAct(x)?'работает':'был '+rbDur(now-x.last)+' назад'}</i></div></div>
-  ${tl(x)}<div class="rbc4"><span>Уверенность</span>${cf(x)}<span class="rbopen">Открыть график →</span></div></div>`).join('')}</div>`}
+  ${tl(x)}${rbPrt(x,5)}<div class="rbc4"><span>Уверенность</span>${cf(x)}<button type="button" class="rbprb" data-prr="${hx(x.id)}" title="Открыть график и показать все заявки этого робота">Принты</button><span class="rbopen">Открыть график →</span></div></div>`).join('')}</div>`}
 const RBW0={name:'Окно',types:[],ex:[],mk:'all',side:'all',conf:0,usd:0,coins:'all',list:'',act:false,sort:'conf'};
 let rbwDrag=null;
 function rbwAl(x){return (cfg.rbw||[]).some(w=>w.al!==false&&rbwPass(w,x))}
