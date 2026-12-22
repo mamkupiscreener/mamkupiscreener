@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 71;
+const VERSION = 72;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -1141,6 +1141,7 @@ export default {
       const raw = id && (await env.KV.get('xp:' + id));
       if (!raw) return json(req, { ok: false, error: 'не найден' }, 404);
       let v = {}; try { v = JSON.parse(raw); } catch {}
+      if (v.pf) delete v.pf.un; // ник Telegram посторонним не отдаём (в старых записях он ещё есть)
       return json(req, { ok: true, id, s: v.s || 0, n: v.n || '', pf: v.pf || {}, gf: Array.isArray(v.gf) ? v.gf : [], own: id === String(env.OWNER_ID || '').trim() });
     }
 
@@ -1207,7 +1208,7 @@ export default {
         if (pf) {
           const num = (x, m) => Math.max(0, Math.min(m, Math.round(Number(x) || 0)));
           const gfr = Number(pf.fr) > 100 && Array.isArray(v.gf) && v.gf.includes(Number(pf.fr)) ? Number(pf.fr) : num(pf.fr, 100);
-          v.pf = { fr: gfr, ti: num(pf.ti, 100), bn: num(pf.bn, 100), un: String(a.username || '').slice(0, 40), ph: String(a.photo_url || '').slice(0, 300),
+          v.pf = { fr: gfr, ti: num(pf.ti, 100), bn: num(pf.bn, 100), ph: String(a.photo_url || '').slice(0, 300),
             ach: Array.isArray(pf.ach) ? pf.ach.slice(0, 60).map((x) => String(x).slice(0, 12)) : [], coins: num(pf.coins, 100000), streak: num(pf.streak, 10000),
             st: Object.fromEntries(['imp', 'pd', 'ps', 'rb', 'al', 'den'].map((k) => [k, num(pf.st && pf.st[k], 1e7)])) };
         }

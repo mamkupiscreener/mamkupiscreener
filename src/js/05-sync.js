@@ -1,5 +1,6 @@
 // ===== СИНХРОНИЗАЦИЯ через сервер: призрак, турнир, досье, архив, избранное и настройки — сжатым снимком в базу
-const SYK=['cfg','fav','ghost','ghT','dos','arc','pf'],SYKEEP=['auth','tgT','user'];let syLast='',syBusy=0,syErr='',syT=+(localStorage.getItem('syncT')||0);
+const SYK=['cfg','fav','ghost','ghT','dos','arc','pf'],SYKEEP=['auth','tgT','user','bk','bs'];   // ключи Binance (bk, bs) и токен бота живут только в этом браузере
+let syLast='',syBusy=0,syErr='',syT=+(localStorage.getItem('syncT')||0);
 async function syZip(str){const cs=new CompressionStream('gzip'),b=await new Response(new Blob([str]).stream().pipeThrough(cs)).arrayBuffer();let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
 async function syUnzip(b64){const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),ds=new DecompressionStream('gzip');return await new Response(new Blob([bin]).stream().pipeThrough(ds)).text()}
 function sySnap(cut){const o={v:1};for(const k of SYK){let v=localStorage.getItem(k);if(v==null)continue;if(k==='cfg'){try{const c=JSON.parse(v);SYKEEP.forEach(x=>delete c[x]);v=JSON.stringify(c)}catch(e){erq(e)}}if(k==='ghost'&&cut){try{const g=JSON.parse(v);g.hist=(g.hist||[]).slice(0,cut);g.hist.forEach((x,i)=>{if(i>=60)delete x.ev});(g.ah||[]).forEach((x,i)=>{if(i>=30)delete x.ev});g.ah=(g.ah||[]).slice(0,500);v=JSON.stringify(g)}catch(e){erq(e)}}if(k==='arc'&&cut){try{v=JSON.stringify(JSON.parse(v).slice(0,cut))}catch(e){erq(e)}}o[k]=v}return JSON.stringify(o)}

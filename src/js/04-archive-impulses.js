@@ -59,7 +59,7 @@ function fireImp2(d,hit,pct,big,c,t,e){const bag=btcAgainst(d.s,hit);if(bag!=nul
  arch(big?'pd':'imp',d.s,(big?(hit>0?'Памп ':'Дамп '):(hit>0?'Импульс вверх ':'Импульс вниз '))+(hit>0?'+':'-')+pct.toFixed(1)+'% за '+cfg.scW+' мин',hit);impDirty=1;dirty=1;if(cfg.tt&&cfg.tImp)tigerSend(d.s)}
 const scReady=()=>Object.values(D).filter(d=>okS(d)&&d.h&&d.h.length&&d.h[0][0]<=Date.now()-cfg.scW*6e4*.7).length;
 const SITE='https://mamkupiscreener.github.io/mamkupiscreener/';
-const hx=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const hx=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const sg2=v=>(v>0?'+':'')+v;
 function tgCard(d,head){const pr=dp(d.p),pct=v=>(v>0?'+':'')+v.toFixed(1)+'%',L=[head],a=[],b=[],c=[];
  a.push(`<code>${d.p.toFixed(pr)}</code>`);if(d.ch!=null)a.push('24ч '+pct(d.ch));if(d.ch1h!=null)a.push('1ч '+pct(d.ch1h));if(d.ch15!=null)a.push('15м '+pct(d.ch15));
