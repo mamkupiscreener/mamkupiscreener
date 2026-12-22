@@ -40,4 +40,15 @@ KVn.put = 0; for (let i = 0; i < 20; i++) await call('/login', { auth: user(8) }
 // 7. игра: бой живёт в базе и не тратит KV
 KVn.put = 0; const g = await call('/game/start', { auth: user(7), boss: 1 }, '8.0.0.1'), w = await call('/game/wave', { auth: user(7), boss: 1, seed: g.seed, sig: 'нет', w: 0, rec: [] }, '8.0.0.1'), rv = await call('/game/revive', { auth: user(7), boss: 1, seed: g.seed }, '8.0.0.1');
 eq('бой начат, чужая подпись не проходит, возрождение работает', [g.ok, w.ok, rv.lives, KVn.put], [true, false, 1, 0]);
+// 8. мини-приложение: испорченные кнопки одного алерта не закрывают всю ленту
+const wsign = (u) => { const P = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify(u) }), k = crypto.createHmac('sha256', 'WebAppData').update(env.BOT_TOKEN).digest(); P.set('hash', crypto.createHmac('sha256', k).update([...P.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([x, v]) => x + '=' + v).join('\n')).digest('hex')); return P.toString(); };
+const init = wsign({ id: 91, first_name: 'Л' }), feed = (after) => call('/app/feed', { init, after }, '9.0.0.1'), btn = (n) => ({ inline_keyboard: [[{ text: 'Терминал', url: 'https://t.me/' + 'x'.repeat(n) }]] });
+await call('/notify', { auth: user(91), kind: 'arb', text: '⇄ <b>Арбитраж</b> <code>SOL</code>', kb: btn(3) }, '9.0.0.2');
+await call('/notify', { auth: user(91), kind: 'flow', text: '🌊 <b>Поток</b> <code>XRP</code>', kb: btn(3000) }, '9.0.0.2');
+await env.DB.prepare('INSERT INTO al (uid,t,kind,text,kb) VALUES (?,?,?,?,?)').bind('91', Date.now(), 'imp', 'старый', '{"inline_keyboard":[[{"te').run();
+const f1 = await feed(0); eq('лента открывается, кнопки целые или их нет', [f1.ok, f1.items.map((x) => [x.kind, !!x.kb])], [true, [['imp', false], ['flow', false], ['arb', true]]]);
+eq('в ленту приходит только новое', (await feed(f1.items[1].id)).items.length, 1);
+eq('чужая подпись не открывает ленту', (await call('/app/feed', { init: init.replace('91', '92'), after: 0 }, '9.0.0.1')).ok, false);
+eq('поток, арбитраж и фьюч/спот можно выключить', ['flow', 'arb', 'bz'].every((k) => f1.kinds.some((x) => x[0] === k)), true);
+await call('/app/prefs', { init, prefs: { arb: 0 } }, '9.0.0.1'); eq('выключенный арбитраж не приходит', (await call('/notify', { auth: user(91), kind: 'arb', text: '⇄ <b>Арбитраж</b> <code>ADA</code>' }, '9.0.0.2')).skipped, 'arb');
 done();

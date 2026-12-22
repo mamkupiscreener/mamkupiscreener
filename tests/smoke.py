@@ -26,6 +26,30 @@ def kl(n, iv, seed):
     return out
 
 
+async def mini_app(pg):
+    """Мини-приложение «Алерты» в Telegram: карточки, чужая разметка и ссылки, свёрнутое не опрашивает сервер."""
+    c = await pg.context.browser.new_context(viewport={'width': 390, 'height': 800}); q = await c.new_page(); er = []; hits = []
+    q.on('pageerror', lambda e: er.append(str(e)[:160])); now = 1766440000000
+    items = [dict(id=3, t=now, kind='imp', text='⚡ <b>Импульс ▲</b> <code>SOL</code>\n<img src=x onerror="window.bad=1"><a href="javascript:1">ссылка</a> +4%', kb={'inline_keyboard': [[{'text': 'Плохая', 'url': 'javascript:alert(1)'}, {'text': 'Терминал', 'url': 'https://t.me/x'}]]}),
+             dict(id=2, t=now, kind='arb', text='⇄ <b>Арбитраж</b> <code>XRP</code>'), dict(id=1, t=now, kind='zzz', text='что-то новое')]
+
+    async def rt(r):
+        u = r.request.url
+        if 'localhost' in u: return await r.continue_()
+        h = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*'}
+        if u.endswith('telegram-web-app.js'): return await r.fulfill(content_type='text/javascript', body="window.Telegram={WebApp:{initData:'x',ready(){},expand(){},openLink(u){window.opened=u}}}")
+        if '/app/feed' in u:
+            if r.request.method != 'POST': return await r.fulfill(status=204, headers=dict(h, **{'access-control-allow-methods': '*'}))
+            a = json.loads(r.request.post_data)['after']; hits.append(a); return await r.fulfill(content_type='application/json', headers=h, body=json.dumps(dict(ok=True, items=[x for x in items if x['id'] > a], prefs={}, kinds=[])))
+        return await r.abort()
+    await q.route('**/*', rt); await q.goto(f'http://localhost:{PORT}/app.html', wait_until='domcontentloaded'); await q.wait_for_timeout(700)
+    r = await q.evaluate("({n:document.querySelectorAll('.cd').length,st:$('st').textContent,kd:[...document.querySelectorAll('.kd')].map(e=>e.textContent),bad:!!window.bad||!!document.querySelector('.bd img,.bd a,[data-u^=\"javascript\"]'),bt:[...document.querySelectorAll('.cd .bt')][0].textContent})")
+    n0 = len(hits); await q.evaluate("(async()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});at=0;await tick();await tick(1)})()"); hid = len(hits) - n0
+    await q.evaluate("(async()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});at=0;await tick()})()"); vis = len(hits) - n0
+    await c.close(); ok = r['n'] == 3 and r['st'] == 'онлайн · 3 алерта' and r['kd'][1] == '⇄ Арбитраж' and not r['bad'] and 'Терминал' in r['bt'] and 'Плохая' not in r['bt'] and hid == 0 and vis == 1 and not er
+    return ok or json.dumps(dict(r, hid=hid, vis=vis, er=er), ensure_ascii=False)
+
+
 async def broken_store(pg):
     """Испорченная память браузера (сбой записи, чужой файл) не должна мешать скринеру открыться."""
     b = pg.context.browser; bad = []
@@ -712,6 +736,7 @@ CASES = [
     ('Эволюция турнира заменяет худшего', """(()=>{const now=Date.now(),mk=(id,r)=>{GTS[id].hist=[];for(let i=0;i<20;i++)GTS[id].hist.push({id:id+i,s:'BTCUSDT',src:'imp',dir:1,t:now-i*36e5-6e4,t1:now-i*36e5,r})};
         GTD.forEach(g=>{GTS[g.id].hist=[]});mk('sniper',.5);mk('scalp',-.4);mk('be',.1);const L0=GTE.log.length;gtEvolve(1);const g=GTD.find(x=>x.id==='scalp');const ok=GTE.log.length===L0+1&&/ v[0-9]/.test(g.n)&&GTS.scalp.hist.length===0;
         GTD.forEach(g=>{GTS[g.id].hist=[]});return ok||('имя '+g.n)})()"""),
+    ('Арбитраж: цены без хвостов и без записи 1.2e-7', "(()=>{const r=[abNum(98.80987999999999),abNum(1.2e-7),abNum('0.00001234'),abNum(65000.1),abNum(0),abPx({mu:1000},.0123)];return r.join()==='98.80988,0.00000012,0.00001234,65000.1,0,0.0000123'||r.join()})()"),
     ('Арбитраж: кривые цены и вечный спред отсекаются', """(()=>{const now=Date.now(),q=(a,b)=>({a,b}),mk=(bu,se,sp,age)=>({s:'SOLUSDT',sp,age,bu:{x:q(bu,bu*.999)},se:{x:q(se*1.001,se)},L:[{x:q(100,99.98)},{x:q(100.02,100)},{x:q(bu,bu*.999)},{x:q(se*1.001,se)}]});
         GH.ah=[];const good=ghArbSane(mk(99.6,100.3,.7,60000),now),bigsp=ghArbSane(mk(80,100,25,60000),now),old=ghArbSane(mk(99.6,100.3,.7,40*6e4),now);
         return (good&&!bigsp&&!old)||('норм '+good+', кривая '+bigsp+', вечный '+old)})()"""),
@@ -779,6 +804,7 @@ CASES = [
         Storage.prototype.setItem=function(k,v){if(k==='lsts')throw new DOMException('quota','QuotaExceededError');return S0.call(this,k,v)};window.fetch=(u,x)=>String(u).includes('/lst')?Promise.resolve(new Response(JSON.stringify({items:[{id:'x1',ex:'Binance',kind:'new',coins:['ABC'],title:'ABC',t:Date.now()-6e4}]}))):F0(u,x);
         try{for(let i=0;i<4;i++)await lstPoll()}finally{Storage.prototype.setItem=S0;window.fetch=F0;window.lstAlert=o;LSM.a=m0;cfg.lstOn=on;mkLead=ld;l0?localStorage.setItem('lsts',l0):localStorage.removeItem('lsts')}return n===1||'алертов: '+n})()"""),
     ('Испорченная память браузера: скринер всё равно открывается', broken_store),
+    ('Мини-приложение в Telegram: карточки, чужие ссылки вырезаны, свёрнутое не опрашивает сервер', mini_app),
     ('Перенос настроек текстом: без входа, токена и ключей бирж, чужой вход не подставить', """(()=>{const K=['auth','user','tgT','bk','bs','esKey'],o={};K.forEach(k=>o[k]=cfg[k]);const e=[],fs=cfg.fs,fv=fav;try{Object.assign(cfg,{auth:{id:7,hash:'СЕКРЕТ1'},tgT:'СЕКРЕТ2',bk:'СЕКРЕТ3',bs:'СЕКРЕТ4',esKey:'СЕКРЕТ5'});openCfg('main');let t=$('io');if(!t)return 'поля переноса нет';if(/СЕКРЕТ/.test(t.value))e.push('в тексте секреты: '+t.value.match(/СЕКРЕТ./g));const x=JSON.parse(t.value);if(x.cfg.fs!==fs)e.push('настройки не выгрузились');cfg.auth={id:1,hash:'мой'};t.value=JSON.stringify({cfg:{auth:{id:7,hash:'чужой'},bk:'чужой',fs:15,oh:[],gs:'x'},fav:['SOLUSDT',5]});document.querySelector('#cfg [data-imp]').click();if(cfg.auth.id!==1||cfg.bk==='чужой')e.push('чужой вход принят');if(cfg.fs!==15)e.push('настройка не загрузилась');if(cfg.gs==='x'||Array.isArray(cfg.oh))e.push('мусор принят');if(fav.join()!=='SOLUSDT')e.push('избранное '+fav)}finally{fav=fv;cfg.fs=fs;closeCfg();save();K.forEach(k=>{if(o[k]===undefined)delete cfg[k];else cfg[k]=o[k]})}return !e.length||e.join(' | ')})()"""),
     ('Потоки всех бирж: сделки, стаканы и размер контракта разобраны верно, порядок от новых к старым не склеивает заявки', """(async()=>{const W0=window.WebSocket,S0=rbSyms,on=cfg.rbOn,sv=[Object.assign({},rbTr),Object.assign({},rbBk),Object.assign({},okCt),Object.assign({},gtCt),Object.assign({},mxCt),[...hlSy],[...astSy]],keep=Object.assign({},rbWs),o0=window.rbOrder,s='SOLUSDT',P=D[s].p,T=Date.now()-5000,e=[],O=[];
         window.WebSocket=function(u){this.u=u;this.send=()=>{};this.close=()=>{};this.readyState=1};window.rbOrder=(ex,y,c)=>{if(y===s)O.push([ex,c.side,+c.q.toFixed(6),c.T-T])};

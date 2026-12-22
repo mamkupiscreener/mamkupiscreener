@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 77;
+const VERSION = 78;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -29,9 +29,12 @@ const KINDS = [
   ['mg', '🧲 Магнит'],
   ['ca', '✱ Свои условия'],
   ['ru', '🦔 Ерши'],
+  ['flow', '🌊 Поток'],
+  ['arb', '⇄ Арбитраж'],
+  ['bz', '⚖️ Фьюч / спот'],
   ['srv', '🛰 Сервер 24/7'],
 ];
-const DEF = { imp: 1, pd: 1, ps: 1, rb: 1, al: 1, den: 1, wh: 1, dex: 1, cex: 1, sm: 1, lc: 1, ice: 1, fr: 1, lst: 1, mg: 1, ca: 1, ru: 1, srv: 0, pause: 0, quiet: 0, msg: 1 };
+const DEF = { imp: 1, pd: 1, ps: 1, rb: 1, al: 1, den: 1, wh: 1, dex: 1, cex: 1, sm: 1, lc: 1, ice: 1, fr: 1, lst: 1, mg: 1, ca: 1, ru: 1, flow: 1, arb: 1, bz: 1, srv: 0, pause: 0, quiet: 0, msg: 1 };
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -575,8 +578,8 @@ async function alDevDup(env, uid, kind, text) {
   } catch { return false; }
 }
 async function alSave(env, uid, kind, text, kb) {
-  let id = 0;
-  try { if (!(await dbInit(env))) return 0; const r = await env.DB.prepare('INSERT INTO al (uid,t,kind,text,kb) VALUES (?,?,?,?,?)').bind(String(uid), Date.now(), kind || '', String(text).slice(0, 4000), kb ? JSON.stringify(kb).slice(0, 2000) : null).run(); id = (r && r.meta && r.meta.last_row_id) || 0;
+  let id = 0, kbs = kb ? JSON.stringify(kb) : null; if (kbs && kbs.length > 2000) kbs = null; // обрезанные посередине кнопки не прочитать, и из-за них не открывалась вся лента
+  try { if (!(await dbInit(env))) return 0; const r = await env.DB.prepare('INSERT INTO al (uid,t,kind,text,kb) VALUES (?,?,?,?,?)').bind(String(uid), Date.now(), String(kind || '').slice(0, 12), String(text).slice(0, 4000), kbs).run(); id = (r && r.meta && r.meta.last_row_id) || 0;
     if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM al WHERE uid=? AND id < (SELECT id FROM al WHERE uid=? ORDER BY id DESC LIMIT 1 OFFSET 600)').bind(String(uid), String(uid)).run(); } catch (e) {}
   return id;
 }
@@ -594,7 +597,7 @@ async function appApi(env, url, data) {
   if (!env.DB) return { ok: false, error: 'nodb', prefs };
   await dbInit(env); const after = Number(data.after) || 0;
   const r = await env.DB.prepare('SELECT id,t,kind,text,kb FROM al WHERE uid=? AND id>? ORDER BY id DESC LIMIT 120').bind(String(u.id), after).all();
-  return { ok: true, items: (r.results || []).map((x) => ({ ...x, kb: x.kb ? JSON.parse(x.kb) : null })), prefs, kinds: KINDS, me: { id: u.id, n: [u.first_name, u.last_name].filter(Boolean).join(' ') } };
+  return { ok: true, items: (r.results || []).map((x) => { let kb = null; try { kb = x.kb ? JSON.parse(x.kb) : null; } catch {} return { ...x, kb }; }), prefs, kinds: KINDS, me: { id: u.id, n: [u.first_name, u.last_name].filter(Boolean).join(' ') } };
 }
 
 // ---------- СЕРВЕР 24/7: каждую минуту смотрим все USDT-фьючерсы и ищем пампы и импульсы ----------
