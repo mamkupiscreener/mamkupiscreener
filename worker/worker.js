@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 72;
+const VERSION = 73;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -768,11 +768,11 @@ async function srvTrades(ex, s, dir) {
   }
   return { buy, who };
 }
-async function srvOI(ex, s) {
+async function srvOI(ex, s, n) {   // n — за сколько пятиминуток; без него — за час
   if (RSV[ex]) return null;
-  if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${s}&intervalTime=5min&limit=13`); const L = (j.result && j.result.list) || []; return L.length > 2 ? (+L[0].openInterest / +L[L.length - 1].openInterest - 1) * 100 : null; }
-  if (ex === 'OKX') { const j = await jf(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${s.replace('USDT', '')}-USDT-SWAP&period=5m&limit=13`); const L = j.data || []; return L.length > 2 ? (+L[0][1] / +L[L.length - 1][1] - 1) * 100 : null; }
-  const a = await jf(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${s}&period=5m&limit=13`); return Array.isArray(a) && a.length > 2 ? (+a[a.length - 1].sumOpenInterest / +a[0].sumOpenInterest - 1) * 100 : null;
+  if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${s}&intervalTime=5min&limit=13`); const L = (j.result && j.result.list) || []; return L.length > 2 ? (+L[0].openInterest / +L[n || L.length - 1].openInterest - 1) * 100 : null; }
+  if (ex === 'OKX') { const j = await jf(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${s.replace('USDT', '')}-USDT-SWAP&period=5m&limit=13`); const L = j.data || []; return L.length > 2 ? (+L[0][1] / +L[n || L.length - 1][1] - 1) * 100 : null; }
+  const a = await jf(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${s}&period=5m&limit=13`); return Array.isArray(a) && a.length > 2 ? (+a[a.length - 1].sumOpenInterest / +a[n ? a.length - 1 - n : 0].sumOpenInterest - 1) * 100 : null;
 }
 async function srvFund(ex, s) {
   if (RSV[ex]) return null;
@@ -896,6 +896,48 @@ function srvCtx(x) {
   if (!m || !pr || Math.sign(pr) === Math.sign(m) || Math.abs(pr) < Math.max(2.5, 0.8 * Math.abs(m))) return '';   // «отскок после −1.6%» на импульсе +2.1% (RIVER 13.12) — не отскок, а шум
   return m > 0 ? `↩️ Отскок: перед этим упала на ${Math.abs(pr).toFixed(1)}%` : `↩️ Откат: перед этим выросла на ${pr.toFixed(1)}%`;
 }
+// ---------- из-за чего импульс ----------
+// две функции ниже — копия из src/js/43-impulse-why.js (там же пояснения к порогам), менять в обоих местах
+function whyTape(T,dir){let c=null,big=null,im=0,vd=0,va=0,b10=0,w=0,sum=0;const L=T.filter(x=>x.u>0&&x.p>0).sort((a,b)=>a.t-b.t),D=[];
+ for(let i=0;i<L.length;i++){const x=L[i];va+=x.u;if(x.d===dir){vd+=x.u;D.push(x)}if(c&&x.d===c.d&&x.t-c.t<=2){c.u+=x.u;c.p1=x.p;c.t=x.t}else c={d:x.d,t:x.t,u:x.u,p0:i?L[i-1].p:x.p,p1:x.p};if(c.d===dir&&(!big||c.u>big.u)){big=c}}
+ for(const x of D){sum+=x.u;while(x.t-D[w].t>1e4)sum-=D[w++].u;b10=Math.max(b10,sum)}
+ if(big)im=Math.max(0,dir*(big.p1/big.p0-1)*100);return {big:big?big.u:0,im,b10,vd,va,t0:L.length?L[0].t:0,n:L.length}}
+// x: dir, mv — ход в %, V — весь объём хода на бирже main, tape:[[биржа, whyTape]], liq — $ ликвидаций, wall:{usd,p,eat}, lvl — часов у пробитого экстремума, oi — % ОИ, rob — кто работает; m — формат суммы, pf — формат цены
+function whyText(x,m,pf){const up=x.dir>0,R=[],tp=(x.tape||[]).filter(q=>q[1]&&q[1].n>=30),all=tp.reduce((a,q)=>[a[0]+q[1].vd,a[1]+q[1].va],[0,0]),sd=all[1]>0?all[0]/all[1]:null,VD=(x.V||0)*(sd==null?.6:sd),pc=v=>Math.min(99,Math.round(v*100));
+ if(x.wall)R.push([x.wall.eat===1?.75:.5,(x.wall.eat===1?'разъели':x.wall.eat===0?'убрали':'прошли')+` плотность $${m(x.wall.usd)} на ${pf(x.wall.p)}`]);
+ if(VD>0&&x.liq>=1e4&&x.liq/VD>=.04)R.push([Math.min(1,.45+x.liq/VD*3),`ликвидации ${up?'шортов':'лонгов'} $${m(x.liq)}`+(x.liqEx&&x.liqEx!==x.main?` на ${x.liqEx}`:` — ${pc(x.liq/VD)}% объёма хода`)]);
+ if(VD>0&&tp.length){const b=tp.slice().sort((a,c)=>c[1].big-a[1].big)[0],s=b[1].big/VD,i=x.mv>0?b[1].im/x.mv:0,z=tp.slice().sort((a,c)=>c[1].b10-a[1].b10)[0],q=z[1].b10/VD;
+  if(b[1].big>=5e3&&(s>=.1||s>=.04&&i>=.2))R.push([Math.min(1,.4+s*2+i*.5),`на ${b[0]} одной заявкой ${up?'купили':'продали'} $${m(b[1].big)} по рынку`+(s>=.1&&(!x.main||b[0]===x.main)?` — ${pc(s)}% объёма хода`:'')]);
+  if(q>=.4)R.push([.3+q*.5,`на ${z[0]} за 10 секунд ${up?'купили':'продали'} $${m(z[1].b10)} по рынку`])}
+ if(x.lvl){const w=`пробит ${up?'максимум':'минимум'} за ${x.lvl} ч`;if(x.oi!=null&&x.oi<=-.5)R.push([.62,`похоже на стопы: ${w}, открытый интерес −${Math.abs(x.oi).toFixed(1)}%`]);else R.push([.33,w])}
+ if(x.rob)R.push([.35,x.rob]);R.sort((a,b)=>b[0]-a[0]);
+ if(!R.some(r=>r[0]>.35)&&sd!=null)R.unshift([0,`крупных заявок не видно — много мелких ${up?'покупок':'продаж'} (${pc(sd)}% ленты)`]);
+ return R.slice(0,R[2]&&R[2][0]>=.6?3:2).map(r=>r[1]).join('; ')}
+const whyM = (v) => v >= 1e6 ? (v / 1e6).toFixed(1).replace('.0', '') + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : String(Math.round(v));
+async function whyTrades(ex, s) {
+  const b = s.replace(/USDT$/, ''), n = b.replace(/^1000/, '');
+  if (ex === 'Bybit') { const r = await jf(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${s}&limit=500`, 2500); return ((r.result && r.result.list) || []).map((x) => ({ t: +x.time, d: x.side === 'Buy' ? 1 : -1, p: +x.price, u: +x.price * +x.size })); }
+  if (ex === 'Binance') { const a = await jf(`https://fapi.binance.com/fapi/v1/aggTrades?symbol=${s}&limit=500`, 2500); return (Array.isArray(a) ? a : []).map((x) => ({ t: +x.T, d: x.m ? -1 : 1, p: +x.p, u: +x.p * +x.q })); }
+  if (ex === 'OKX') { const id = n + '-USDT-SWAP', [r, c] = await Promise.all([jf(`https://www.okx.com/api/v5/market/trades?instId=${id}&limit=500`, 2500), jf(`https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=${id}`, 2500)]), ct = c && c.data && c.data[0] ? +c.data[0].ctVal : 0; const L = ct > 0 ? ((r && r.data) || []).map((x) => ({ t: +x.ts, d: x.side === 'buy' ? 1 : -1, p: +x.px, u: +x.px * +x.sz * ct })) : []; L.ct = ct; return L; }
+  if (ex === 'Gate') { const id = n + '_USDT', [r, c] = await Promise.all([jf(`https://api.gateio.ws/api/v4/futures/usdt/trades?contract=${id}&limit=500`, 2500), jf(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${id}`, 2500)]), ct = c ? +c.quanto_multiplier : 0; return ct > 0 && Array.isArray(r) ? r.map((x) => ({ t: Math.round(+x.create_time_ms * 1e3) || +x.create_time * 1e3, d: +x.size > 0 ? 1 : -1, p: +x.price, u: Math.abs(+x.size) * +x.price * ct })) : []; }
+  return [];
+}
+// ликвидации берём у OKX: из крупных бирж только она отдаёт их обычным запросом
+async function whyLiqs(s, dir, t0) {
+  const fam = s.replace(/USDT$/, '').replace(/^1000/, '') + '-USDT', r = await jf(`https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&instFamily=${fam}&state=filled&limit=100`, 2500);
+  let n = 0; for (const g of (r && r.data) || []) for (const x of g.details || []) if (+x.ts >= t0 && x.side === (dir > 0 ? 'buy' : 'sell')) n += +x.sz * +x.bkPx; return n;
+}
+async function srvWhy(x, ex, fmtP) {
+  const dir = srvDir(x), W = x.k === 'pd' ? 15 : x.w === 1 ? 2 : 5, K = await srvKlines(ex, x.s, 300); if (!K || K.length < 20) return '';
+  const w = K.slice(-(W + 1)); let i0 = 0; for (let i = 0; i < w.length; i++) if (dir > 0 ? w[i].l < w[i0].l : w[i].h > w[i0].h) i0 = i;
+  const t0 = w[i0].t, p0 = dir > 0 ? w[i0].l : w[i0].h, o = { dir, main: ex, mv: Math.abs(x.p / p0 - 1) * 100, V: w.slice(i0).reduce((a, k) => a + k.v, 0) };
+  const EX = [...new Set([RSV[ex] ? 'Gate' : ex, 'OKX', 'Gate'])], ok = (p) => p.catch(() => null);
+  const [oi, ct, ...T] = await Promise.all([ok(srvOI(ex, x.s, 2)), ok(whyLiqs(x.s, dir, t0)), ...EX.map((e) => ok(whyTrades(e, x.s)))]);
+  o.oi = oi; o.tape = EX.map((e, i) => [e, whyTape((T[i] || []).filter((q) => q.t >= t0), dir)]).filter((q) => q[1].n);
+  for (const h of [4]) { const L = K.filter((k) => k.t < t0 - 15 * 6e4 && k.t >= t0 - h * 36e5); if (L.length >= h * 50 && (dir > 0 ? x.p > Math.max(...L.map((k) => k.h)) : x.p < Math.min(...L.map((k) => k.l)))) o.lvl = h; }
+  const okT = T[EX.indexOf('OKX')]; if (ct > 0 && okT && okT.ct) { o.liq = ct * okT.ct; o.liqEx = 'OKX'; }   // объём ликвидаций OKX отдаёт в контрактах
+  return whyText(o, whyM, () => fmtP);
+}
 // правила «импульс / памп»: одни и те же для обычного прохода и для проверки по свечам
 function srvRule(s, p, c1, c5, c15, rv1, rv, rg) {
   // пороги растут с суточным размахом: у монеты, которая за сутки ходит на 35%, +3% за 15 минут — обычное дело, а не памп
@@ -983,7 +1025,7 @@ async function srvScan(env, plan) {
   if (!sig.length) return;
   sig.sort((a, b) => Math.abs(b.c1) - Math.abs(a.c1) || Math.abs(b.c15) - Math.abs(a.c15));
   const now = Date.now();
-  let cards = 0;
+  let cards = 0, whys = 0;
   for (const x of sig.slice(0, 5)) {
     const key = x.k + ':' + x.s, seen = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind(key).first();
     if (seen && now - seen.t < SRV.cool) continue;
@@ -1007,7 +1049,7 @@ async function srvScan(env, plan) {
     } catch (e) {}
     const text = `${x.t}${ctx ? '\n' + ctx : ''}${rpt ? '\n' + rpt : ''}\n${fmtP} · 1м ${x.c1 >= 0 ? '+' : ''}${x.c1.toFixed(1)}% · 5м ${x.c5 >= 0 ? '+' : ''}${x.c5.toFixed(1)}% · 15м ${x.c15 >= 0 ? '+' : ''}${x.c15.toFixed(1)}%\nОбъём ×${x.rv.toFixed(1)} к обычному · ${T.ex}\n<i>Сервер 24/7 — работает, даже когда скринер закрыт</i>`;
     const kb = { inline_keyboard: [[{ text: '📈 Открыть в скринере', url: SITE + '#' + x.s }]] };
-    let card = null, fid = null;
+    let card = null, fid = null; const out = [];
     for (const u of users) {
       const pr = await getPrefs(env, u);
       if (pr.pause || pr[x.k] === 0 || (pr.quiet && isQuietNow()) || isMuted(pr, x.s, x.k)) continue;
@@ -1018,7 +1060,7 @@ async function srvScan(env, plan) {
       const nl = text.indexOf('\n'), add = why === 'up' ? `💪 Движение усилилось: было ${rec.m.toFixed(1)}%, стало ${srvMag(x).toFixed(1)}%` : why === 'flip' ? '↕️ Разворот: прошлый сигнал был в другую сторону' : '';
       const txt = add ? text.slice(0, nl) + '\n' + add + text.slice(nl) : text;
       const al = await alSave(env, u, x.k, txt, kb);
-      const keep = (res, ph) => { const mid = res && res.ok && res.result && res.result.message_id; return mid ? grpPut(env, u, x.s, { mid, ph, t: now, a: now, d: srvDir(x), m: srvMag(x), n: 1, al, text: txt }) : null; };
+      const keep = (res, ph) => { const mid = res && res.ok && res.result && res.result.message_id; if (mid) out.push({ u, mid, ph, txt, kbm, al }); return mid ? grpPut(env, u, x.s, { mid, ph, t: now, a: now, d: srvDir(x), m: srvMag(x), n: 1, al, text: txt }) : null; };
       try {
         // картинка рисуется один раз на алерт (не больше трёх за минуту), остальным получателям уходит тот же файл по file_id
         if (card === null) { if (SUB <= 34) { card = await srvCardNew(x, T.ex, fmtP).catch((e) => ({ err: String(e && e.message || e) })); if (!card.png && !card.noK) { const e1 = card.err; card = await srvCard(x, T.ex, fmtP, card.K).catch((e) => ({ err: String(e && e.message || e) })); if (card.png) card.mode = 'candles (' + e1 + ')'; } } else card = { err: 'лимит запросов: ' + SUB }; cards++; await srvLog(env, x.s, !!card.png, (card.err || card.mode + ' png ' + card.png.length) + ' · запросов ' + SUB); }
@@ -1026,6 +1068,16 @@ async function srvScan(env, plan) {
         if (card.png) { const res = await sendPhotoAny(env, u, fid || card.png, txt, kbm); ok = !!(res && res.ok); if (ok) await keep(res, 1); if (ok && !fid) { try { const ph = res.result.photo; fid = ph[ph.length - 1].file_id; } catch {} } if (!ok) await srvLog(env, x.s, 0, 'sendPhoto: ' + (res && res.description)); }
         if (!ok) await keep(await send(env, u, txt, kbm), 0);
       } catch {}
+    }
+    // причину дописываем в уже отправленный алерт: он не ждёт разбора и не пропадёт, если запросов не хватит. Не больше двух монет за минуту
+    if (out.length && whys < 2 && SUB <= 36) {
+      whys++; let why = ''; try { why = await srvWhy(x, T.ex, fmtP); await srvLog(env, 'WHY:' + x.s, !!why, (why || 'нет данных') + ' · ' + T.ex + ' · запросов ' + SUB); } catch (e) { await srvLog(env, 'WHY:' + x.s, 0, String(e && e.message || e)); }
+      if (why) for (const o of out) { if (SUB > 47) break; try {
+        const nl = o.txt.indexOf('\n'), text = `${o.txt.slice(0, nl)}\n🧩 Из-за чего: ${why}${o.txt.slice(nl)}`, q = { chat_id: o.u, message_id: o.mid, parse_mode: 'HTML', reply_markup: o.kbm };
+        const j = o.ph ? await api(env, 'editMessageCaption', { ...q, caption: text }) : await api(env, 'editMessageText', { ...q, text, disable_web_page_preview: true });
+        if (j && j.ok) { await env.DB.prepare('UPDATE smsg SET text=? WHERE uid=? AND s=? AND mid=?').bind(text, String(o.u), x.s, o.mid).run(); if (o.al) await env.DB.prepare('UPDATE al SET text=? WHERE id=?').bind(text, o.al).run(); }
+        else await srvLog(env, 'WHY:' + x.s, 0, 'правка: ' + (j && j.description));
+      } catch {} }
     }
   }
 }

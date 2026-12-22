@@ -20,7 +20,7 @@ function lcAlert(s,side,sum,n){const c=s.replace('USDT',''),lg=side==='SELL',who
  if(cfg.lcTg!==false&&D[s]){try{const cc=tgCard(D[s],`💥 <code>${hx(c)}</code> каскад ликвидаций <b>${who}</b> — $${fm(sum)} за ${w} с\n${lg?'Цену продавливают вниз и выбивают лонги — после каскада часто бывает отскок':'Цену выносят вверх и выбивают шорты — после каскада часто бывает откат'}`);tgSend(cc.text,0,cc.kb,'lc')}catch(e){erq(e)}}}
 function lqSync(){$('lq').hidden=!cfg.lqOn;$('blq').classList.toggle('on',cfg.lqOn);
  if(lcNeed()&&!lw&&wsOk('lq')){lw=new WebSocket(W+'/ws/!forceOrder@arr');lw.onmessage=e=>{HLT.lq=Date.now();try{const o=JSON.parse(e.data).o,u=+o.ap*+o.z||+o.p*+o.q;if(o.s&&!D[o.s]){const m=/^([A-Z0-9]+)USD_?(PERP|\d{6})?$/.exec(o.s);if(m&&D[m[1]+'USDT'])o.s=m[1]+'USDT';else return}   // монет-маржинальные контракты (BTCUSD_PERP) — к обычной монете; чего нет в списке — пропускаем
-try{lcAdd(o.s,o.S,u,o.T)}catch(_){erq(_)}try{lqmLiq(o.s,o.S,u,o.T)}catch(_){erq(_)}if(!cfg.lqOn||!(u>=cfg.lqMin))return;const ev={t:o.T,s:o.s,side:o.S,usd:u};lqs.unshift(ev);if(o.s===sel&&cfg.sLq!=='none')sfx(cfg.sLq);if(lqs.length>200)lqs.pop();(LQ[o.s]=LQ[o.s]||[]).push(ev);if(LQ[o.s].length>300)LQ[o.s].shift();lqDirty=1}catch(_){erq(_)}};lw.onclose=e=>{lw=null;if(lcNeed())setTimeout(lqSync,wsBack('lq',2000,e))}}
+try{lcAdd(o.s,o.S,u,o.T)}catch(_){erq(_)}try{whyLiq(o.s,o.S,u,o.T)}catch(_){erq(_)}try{lqmLiq(o.s,o.S,u,o.T)}catch(_){erq(_)}if(!cfg.lqOn||!(u>=cfg.lqMin))return;const ev={t:o.T,s:o.s,side:o.S,usd:u};lqs.unshift(ev);if(o.s===sel&&cfg.sLq!=='none')sfx(cfg.sLq);if(lqs.length>200)lqs.pop();(LQ[o.s]=LQ[o.s]||[]).push(ev);if(LQ[o.s].length>300)LQ[o.s].shift();lqDirty=1}catch(_){erq(_)}};lw.onclose=e=>{lw=null;if(lcNeed())setTimeout(lqSync,wsBack('lq',2000,e))}}
  else if(!lcNeed()&&lw){const w=lw;lw=null;w.onclose=null;w.close()}
  lqRender();marks()}
 function spc(){const ts=chart.timeScale(),a=ts.timeToCoordinate(lastT),b=ts.timeToCoordinate(prevT);return a!=null&&b!=null&&a!==b?a-b:null}
@@ -128,7 +128,7 @@ async function denLoop(){const need=cfg.denList||cfg.cols.includes('den')||cfg.d
  const HV=cfg.denNoHv?hvList():new Set();Object.values(D).forEach(d=>{if(HV.has(d.s)&&(d.den||d.dens)){d.den=null;d.dens=null;dirty=1}});const L0=Object.values(D).filter(d=>okS(d)&&!HV.has(d.s)).sort((a,b)=>b.vol-a.vol).slice(0,N);
  for(const d of L0){while((window.bnBan&&bnBan())||(window.bnBusy&&bnBusy()))await sleep(5000);if(!mkLead)await sleep(gap*3);try{const bk=await j(`${F}/fapi/v1/depth?symbol=${d.s}&limit=500`);if(!d.p)continue;
   const all=findDenP(bk,d.p,Math.min(cfg.denMin,cfg.dmMin,...(cfg.dw||[]).map(w=>w.min)),Math.min(cfg.denMult,cfg.dmMult,...(cfg.dw||[]).map(w=>w.mult))).filter(x=>x.dist<=10),now=Date.now(),old=d.dAge||{},na={};
-  all.forEach(x=>{const key=x.side+':'+x.p;na[key]=Math.min(old[key]||now,dagGet(d.s,key,now));x.t0=na[key]});d.dAge=na;d.dens=all;d.dScan=now;
+  all.forEach(x=>{const key=x.side+':'+x.p;na[key]=Math.min(old[key]||now,dagGet(d.s,key,now));x.t0=na[key]});d.dAge=na;d.dens=all;d.dScan=now;whyWalls(d,all);
   const nb=all.filter(x=>x.usd>=cfg.denMin&&x.k>=cfg.denMult&&x.dist<=cfg.denDist)[0];d.den=nb?{side:nb.side,usd:nb.usd,dist:nb.dist}:null;
   if(cfg.dmAl)dmCheck(d);try{anScan(d)}catch(e){erq(e)}dirty=1;dmDirty=1}catch(e){erq(e)}await sleep(gap)}}
  setTimeout(denLoop,need?1500:3000)}
