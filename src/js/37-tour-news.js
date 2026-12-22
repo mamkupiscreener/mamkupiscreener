@@ -50,8 +50,9 @@ function tourGo(i){if(i<0)return;if(i>=TOUR.length)return tourEnd();const tdir=i
  cd.style.left=Math.max(10,Math.min(innerWidth-cw-10,x))+'px';cd.style.top=Math.max(10,Math.min(innerHeight-ch-10,y))+'px'}
 addEventListener('keydown',e=>{const T=$('tour');if(!T||T.hidden)return;if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();e.stopPropagation();tourGo(tourI+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();tourGo(tourI-1)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd()}},true);
 addEventListener('resize',()=>{const T=$('tour');if(T&&!T.hidden)tourGo(tourI)});
-const APPV='2026.12.22n';
-const NEWS=[{v:'2026.12.22n',d:'22 декабря',items:[['🔧','Арбитраж → «Фандинг» снова работает','Таблица не открывалась из-за ошибки. Теперь видно и время до выплаты на каждой бирже.',''],['🚀','Легче для телефона и слабого компьютера','Список монет и таймер у цены меньше нагружают процессор. Биржа, которая не отвечает, больше не опрашивается без остановки.','']]},
+const APPV='2026.12.22o';
+const NEWS=[{v:'2026.12.22o',d:'22 декабря',items:[['📗','Новое окно входа','Живые стаканы на весь экран: сверху продавцы, снизу покупатели, а вход стоит в спреде.','']]},
+ {v:'2026.12.22n',d:'22 декабря',items:[['🔧','Арбитраж → «Фандинг» снова работает','Таблица не открывалась из-за ошибки. Теперь видно и время до выплаты на каждой бирже.',''],['🚀','Легче для телефона и слабого компьютера','Список монет и таймер у цены меньше нагружают процессор. Биржа, которая не отвечает, больше не опрашивается без остановки.','']]},
  {v:'2026.12.22m',d:'22 декабря',items:[['🤖','«Робот остановился» — без спешки','Алерт ждёт от последней заявки робота: проходит его средняя пауза с запасом, но не меньше минуты. Если робот за это время купил или продал, отсчёт начинается заново. Обрыв связи с биржей остановкой не считается. Время меняется в ⚙ → Роботы.','']]},
  {v:'2026.12.22l',d:'22 декабря',items:[['⭐','Ерши, которые торчат из диапазона','Звёздочка в списке: оба ерша в одну сторону, а глубина — от 0.6 ширины диапазона. Для них отдельный алерт и подсчёт: скринер сам проверяет, чем закончился бы вход на уровне кончиков. Это отметка, а не сигнал на вход: на 60 днях истории вышло около нуля.','']]},
  {v:'2026.12.22k',d:'22 декабря',items:[
@@ -132,41 +133,29 @@ $('bnew').onclick=()=>newsShow(false);newsDot();
 let updShown=0;setInterval(async()=>{if(updShown||document.hidden)return;try{const t=await (await fetch(location.pathname+'?u='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV){updShown=1;const b=document.createElement('div');b.id='updb';b.innerHTML='<b>✦ Вышло обновление скринера</b><span>Нажмите, чтобы обновить — после обновления покажу, что нового</span><button>Обновить</button>';b.onclick=()=>location.reload();document.body.appendChild(b)}}catch(e){erq(e)}},5*6e4);
 setTimeout(function nw(){if(!cfg.tourDone)return setTimeout(nw,3000);const T=$('tour');if(T&&!T.hidden)return setTimeout(nw,3000);if(cfg.seenV!==APPV)newsShow(false)},4000);
 setTimeout(function tw(){if(cfg.tourDone){return}if(!cfg.user||!$('login').hidden||!vis.length)return setTimeout(tw,1500);tourStart()},2500);
-function lgBg(){const s=$('lgbg'),W=innerWidth,H=innerHeight,n=Math.ceil(W/14);let p=H*.62,g='';const sd=Date.now()%997;let rs=sd;const rnd=()=>{rs=(rs*9301+49297)%233280;return rs/233280};
- for(let i=0;i<n;i++){const o=p,c=p+(rnd()-.52)*H*.05,hi=Math.min(o,c)-rnd()*H*.02,lo=Math.max(o,c)+rnd()*H*.02,x=i*14+4,up=c<o;p=Math.max(H*.25,Math.min(H*.9,c));
-  g+=`<line x1="${x+3}" y1="${hi}" x2="${x+3}" y2="${lo}" stroke="${up?cfg.col.cu:cfg.col.cdn}"/><rect x="${x}" y="${Math.min(o,c)}" width="6" height="${Math.max(1.5,Math.abs(c-o))}" fill="${up?cfg.col.cu:cfg.col.cdn}"/>`}
- s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.innerHTML=`<defs><pattern id="lgp" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="${cfg.col.l}" stroke-width=".6"/></pattern><linearGradient id="lgf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cfg.col.bg}" stop-opacity="1"/><stop offset=".45" stop-color="${cfg.col.bg}" stop-opacity=".35"/><stop offset="1" stop-color="${cfg.col.bg}" stop-opacity=".9"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#lgp)" opacity=".5"/><g opacity=".22" class="lgc">${g}</g><rect width="100%" height="100%" fill="url(#lgf)"/>`}
+// ОКНО ВХОДА — стена живых стаканов под размытием. Цифры выдуманные: до входа к биржам ходить незачем.
+// Холст вдвое меньше экрана: под размытием разницы не видно, а работы вчетверо меньше
 let lgRaf=0;
-function lgAnim(){const cv=$('lgcv'),x=cv.getContext('2d'),G='46,189,133',R='246,70,93',rm=matchMedia('(prefers-reduced-motion: reduce)').matches;let W,H,dpr,rowH=22,ladX,mid=0,shown=0,book={},dens={},tape=[],last=0,acc=0,nextMove=0;
- const size=()=>{dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';x.setTransform(dpr,0,0,dpr,0,0);ladX=Math.round(W*.72)};size();addEventListener('resize',size);
- const lvl=k=>{if(book[k]==null)book[k]=.15+Math.random()*.5;return book[k]};
- {let pp=0;for(let xx=ladX-14;xx>-40;xx-=5){if(Math.random()<.12)pp+=Math.random()<.5?-1:1;tape.push({p:pp+(Math.random()-.5)*.6,x:xx,v:Math.random()**3,side:Math.random()<.5?1:-1})}}
- for(let i=0;i<6;i++)dens[(Math.random()<.5?-1:1)*(4+Math.floor(Math.random()*14))]=1;
- function step(t){if($('login').hidden){cancelAnimationFrame(lgRaf);return}const dt=Math.min(.05,(t-(last||t))/1000);last=t;
-  if(!rm){if(t>nextMove){mid+=Math.random()<.5?-1:1;nextMove=t+250+Math.random()*900;for(const k in dens)if(Math.abs(k-mid)<1){delete dens[k];dens[mid+(Math.random()<.5?-1:1)*(6+Math.floor(Math.random()*14))]=1}}
-   shown+=(mid-shown)*Math.min(1,dt*8);acc+=dt;
-   while(acc>.07){acc-=.07;const side=Math.random()<.5?1:-1,v=Math.random()**3;tape.push({p:mid+(side>0?0:0)+(Math.random()-.5)*.6,x:ladX-14,v,side})}
-   tape.forEach(b=>b.x-=dt*(60+40*(1-b.v)));tape=tape.filter(b=>b.x>-40);
-   for(const k in book){book[k]=Math.max(.05,Math.min(1,book[k]+(Math.random()-.5)*dt*.8))}}
-  const midY=H*.5;x.clearRect(0,0,W,H);
-  // price grid + labels
-  x.font='11px Consolas,monospace';x.textBaseline='middle';
-  const n=Math.ceil(H/rowH/2)+2,base=Math.round(shown);
-  for(let i=-n;i<=n;i++){const k=base+i,y=midY-(k-shown)*rowH;if(y<-rowH||y>H+rowH)continue;const ask=k>mid,bid=k<mid,s=lvl(k),dn=dens[k];
-   x.fillStyle='rgba(255,255,255,.035)';x.fillRect(0,y-.5,W,1);
-   if(ask||bid){const c=ask?R:G,w=(dn?.9:s*.45)*(W-ladX-90);x.fillStyle=`rgba(${c},${dn?.42:.13+s*.12})`;x.fillRect(ladX+70,y-rowH/2+3,w,rowH-6);if(dn){x.fillStyle=`rgba(${c},.75)`;x.fillText('$'+(1+Math.abs(k)%7)+'.'+(k*7%10+10)%10+'M',ladX+76+w,y)}}
-   x.fillStyle=k===mid?'rgba(255,255,255,.7)':'rgba(255,255,255,.18)';x.fillText((64000+k*.5).toFixed(1),ladX+6,y)}
-  // mid line
-  const my=midY-(mid-shown)*rowH;x.strokeStyle='rgba(255,255,255,.12)';x.setLineDash([4,6]);x.beginPath();x.moveTo(0,my);x.lineTo(W,my);x.stroke();x.setLineDash([]);
-  x.fillStyle='rgba(255,255,255,.08)';x.fillRect(ladX,0,1,H);
-  // tape bubbles
-  tape.forEach(b=>{const y=midY-(b.p-shown)*rowH,r=3+b.v*20,a=(.25+.75*Math.max(0,Math.min(1,b.x/(ladX*.9))))*.7,c=b.side>0?G:R;x.beginPath();x.arc(b.x,y,r,0,7);x.fillStyle=`rgba(${c},${a*.35})`;x.fill();x.strokeStyle=`rgba(${c},${a})`;x.lineWidth=1;x.stroke();if(r>14){x.fillStyle=`rgba(255,255,255,${a})`;x.textAlign='center';x.fillText(Math.round(b.v*90+10)+'K',b.x,y);x.textAlign='left'}});
-  // vignette
-  const g=x.createRadialGradient(W/2,H/2,Math.min(W,H)*.15,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'rgba(6,7,10,.2)');g.addColorStop(1,'rgba(6,7,10,.85)');x.fillStyle=g;x.fillRect(0,0,W,H);
-  lgRaf=requestAnimationFrame(step)}
- cancelAnimationFrame(lgRaf);lgRaf=requestAnimationFrame(step)}
+function lgAnim(){const cv=$('lgcv'),x=cv.getContext('2d'),K=.5,RH=15,rnd=Math.random,R='246,70,93',G='46,189,133',MF='11px ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace',rm=matchMedia('(prefers-reduced-motion: reduce)').matches;let W,H,g,C=[],lt=0;
+ const NM=[['BTC',87240,10],['ETH',2948.2,.2],['SOL',124.36,.02],['XRP',1.9012,.0002],['DOGE',.13224,.00002],['HYPE',24.812,.004],['SUI',1.4406,.0002],['ADA',.36982,.00004],['LINK',12.418,.002],['AVAX',12.126,.002],['ENA',.20416,.00002],['ONDO',.38514,.00004],['WLD',.49232,.00004],['BNB',851.4,.1],['STRK',.08142,.00001],['INIT',.09228,.00001],['TAO',221.3,.1]];
+ const gs=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(6.283*rnd()),fm=v=>v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e4?Math.round(v/1e3)+'K':v>=1e3?(v/1e3).toFixed(1)+'K':String(Math.round(v)),vol=c=>{const v=c.m*Math.exp(gs()*.85);return rnd()<c.or?v*(5+rnd()*9):v},at=(c,k)=>{let v=c.b.get(k);if(v==null)c.b.set(k,v=vol(c));return v};
+ const deal=(c,now)=>{const up=rnd()<.5,k=up?c.k+1:c.k,u=c.m*Math.exp(gs()*1.1-.6),left=at(c,k)-u;c.T.push({t:now,u,up});if(c.T.length>14)c.T.shift();c.fl.set(k,now);if(left<=0){c.b.set(k,vol(c)*.6);c.k+=up?1:-1}else c.b.set(k,left);for(let i=0;i<4;i++){const q=c.k+Math.round(gs()*14);if(c.b.has(q))c.b.set(q,vol(c))}if(c.b.size>400){c.b.clear();c.fl.clear()}c.nx=now-Math.log(rnd()+1e-9)*420/c.hot};
+ const draw=(c,now)=>{const cx=c.x,w=c.w,lw=Math.round(w*(W<820?.7:.62)),lx=cx+w-lw,my=H/2,n=Math.ceil((my-g)/RH)+2,base=Math.round(c.vis);x.save();x.beginPath();x.rect(cx,0,w,H);x.clip();x.fillStyle='#07080b';x.fillRect(cx,0,w,H);x.fillStyle='#0b0d12';x.fillRect(cx,0,w-lw,H);x.font=MF;x.textBaseline='middle';
+  for(let i=-n;i<=n;i++){const k=base+i,ask=k>c.k,y=(ask?my-g:my+g)+(c.vis-k)*RH;if(ask?y>my-g-1:y<my+g-1)continue;const v=at(c,k),big=v>c.m*4.2,cl=ask?R:G,best=k===c.k||k===c.k+1,f=c.fl.get(k),fa=f?Math.max(0,1-(now-f)/500):0,wh=k%10===0||best;
+   x.fillStyle=`rgba(${cl},${(best?.34:.11)+fa*.3})`;x.fillRect(lx,y,lw-1,RH-1);x.fillStyle=big?(v>c.m*9?'#ffa21f':'rgba(247,147,26,.82)'):`rgba(${cl},.2)`;x.fillRect(lx,y,Math.max(2,Math.min(1,v/(c.m*11))*(lw-1)*(big?.5:.8)),RH-1);
+   x.fillStyle=big?'#fff3dc':best?'#fff':ask?'#dca3ab':'#9fd4bd';x.textAlign='left';x.fillText(fm(v),lx+5,y+RH/2);x.textAlign='right';x.fillStyle=wh?'#eef0f4':'#8a8f9b';x.fillText((k*c.tk).toFixed(c.d),cx+w-7,y+RH/2)}
+  // принты едут ровно влево: покупки вдоль лучшей продажи, продажи вдоль лучшей покупки
+  for(const t of c.T){const a=(now-t.t)/5200;if(a>1)continue;const r=Math.max(3,Math.min(15,Math.sqrt(t.u/c.m)*7)),px=cx+w-lw-r-3-a*(w-lw-6);x.fillStyle=`rgba(${t.up?G:R},${.9*(1-a)})`;x.beginPath();x.arc(px,t.up?my-g-20:my+g+20,r,0,7);x.fill()}
+  x.fillStyle='#1b1e26';x.fillRect(cx+w-1,0,1,H);x.restore()};
+ const size=()=>{if($('login').hidden)return;W=innerWidth;H=innerHeight;g=(document.querySelector('.lgbox').offsetHeight||190)/2;cv.width=Math.ceil(W*K);cv.height=Math.ceil(H*K);x.setTransform(K,0,0,K,0,0);const n=Math.max(2,Math.round(W/(W<820?130:166))),now=performance.now();
+  C=Array.from({length:n},(_,i)=>{const [,p,tk]=NM[i%NM.length],X=Math.round(i*W/n),k=Math.round(p/tk),c={tk,d:Math.max(0,-Math.floor(Math.log10(tk)+1e-9)),x:X,w:Math.round((i+1)*W/n)-X,k,vis:k,b:new Map(),fl:new Map(),m:Math.exp(6.5+rnd()*2.2),T:[],nx:0,hot:.35+rnd()*1.1,or:.1+rnd()*.16};for(let j=8;j>0;j--)deal(c,now-j*500);c.vis=c.k;draw(c,now);return c})};
+ const step=now=>{if($('login').hidden){removeEventListener('resize',size);C=[];cv.width=cv.height=1;return}lgRaf=requestAnimationFrame(step);if(now-lt<50)return;lt=now;
+  for(const c of C){let d=now-c.T[c.T.length-1].t<5400;if(now>=c.nx){deal(c,now);d=1}const m=c.k+.5-c.vis;if(Math.abs(m)>.02){c.vis+=m*.12;d=1}if(d)draw(c,now)}};
+ size();addEventListener('resize',size);cancelAnimationFrame(lgRaf);if(!rm)lgRaf=requestAnimationFrame(step)}
+// вернулись кнопкой «назад» со страницы Telegram — браузер показывает старую страницу, и кнопка оставалась бы выключенной
+addEventListener('pageshow',e=>{if(e.persisted){$('tgbtn').classList.remove('wait');$('lgmsg').textContent=''}});
 function tgLib(){return new Promise(res=>{if(window.Telegram&&Telegram.Login)return res(true);const s=document.createElement('script');s.src='https://telegram.org/js/telegram-widget.js?22';s.onload=()=>res(!!(window.Telegram&&Telegram.Login));s.onerror=()=>res(false);document.head.appendChild(s)})}
-async function loginGate(){if(tgReturn())return;if(cfg.user){meUI();return}lgAnim();$('login').hidden=false;botName();tgLib()}
+async function loginGate(){if(tgReturn())return;if(cfg.user){meUI();return}$('login').hidden=false;lgAnim();botName();tgLib()}
 $('tgbtn').onclick=()=>{const id=botId();if(!id){$('lgmsg').textContent='Вход ещё не настроен: не указан бот.';return}
  $('tgbtn').classList.add('wait');$('lgmsg').textContent='Открываем Telegram…';
  const back=location.origin+location.pathname;location.href=`https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(id)}&origin=${encodeURIComponent(location.origin)}&request_access=write&return_to=${encodeURIComponent(back)}`};
