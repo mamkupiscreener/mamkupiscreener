@@ -1,0 +1,53 @@
+/* ---- сокеты: повторное подключение с нарастающей паузой. Binance пускает не больше 300 подключений за 5 минут с одного IP,
+   а при обрыве сети каждый поток переподключался каждые 1,5–5 с — десятки подключений в минуту на один поток.
+   Теперь: сокет, проживший меньше 30 с, ждёт вдвое дольше (до минуты); если подключений к Binance за 5 минут уже много — пауза больше. */
+const WSA=[],WSB={};
+(()=>{const W0=window.WebSocket;if(!W0||W0.__mk)return;class WSX extends W0{constructor(u,p){super(u,p);this._t0=Date.now();if(/binance\.com/.test(String(u)))WSA.push(this._t0)}}WSX.__mk=1;window.WebSocket=WSX})();
+function wsN(){const now=Date.now();while(WSA.length&&now-WSA[0]>3e5)WSA.shift();return WSA.length}
+function wsBack(k,base,e){const now=Date.now(),w=e&&e.target,st=WSB[k]||(WSB[k]={n:0,u:0}),life=w&&w._t0?now-w._t0:0;st.n=life&&life<3e4?Math.min(st.n+1,6):0;let d=base*Math.pow(2,st.n);const n=wsN();if(n>220)d=Math.max(d,3e4);else if(n>150)d=Math.max(d,1e4);d=Math.min(d,6e4)+Math.random()*400;st.u=now+d;return d}
+function wsOk(k){const st=WSB[k];return !st||Date.now()>=st.u-60}
+/* телефон: роботы на девяти биржах и сканер стаканов по 80 монетам — это мегабайты мобильного трафика в минуту. На телефоне по умолчанию экономим: роботы и прострелы — только Binance, плотности — 25 самых ликвидных монет */
+const isPhone=()=>{if(window.__phone!=null)return !!window.__phone;try{return matchMedia('(max-width:760px) and (pointer:coarse)').matches}catch(e){return false}},eco=()=>cfg.phoneEco!==false&&isPhone();
+addEventListener('online',()=>{for(const k in WSB){WSB[k].n=0;WSB[k].u=0}});
+// ---- фоновые таймеры. Когда вкладка свёрнута или в фоне дольше 5 минут, Chrome запускает обычные таймеры страницы раз в минуту —
+// проверки и алерты начинали опаздывать. Таймеры внутри Web Worker браузер так не тормозит, поэтому все setInterval и
+// setTimeout от 100 мс тикают из отдельного фонового потока. Если Worker создать нельзя — остаются обычные таймеры.
+(function(){if(window.WT)return;let w=null;try{w=new Worker(URL.createObjectURL(new Blob(["const T={};onmessage=e=>{const d=e.data;if(d.c==='s'){T[d.i]=d.r?setInterval(()=>postMessage(d.i),d.ms):setTimeout(()=>{delete T[d.i];postMessage(d.i)},d.ms)}else{clearInterval(T[d.i]);clearTimeout(T[d.i]);delete T[d.i]}}"],{type:'text/javascript'})))}catch(e){w=null}
+ const nS=window.setTimeout.bind(window),nI=window.setInterval.bind(window),nCT=window.clearTimeout.bind(window),nCI=window.clearInterval.bind(window),CB=new Map();let id=1e9,ok=!!w;
+ window.WT={on:()=>ok,n:()=>CB.size,native:{setTimeout:nS,setInterval:nI}};if(!w)return;
+ w.onerror=()=>{ok=false};w.onmessage=e=>{const o=CB.get(e.data);if(!o)return;if(!o.r)CB.delete(e.data);try{typeof o.f==='function'?o.f.apply(window,o.a):(0,eval)(String(o.f))}catch(er){nS(()=>{throw er},0)}};
+ const put=(f,ms,a,r)=>{const i=++id;CB.set(i,{f,a,r});w.postMessage({c:'s',i,ms:Math.max(0,+ms||0),r});return i};
+ window.setInterval=function(f,ms,...a){return ok?put(f,Math.max(4,+ms||0),a,true):nI(f,ms,...a)};
+ window.setTimeout=function(f,ms,...a){return ok&&(+ms>=100||document.hidden)?put(f,ms,a,false):nS(f,ms,...a)};
+ const clr=i=>{if(CB.has(i)){CB.delete(i);try{w.postMessage({c:'c',i})}catch(e){}return true}return false};
+ window.clearTimeout=function(i){if(!clr(i))nCT(i)};window.clearInterval=function(i){if(!clr(i))nCI(i)}})();
+// ---- «Всё о монете»: график можно пролистать вниз — под ним карточки со всем, что скринер знает о выбранной монете
+(function(){const W=document.getElementById('cw');if(!W||document.getElementById('cwin'))return;const inn=document.createElement('div');inn.id='cwin';while(W.firstChild)inn.appendChild(W.firstChild);W.appendChild(inn);
+ const go=document.createElement('button');go.id='cigo';go.type='button';go.title='Листать вниз — всё о монете';go.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';(document.getElementById('chart')||inn).appendChild(go);const ci=document.createElement('div');ci.id='cinfo';W.appendChild(ci)})();
+// ---- замер нагрузки (Ctrl+Shift+L): что занимает процессор
+const PERF={on:localStorage.getItem('perf')==='1'||location.hash==='#perf',m:{},t0:performance.now(),lt:{n:0,ms:0},fr:0};
+if(PERF.on){(()=>{const add=(k,ms,b)=>{const e=PERF.m[k]||(PERF.m[k]={ms:0,n:0,b:0,mx:0});e.ms+=ms;e.n++;if(ms>e.mx)e.mx=ms;if(b)e.b+=b};
+ const lab=f=>(f.name&&f.name!=='bound '?f.name:String(f).replace(/\s+/g,' ').slice(0,60));
+ const wrap=(f,k)=>function(){const t=performance.now();try{return f.apply(this,arguments)}finally{add(k,performance.now()-t)}};
+ const si=window.setInterval.bind(window),st=window.setTimeout.bind(window),raf=window.requestAnimationFrame.bind(window);
+ window.setInterval=(f,ms,...a)=>typeof f==='function'?si(wrap(f,'⏱ каждые '+(ms||0)+'мс: '+lab(f)),ms,...a):si(f,ms,...a);
+ window.setTimeout=(f,ms,...a)=>typeof f==='function'?st(wrap(f,'⏲ '+lab(f)),ms,...a):st(f,ms,...a);
+ window.requestAnimationFrame=f=>raf(wrap(f,'🎞 кадр: '+lab(f)));
+ const WS=window.WebSocket,D=Object.getOwnPropertyDescriptor(WS.prototype,'onmessage');
+ function W2(u,p){const w=p?new WS(u,p):new WS(u),k='🔌 '+String(u).replace(/^wss?:\/\//,'').replace(/\?.*$/,'').slice(0,70);let h=null;
+  Object.defineProperty(w,'onmessage',{configurable:true,get:()=>h,set:f=>{h=f;D.set.call(w,f?function(e){const t=performance.now();try{return f.call(this,e)}finally{add(k,performance.now()-t,e.data&&(e.data.length||e.data.byteLength)||0)}}:null)}});return w}
+ W2.prototype=WS.prototype;Object.assign(W2,{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3});window.WebSocket=W2;
+ try{new PerformanceObserver(l=>l.getEntries().forEach(e=>{PERF.lt.n++;PERF.lt.ms+=e.duration})).observe({type:'longtask',buffered:true})}catch(e){}
+ const fr=()=>{PERF.fr++;raf(fr)};raf(fr)})()}
+function perfReset(){PERF.m={};PERF.t0=performance.now();PERF.lt={n:0,ms:0};PERF.fr=0}
+function perfText(){const s=(performance.now()-PERF.t0)/1000,E=Object.entries(PERF.m).sort((a,b)=>b[1].ms-a[1].ms),tot=E.reduce((a,x)=>a+x[1].ms,0);
+ return {s,tot,E,fps:PERF.fr/s,txt:`Замер ${Math.round(s)}с · занято ${(tot/s/10).toFixed(1)}% процессора · кадров ${(PERF.fr/s).toFixed(0)}/с · подвисаний ${PERF.lt.n} (${Math.round(PERF.lt.ms)}мс)\n`+E.slice(0,25).map(([k,e])=>`${(e.ms/s/10).toFixed(2)}% · ${(e.n/s).toFixed(1)}/с · макс ${Math.round(e.mx)}мс${e.b?` · ${(e.b/s/1024).toFixed(0)}КБ/с`:''} · ${k}`).join('\n')}}
+function perfShow(){let P=document.getElementById('perfp');if(!PERF.on){if(confirm('Включить замер нагрузки? Страница перезагрузится, через 30–60 секунд будет видно, что тормозит.')){localStorage.setItem('perf','1');location.reload()}return}
+ if(P){P.remove();return}P=document.createElement('div');P.id='perfp';P.style.cssText='position:fixed;left:12px;bottom:12px;z-index:9999;width:min(760px,95vw);max-height:60vh;overflow:auto;background:#111;color:#ddd;border:1px solid #444;border-radius:12px;padding:10px 12px;font:11.5px/1.5 ui-monospace,monospace;box-shadow:0 20px 50px rgba(0,0,0,.6)';
+ P.innerHTML='<div style="display:flex;gap:6px;margin-bottom:6px;font-family:system-ui"><b style="flex:1">🩺 Нагрузка скринера</b><button data-pf="cp">Скопировать</button><button data-pf="rs">Сбросить</button><button data-pf="off">Выключить замер</button><button data-pf="x">✕</button></div><pre style="margin:0;white-space:pre-wrap"></pre>';document.body.appendChild(P);
+ P.onclick=e=>{const k=e.target.dataset.pf;if(k==='cp'){navigator.clipboard.writeText(perfText().txt);e.target.textContent='Скопировано'}else if(k==='rs')perfReset();else if(k==='off'){localStorage.removeItem('perf');location.reload()}else if(k==='x')P.remove()};
+ const up=()=>{if(!document.getElementById('perfp'))return;P.querySelector('pre').textContent=perfText().txt;PERF._t=window.setTimeout(up,1000)};up()}
+addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&(e.code==='KeyL'))
+{e.preventDefault();perfShow()}});
+if(PERF.on)addEventListener('load',()=>setTimeout(perfShow,1500));
+

@@ -1,0 +1,73 @@
+// ===== НАБОРЫ ФИЛЬТРОВ СПИСКА (как шаблоны MetaScalp): сохранить объём, скрытие тяжей, приглушение и сортировку под именем и переключать одним кликом
+const FSK=['mvc','mvs','showC','showS','dHide','dnOn','dnN','dmOn','dmV','hideHv'];
+function fsGet(){const f={};FSK.forEach(k=>f[k]=cfg[k]);f.sk=sk;f.sd=sd;return f}
+const fsSame=f=>FSK.every(k=>JSON.stringify(f[k])===JSON.stringify(cfg[k]))&&f.sk===sk&&f.sd===sd;
+function fsRender(){const E=$('fsets');if(!E)return;const L=cfg.fsets||[];const h=L.map((o,i)=>`<button class="${fsSame(o.f)?'on':''}" data-fs="${i}" title="Применить набор: объём от ${o.f.mvc}M${o.f.hideHv?', без тяжей':''}${o.f.sk?', сортировка — '+(NAMES[o.f.sk]||o.f.sk):''}">${hx(o.name)}<i data-fsdel="${i}" title="Удалить набор">✕</i></button>`).join('')+`<button class="fsadd" data-fsadd="1" title="Сохранить текущие фильтры списка (объём, тяжи, приглушение) и сортировку как набор — потом переключать одним кликом">＋ ${L.length?'':'Набор фильтров'}</button>`;if(E._h!==h){E._h=h;E.innerHTML=h}}
+function fsApply(i){const o=(cfg.fsets||[])[i];if(!o)return;FSK.forEach(k=>{if(o.f[k]!==undefined)cfg[k]=o.f[k]});if(o.f.sk){sk=o.f.sk;sd=o.f.sd}save();try{volUI();syncBtns();$('bhv').classList.toggle('off',!!cfg.hideHv)}catch(e){}dirty=1;fsRender();toast('Набор фильтров «'+o.name+'»')}
+{const E=$('fsets');if(E)E.onclick=e=>{const d=e.target.closest('[data-fsdel]');if(d){e.stopPropagation();const i=+d.dataset.fsdel,o=cfg.fsets[i];cfg.fsets.splice(i,1);save();fsRender();toast('Набор «'+o.name+'» удалён');return}
+ const a=e.target.closest('[data-fs]');if(a)return fsApply(+a.dataset.fs);if(e.target.closest('[data-fsadd]')){const nm=(prompt('Название набора фильтров',`от ${cfg.mvc}M${cfg.hideHv?' без тяжей':''}`)||'').trim();if(!nm)return;(cfg.fsets=cfg.fsets||[]).push({name:nm.slice(0,24),f:fsGet()});save();fsRender();toast('Набор «'+nm+'» сохранён — переключайте одним кликом над списком')}};setInterval(fsRender,1000)}
+function volUI(){['c','s'].forEach(k=>{$('mv'+k).value=cfg['mv'+k];$('rv'+k).value=near(cfg['mv'+k])})}
+['c','s'].forEach(k=>{const kk='mv'+k;$('rv'+k).max=VST.length-1;$('rv'+k).oninput=()=>{cfg[kk]=VST[+$('rv'+k).value];$('mv'+k).value=cfg[kk];save();dirty=1};
+ $('mv'+k).oninput=()=>{cfg[kk]=parseFloat(String($('mv'+k).value).replace(',','.'))||0;$('rv'+k).value=near(cfg[kk]);save();dirty=1}});volUI();
+$('q').onkeydown=e=>{if(e.key==='Enter'&&vis[0]){pick(vis[0]);e.target.blur()}};
+const kc=e=>(e.shiftKey?'Shift+':'')+e.code;let bindSh=false,shT=null;
+function placeRay(){if(!hov)return toast('Наведите курсор на график');const t=hov.time||tOf(hov.pt);if(t==null)return;const pr=snapM(hov.time,hov.y,hov.raw,magFor('ray'));(cfg.rays[sel]=cfg.rays[sel]||[]).push({t:t+off(),p:pr});save();lines()}
+document.addEventListener('keydown',e=>{
+ if(bind){e.preventDefault();if(/^Shift/.test(e.code)){bindSh=true;return}else{bindSh=false;const cb=kc(e);Object.keys(cfg.hk).forEach(k=>{if(k!==bind&&cfg.hk[k]===cb){cfg.hk[k]='';toast('«'+(HKN[k]||k)+'» теперь без клавиши')}});cfg.hk[bind]=cb;toast('Назначено: '+kn(cb));bind=null;save();syncBtns()}cfgUI();return}
+ if(/^Shift/.test(e.code)){if(!e.repeat&&cfg.hk.ruler==='Shift'&&cfg.rulM==='hold'&&$('cfg').hidden){clearTimeout(shT);shT=setTimeout(()=>{if(hov)rl={l:hov.l,p:hov.p}},40)}return}
+ clearTimeout(shT);if(cfg.hk.ruler==='Shift'&&cfg.rulM==='hold')rl=null;
+ const escBound=e.key==='Escape'&&!e.shiftKey&&Object.values(cfg.hk).includes('Escape');
+ if(e.key==='Escape'&&!(escBound&&$('cfg').hidden&&!tool&&!rl&&document.activeElement!==$('q'))){closeCfg();tool=null;pend=null;try{rulSet(false)}catch(_){}syncBtns();$('chart').classList.remove('arm');$('q').blur();$('q').value='';q='';dirty=1;return}
+ const a=document.activeElement,typing=a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&!/checkbox|color|range/.test(a.type)));
+ if(typing||!$('cfg').hidden||e.ctrlKey||e.metaKey||e.altKey)return;const c=kc(e);
+ if(c===cfg.hk.next){e.preventDefault();step(1)}else if(c===cfg.hk.prev){e.preventDefault();step(-1)}
+ else if(c===cfg.hk.cfg){e.preventDefault();openCfg()}
+ else if(c===cfg.hk.alert){e.preventDefault();setTool('alert')}
+ else if(c===cfg.hk.level){e.preventDefault();setTool('level')}
+ else if(c===cfg.hk.ray){e.preventDefault();setTool('ray')}
+ else if(cfg.hk.tl&&c===cfg.hk.tl){e.preventDefault();setTool('tl')}
+ else if(c===cfg.hk.clr){e.preventDefault();$('tools').querySelector('[data-tl="clr"]').click()}
+ else if(c===cfg.hk.mag){e.preventDefault();$('tools').querySelector('[data-tl="mag"]').click()}
+ else if(c===cfg.hk.full){e.preventDefault();$('tools').querySelector('[data-tl="fs"]').click()}
+ else if(c===cfg.hk.ruler){e.preventDefault();if(!e.repeat){if(hov)rl={l:hov.l,p:hov.p};else toast('Наведите курсор на график')}}
+ else if(!e.shiftKey&&/^(Digit|Numpad)[1-8]$/.test(e.code)){tf=TFS[+e.code.slice(-1)-1];tfBtns();pick(sel);if(cfg.mgOn&&cfg.mgMode!=='mtf')mgBuild()}
+ else if(c===cfg.hk.grid){e.preventDefault();mgToggle('coins')}
+ else if(c===cfg.hk.mtfk){e.preventDefault();mgToggle('mtf')}
+ else if(c===cfg.hk.dmk){e.preventDefault();dmToggle()}
+ else if(c===cfg.hk.srch){e.preventDefault();const Q=$('q');Q.focus();Q.select()}
+ else if((c===cfg.hk.tfn||c===cfg.hk.tfp)&&!cfg.sgView){const B=[...document.querySelectorAll('#tf [data-t]')].filter(b=>b.offsetParent),i=B.findIndex(b=>b.classList.contains('on')),n=B[i+(c===cfg.hk.tfn?1:-1)];if(n){e.preventDefault();n.click()}}   // ← → — таймфрейм, как в других скринерах
+ else if(c===cfg.hk.sigk){e.preventDefault();if(cfg.sgView){const s=SG.sel;setView('chart');if(s)pick(s)}else{SG.sel=sel;SG.us=1;setView('sig')}}
+ else if(c===cfg.hk.favk){e.preventDefault();const s=hkSym();if(s){const on=!fav.includes(s);fav=on?[...fav,s]:fav.filter(x=>x!==s);save();dirty=1;try{SG.h1=SG.h2='';if(cfg.sgView)sgRender()}catch(_){}toast((on?'★ В избранном: ':'Убрана из избранного: ')+s.replace('USDT',''))}}
+ else if(c===cfg.hk.ttk){e.preventDefault();const s=hkSym();if(s)tigerSend(s,true)}
+ else if(cfg.typeSearch&&e.key.length===1&&/[\p{L}\p{N}]/u.test(e.key))$('q').focus()});
+addEventListener('pointerdown',()=>{try{ac&&ac.resume()}catch(e){}});
+let orl=null,oHov=null;
+function oiAt(e){const el=e.target.closest&&e.target.closest('#oip .oc');if(!el)return null;const o=Object.values(oc).find(z=>z.el===el);if(!o)return null;const rc=el.querySelector('.oh').getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top,p=o.se.coordinateToPrice(y);if(p==null)return null;return {o,x,y,p,l:o.ch.timeScale().coordinateToLogical(x)}}
+function oiRulDraw(cur){const sv=orl.o.el.querySelector('.oov'),o=orl.o,x1=o.ch.timeScale().logicalToCoordinate(orl.l),y1=o.se.priceToCoordinate(orl.p);if(x1==null||y1==null||!cur){sv.innerHTML='';return}
+ const x2=cur.x,y2=cur.y,p2=cur.p,up=p2>=orl.p,c=up?cfg.col.g:cfg.col.r,n=(p2/orl.p-1)*100,a=Math.atan2(y2-y1,x2-x1),L=10,d=p2-orl.p,st=`fill="${c}" stroke="${cfg.col.cb}" stroke-width="3" paint-order="stroke"`,U=cfg.oiUsd?'$':'',W=o.el.clientWidth,tx=x2+10+120>W?x2-130:x2+10;
+ sv.innerHTML=rulSvg(x1,y1,x2,y2,c,[(n>0?'+':'')+n.toFixed(2)+'%',(d>=0?'+':'−')+U+fm(Math.abs(d))+(cfg.oiUsd?'':' монет')],W,o.el.clientHeight-24)}
+function oiRulStart(h){orl={o:h.o,l:h.l,p:h.p};h.o.ch.applyOptions({handleScroll:false,handleScale:false});oiRulDraw(h)}
+function oiRulEnd(){if(!orl)return;orl.o.el.querySelector('.oov').innerHTML='';orl.o.ch.applyOptions({handleScroll:true,handleScale:true});orl=null}
+$('oip').addEventListener('mousedown',e=>{if(e.button!==0||!e.shiftKey||cfg.hk.ruler!=='Shift'||cfg.rulM!=='drag')return;const hh=oiAt(e);if(!hh)return;e.preventDefault();e.stopPropagation();oiRulStart(hh)},true);
+addEventListener('mousemove',e=>{const hh=oiAt(e);oHov=hh;if(orl){if(hh&&hh.o===orl.o)oiRulDraw(hh)}},true);
+addEventListener('mouseup',()=>{if(orl&&cfg.rulM==='drag')oiRulEnd()},true);
+addEventListener('keydown',e=>{if(e.key==='Shift'&&!e.repeat&&cfg.hk.ruler==='Shift'&&cfg.rulM==='hold'&&oHov&&!orl)oiRulStart(oHov)});
+addEventListener('keyup',e=>{if(e.key==='Shift'&&cfg.rulM==='hold')oiRulEnd()});addEventListener('blur',oiRulEnd);
+let rDrag=false,rulArm=false;const cEl=$('chart');function rulSet(v){rulArm=v;const b=$('tools').querySelector('[data-tl="ruler"]');if(b)b.classList.toggle('on',v);cEl.classList.toggle('arm',v)}
+function rawHov(e){const rc=cEl.getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top,pr=cs.coordinateToPrice(y);if(pr==null)return;const ts=chart.timeScale(),l=ts.coordinateToLogical(x);
+ hov=Object.assign(hov||{},{x,y,raw:pr,p:snapM(hov&&hov.time,y,pr,cfg.mag),l})}
+cEl.addEventListener('mousedown',e=>{if(e.button!==0||tool)return;const arm=rulArm;if(!arm&&(!e.shiftKey||cfg.hk.ruler!=='Shift'||cfg.rulM!=='drag'))return;rawHov(e);if(!hov)return;e.preventDefault();e.stopPropagation();if(arm)rulSet(false);
+ rDrag=true;rl={l:hov.l,p:hov.p};chart.applyOptions({handleScroll:false,handleScale:false})},true);
+addEventListener('mousemove',e=>{if(rDrag)rawHov(e)},true);
+addEventListener('mouseup',e=>{if(!rDrag)return;rDrag=false;rl=null;chart.applyOptions({handleScroll:true,handleScale:true})},true);addEventListener('beforeunload',save);addEventListener('keyup',e=>{if(bind&&bindSh&&/^Shift/.test(e.code)){Object.keys(cfg.hk).forEach(k=>{if(k!==bind&&cfg.hk[k]==='Shift')cfg.hk[k]=''});cfg.hk[bind]='Shift';toast('Назначено: Shift');bind=null;bindSh=false;save();cfgUI();return}
+ if(/^Shift/.test(e.code)){clearTimeout(shT);if(cfg.hk.ruler==='Shift'&&cfg.rulM==='hold')rl=null}
+ if(rl&&e.code===cfg.hk.ruler.replace('Shift+',''))rl=null});addEventListener('blur',()=>rl=null);
+const BOT_NAME='';const WORKER_URL='https://mamkupi.maxim-d6.workers.dev';
+const BOT_ID='9226149047';
+async function botName(){if(BOT_NAME&&BOT_ID)return BOT_NAME;if(cfg.botName&&cfg.botId)return cfg.botName;if(!tgTok())return BOT_NAME||'';try{const r=await(await fetch(`https://api.telegram.org/bot${tgTok()}/getMe`)).json();if(r.ok){cfg.botName=r.result.username;cfg.botId=r.result.id;save();return cfg.botName}}catch(e){}return BOT_NAME||''}
+const botId=()=>BOT_ID||cfg.botId||(tgTok().split(':')[0]||'');
+async function tgCheck(u){if(!tgTok()||!u.hash)return true;try{const e=new TextEncoder(),key=await crypto.subtle.digest('SHA-256',e.encode(tgTok())),k=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const dc=Object.keys(u).filter(x=>x!=='hash').sort().map(x=>x+'='+u[x]).join('\n'),s=await crypto.subtle.sign('HMAC',k,e.encode(dc)),hx2=[...new Uint8Array(s)].map(b=>b.toString(16).padStart(2,'0')).join('');return hx2===u.hash}catch(e){return true}}
+window.onTelegramAuth=async u=>{if(!(await tgCheck(u))){$('lgmsg').textContent='Подпись Telegram не сошлась. Попробуйте ещё раз.';return}
+ cfg.auth=u;if(WORKER_URL){fetch(WORKER_URL+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth:u})}).catch(()=>{});cfg.tgOn=true;cfg.tgMode='bot'}cfg.user={id:u.id,name:[u.first_name,u.last_name].filter(Boolean).join(' '),un:u.username||'',ph:u.photo_url||'',at:u.auth_date};if(!cfg.tgC)cfg.tgC=String(u.id);if(tgTok()&&tgChat())cfg.tgOn=true;save();meUI();$('login').hidden=true;toast('Вы вошли как '+cfg.user.name)};
+function meUI(){const u=cfg.user,b=$('me');if(!u){b.hidden=true;return}b.hidden=false;const L=pfLevel();b.innerHTML=frameHTML(frSel(L),avHTML(36),36)+`<span class="melv">${L}</span>`;b.title=u.name+(u.un?' (@'+u.un+')':'')+' · уровень '+L+' — нажмите, чтобы открыть профиль'}

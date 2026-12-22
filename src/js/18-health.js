@@ -1,0 +1,29 @@
+// ===== ЗДОРОВЬЕ СКРИНЕРА: точка в шапке — все ли источники живы. Сегодняшние баги (пустая тепловая карта, Etherscan) так видно сразу
+const HLBOOT=Date.now();   // первые 2 минуты после открытия «данных ещё не было» — это ожидание, а не поломка
+function hlRows(){const n=Date.now(),R=[],ago=t=>{const s=Math.round((n-t)/1000);return s<60?s+' с назад':s<3600?Math.round(s/60)+' мин назад':Math.round(s/3600)+' ч назад'},age=(t,ok,warn)=>!t?(n-HLBOOT<12e4?'wait':'bad'):n-t<ok?'ok':n-t<warn?'warn':'bad',row=(nm,st,tx)=>R.push([nm,st,tx]);
+ const ban=window.bnBan&&bnBan(),bw=window.bnEst?bnEst():0;row('Лимит запросов Binance',ban?'bad':bw>1400?'warn':'ok',ban?`Binance ограничил запросы — ещё ~${Math.ceil(ban/6e4)} мин, данные частично с других бирж`:`в норме · скринер потратил ~${bw} из 2400 за минуту${bw>900?' — фоновые загрузки (ерши, 5s) ждут':''}`);
+ {const wn=wsN(),fl=Object.keys(WSB).filter(k=>WSB[k].n>0&&Date.now()-WSB[k].u<3e5);row('Подключения к Binance',wn>220?'bad':wn>150||fl.length?'warn':'ok',`${wn} из 300 за 5 минут${fl.length?' · обрывается и переподключается с паузой: '+fl.length+' '+(fl.length===1?'поток':'потока'):''}`)}
+ if(eco())row('Телефон: экономия трафика','ok','роботы и прострелы — только Binance, плотности — 25 монет · выключить: Настройки → Основное');
+ {const ws=lastTk&&n-lastTk<3e4,tp=lastTkP&&n-lastTkP<6e4;row('Цены всех монет',ws||!tp?(lastTk?age(lastTk,8e3,30e3):window.bootErr||n-HLBOOT>15e3?'bad':'wait'):'warn',ws||!tp?(lastTk?'обновление '+ago(lastTk):window.bootErr?bootWhy(window.bootErr)[1]:'нет связи с Binance'):'поток цен не подключился — обновляю запросом раз в 8–20 с, последнее '+ago(lastTkP))}
+ const nc=document.body.classList.contains('nochart');row('Свечи открытой монеты',nc?'off':age(HLT.kl,15e3,60e3),nc?'график сейчас не открыт':HLT.kl?'обновление '+ago(HLT.kl):'нет потока свечей');
+ const ob=hmOn()||iceOn(),hmx=HM.s===sel?(HM.ready?` · стакан сошёлся, истории ${HM.cols.length>=30?Math.round(HM.cols.length*2/60)+' мин':HM.cols.length*2+' с'}`:` · стакан ещё не сошёлся${HM.err?': '+HM.err:''}`):'';row('Стакан (тепловая карта, айсберги)',!ob||nc?'off':HLT.ob&&!HM.ready&&n-HLT.ob<5e3&&HM.syncN>3?'warn':age(HLT.ob,5e3,20e3),!ob?'слои выключены':nc?'график не открыт':HLT.ob?'обновление '+ago(HLT.ob)+(hmW&&hmW._fb?' · запасной поток':'')+hmx:'стакан не приходит'+(HM.err?': '+HM.err:''));
+ row('Ликвидации',!lcNeed()?'off':age(HLT.lq,12e4,6e5),!lcNeed()?'выключены':HLT.lq?'последняя '+ago(HLT.lq):'пока ни одной');
+ if(cfg.rbOn){const L=(cfg.rbEx||[]).map(k=>[k,rbRate[k],rbSt[k]]),live=L.filter(x=>x[1]>0),err=L.filter(x=>x[2]==='err');row('Роботы: лента и стакан бирж',!live.length?(err.length?'bad':n-HLBOOT<12e4?'wait':'warn'):err.length?'warn':'ok',L.map(([k,r,s])=>`${RBX[k]||k} ${r>0?r+'/с':s==='err'?'✕':'…'}`).join(' · '))}else row('Роботы',`off`,'поиск выключен');
+ const dn=cfg.denList||cfg.cols.includes('den')||cfg.dmOn2||cfg.dmAl||anOn();row('Плотности',!dn?'off':age(HLT.den,3e4,12e4),!dn?'выключены':HLT.den?'проверка '+ago(HLT.den):'ещё не сканировались');
+ row('ОИ под графиком',!cfg.oi?'off':oiErr?'warn':'ok',!cfg.oi?'выключен':oiErr?oiErr:'в норме');
+ row('Киты Hyperliquid',!ocOn()?'off':age(HLT.wh,9e4,6e5),!ocOn()?'ончейн выключен':HLT.wh?'проверка '+ago(HLT.wh):'ещё не опрашивались');
+ row('Заводы и выводы (Etherscan)',!cfg.esKey?'off':ocErr.cex?'bad':ESNO.size?'warn':'ok',!cfg.esKey?'ключ не вставлен':ocErr.cex?ocErr.cex:ESNO.size?'без платного ключа пропускаю: '+[...ESNO].join(', '):'в норме');
+ {const ok=TGL.find(x=>x.ok),bad=TGL.find(x=>!x.ok&&/ошиб|error|HTTP|сеть|Failed|fetch|Telegram|timeout|не удалось/i.test(x.why||''));const on=cfg.tgOn||cfg.auth;row('Telegram',!on?'off':bad&&(!ok||bad.t>ok.t)?'bad':ok?'ok':'warn',!on?'отправка выключена':bad&&(!ok||bad.t>ok.t)?'не дошло: '+(bad.why||'ошибка'):ok?'последнее сообщение '+ago(ok.t):'ещё ничего не отправлял')}
+ row('Сервер 24/7',!WORKER_URL||cfg.lstOn===false?'off':age(HLT.srv,18e4,6e5),!WORKER_URL?'не настроен':cfg.lstOn===false?'проверяется через листинги — они выключены':HLT.srv?'ответил '+ago(HLT.srv):'не отвечает');
+ row('Эта вкладка',mkLead?'ok':'warn',mkLead?'шлёт алерты и звук':'открыта ещё одна вкладка скринера — алерты шлёт она');
+ return R}
+function hlWorst(R){const o={bad:3,warn:2,ok:1,off:0,wait:0};let w='ok';for(const r of R)if(o[r[1]]>o[w])w=r[1];return w}
+{const B=document.createElement('button');B.id='hlb';B.type='button';B.innerHTML='<i></i>';const P=document.createElement('div');P.id='hlp';P.hidden=true;
+ const ins=()=>{const w=$('laywrap');if(w&&!B.isConnected)w.parentNode.insertBefore(B,w);if(!P.isConnected)document.body.appendChild(P)};
+ const upd=()=>{ins();const R=hlRows(),w=hlWorst(R);B.dataset.st=w;B.title='Здоровье скринера: '+(w==='ok'?'всё работает':w==='warn'?'есть замечания':'что-то не работает')+' — нажмите, чтобы посмотреть';
+  if(!P.hidden){const r=B.getBoundingClientRect();P.style.top=(r.bottom+6)+'px';P.style.left=Math.max(8,Math.min(innerWidth-430,r.right-420))+'px';
+   const h=`<div class="hlh"><b>Здоровье скринера</b><span class="mut">обновляется само</span></div>`+R.map(([n,s,t])=>`<div class="hlr ${s}"><i></i><span>${hx(n)}</span><small>${hx(t)}</small></div>`).join('');if(P._h!==h){P._h=h;P.innerHTML=h}}
+  // свечи или цены молчат больше минуты при открытом скринере — переподключаемся и говорим об этом
+  const n=Date.now();if(!document.hidden&&!document.body.classList.contains('nochart')&&HLT.kl&&n-HLT.kl>6e4&&kw&&n-(HLT.klfix||0)>12e4){HLT.klfix=n;try{kw.close()}catch(e){}toast('Поток свечей молчал больше минуты — переподключаюсь')}};
+ B.onclick=e=>{e.stopPropagation();P.hidden=!P.hidden;P._h='';upd()};document.addEventListener('click',e=>{if(!P.hidden&&!e.target.closest('#hlp,#hlb'))P.hidden=true});
+ setTimeout(upd,1500);setInterval(()=>{if(!document.hidden)upd()},2000)}
