@@ -430,6 +430,8 @@ CASES = [
         const rc=$('chart').getBoundingClientRect();$('chart').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:rc.left+hx,clientY:rc.top+hy}));const gone=!cfg.tls[s];
         cfg.tls[s]=[L];$('tools').querySelector('[data-tl=clr]').click();const clr=!cfg.tls[s];if(keep)cfg.tls[s]=keep;save();
         return (drawn&&mid&&slopeUp&&n1===1&&/вверх/.test(sent[0])&&n2===1&&hit===0&&miss===-1&&gone&&clr)||JSON.stringify({drawn,mid,slopeUp,n1,n2,hit,miss,gone,clr,g})})()"""),
+    ('Линии китов на графике выключены, пока их не включат', """(()=>{const c=sel.replace('USDT',''),d=D[sel],w0=OC.wl,p0=OC.pos,on=cfg.whChart;OC.wl=[{a:'0xt1',n:'К',av:6e6,eq:7e6}];OC.pos={'0xt1':{t:Date.now(),p:{[c]:{sz:10,px:d.p,v:214000,liq:d.p*.9,lev:10,up:0}}}};
+        whMarks();const def=on===false&&!whRays.length;cfg.whChart=true;whMarks();const n=whRays.length;cfg.whChart=on;OC.wl=w0;OC.pos=p0;whMarks();return (def&&n>0&&!whRays.length)||JSON.stringify({on,def,n})})()"""),
     ('Робот потоком: мелкие разные продажи ловятся (цифры со SKYAI), ровная лента и один удар — нет', '''(()=>{const V=[6.4,10,9,12,13,7.6,6.1,10,6.4,14,8.4,12,9,7.4,5,7.7,5.7,15],d=[6,7.5,9,11,1,7.6,6.1,9,6.4,11,8.4,12,8.1,7.3,5,7.3,5.5,13];
         const sv=[...RB],T0=Math.floor(Date.now()/3e4)*3e4-V.length*3e4,run=(s,f)=>{const c={cur:null,sz:new Map()};V.forEach((v,i)=>{const [b,a]=f(v*1e3,Math.min(v,d[i])*1e3,i);for(let j=0;j<60;j++){const w=.5+((j*7)%11)/10;[['BUY',b],['SELL',a]].forEach(([side,u],z)=>{const pq=u/60*w;if(pq>0)rbFlow('bin',s,{side,T:T0+i*3e4+j*500+z*20,q:pq/.096,pq},c)})}})},
         get=s=>[...RB.values()].filter(x=>x.s===s&&x.flow),on=cfg.rbFlow,al=window.rbAlert;window.rbAlert=()=>{};cfg.rbFlow=true;
@@ -673,7 +675,7 @@ async def whale_tip(pg):
         await pg.evaluate("document.querySelectorAll('#news').forEach(e=>e.remove())")
         await pg.mouse.move(box[0] - 3, box[1]); await pg.wait_for_timeout(500)
         t = await pg.evaluate("(()=>{const e=document.getElementById('rtip');return e&&!e.hidden?e.innerText:''})()")
-        await pg.evaluate("OC.pos={};whMarks()"); await pg.mouse.move(5, 5)
+        await pg.evaluate("OC.pos={};cfg.whChart=false;whMarks()"); await pg.mouse.move(5, 5)
         return ('Кит1' in t) or 'подсказка не появилась'
     except Exception as e:
         return str(e).split('\n')[0]
