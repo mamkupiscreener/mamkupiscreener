@@ -13,7 +13,7 @@
  const PB=document.createElement('span');PB.id='laypin';wrap.prepend(PB);
  const pins=()=>(cfg.lyPin||[]).filter(id=>$(id)&&P.contains($(id)));
  const pinR=()=>{const L=pins();P.querySelectorAll('.tg').forEach(b=>b.classList.toggle('pin',L.includes(b.id)));const h=L.map(id=>{const b=$(id),t=(b.querySelector('span')||b).textContent.trim();return `<button type="button" class="lpc${b.classList.contains('on')?' on':''}" data-lp="${id}" title="${hx(b.title||t)}">${hx(t)}</button>`}).join('');if(PB._h!==h){PB._h=h;PB.innerHTML=h}PB.hidden=!L.length};
- P.addEventListener('click',e=>{const st=e.target.closest('.lystar');if(!st)return;e.preventDefault();e.stopPropagation();const id=st.closest('.tg').id;let L=cfg.lyPin||[];L=L.includes(id)?L.filter(x=>x!==id):[...L,id];cfg.lyPin=L;save();pinR();try{fit1()}catch(_){}},true);
+ P.addEventListener('click',e=>{const st=e.target.closest('.lystar');if(!st)return;e.preventDefault();e.stopPropagation();const id=st.closest('.tg').id;let L=cfg.lyPin||[];L=L.includes(id)?L.filter(x=>x!==id):[...L,id];cfg.lyPin=L;save();pinR();try{fit1()}catch(_){erq(_)}},true);
  PB.addEventListener('click',e=>{const c=e.target.closest('[data-lp]');if(!c)return;e.stopPropagation();const b=$(c.dataset.lp);if(b)b.click();setTimeout(pinR,30)});
  new MutationObserver(pinR).observe(P,{subtree:true,attributes:true,attributeFilter:['class']});pinR();
  const sh=()=>document.documentElement.style.setProperty('--toph',T.offsetHeight+'px');
@@ -22,4 +22,4 @@
  const fit1=()=>{const w=T.clientWidth;if(!w)return;items.forEach(x=>A.insertBefore(x,wrap));sp.style.display='none';A.classList.add('one');B.style.display='none';
   A.classList.remove('c1','c2','c3');for(const c of ['c1','c2','c3']){if(A.scrollWidth<=A.clientWidth+1)break;A.classList.add(c)}
   if(A.scrollWidth>A.clientWidth+1){items.forEach(x=>B.appendChild(x));A.insertBefore($('px'),wrap);sp.style.display='';A.classList.remove('one','c1','c2','c3');B.style.display='';one=false}else one=true;sh()};
- new ResizeObserver(()=>{clearTimeout(fitT);fitT=setTimeout(fit1,120)}).observe(T);setTimeout(fit1,300);setInterval(()=>{if(!document.hidden)fit1()},5000);try{chart.applyOptions({})}catch(e){}dispatchEvent(new Event('resize'))})();
+ new ResizeObserver(()=>{clearTimeout(fitT);fitT=setTimeout(fit1,120)}).observe(T);setTimeout(fit1,300);setInterval(()=>{if(!document.hidden)fit1()},5000);try{chart.applyOptions({})}catch(e){erq(e)}dispatchEvent(new Event('resize'))})();

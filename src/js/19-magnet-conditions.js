@@ -7,7 +7,7 @@ function mgCoins(){const S=new Set(),now=Date.now();if(sel)S.add(sel);(fav||[]).
 async function mgnLoad(){if(!mgOn()||!mkLead||(window.bnBan&&bnBan())||(window.bnBusy&&bnBusy()))return;const now=Date.now(),s=mgCoins().find(x=>!MGC[x]||now-MGC[x].t>3e5);if(!s)return;MGC[s]=Object.assign(MGC[s]||{},{t:now});
  try{const [oi,k]=await Promise.all([j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`),j(`${F}/fapi/v1/klines?symbol=${s}&interval=5m&limit=600`)]);if(!Array.isArray(k)||!k.length)return;
   const r=lqmCalc(oi,k),day=Math.floor(now/864e5)*864e5,T=k.filter(x=>+x[0]>=day),Y=k.filter(x=>+x[0]>=day-864e5&&+x[0]<day),hi=A=>A.length?Math.max(...A.map(x=>+x[2])):null,lo=A=>A.length?Math.min(...A.map(x=>+x[3])):null;
-  Object.assign(MGC[s],{L:r.L,S:r.S,st:r.st,hod:hi(T),lod:lo(T),pdh:Y.length>=200?hi(Y):null,pdl:Y.length>=200?lo(Y):null})}catch(e){}}
+  Object.assign(MGC[s],{L:r.L,S:r.S,st:r.st,hod:hi(T),lod:lo(T),pdh:Y.length>=200?hi(Y):null,pdl:Y.length>=200?lo(Y):null})}catch(e){erq(e)}}
 function mgLevels(s){const d=D[s],c=MGC[s],p=d&&d.p,out=[];if(!p)return out;
  for(const x of d.dens||[])if(x.usd>=Math.max(1.5e5,(d.vol||0)*4e-4))out.push({p:x.p,k:'den',w:x.usd,t:`плотность ${x.side>0?'покупки':'продажи'} $${fm(x.usd)}`});
  if(c&&c.st){let mx=0;for(const M of [c.L,c.S])for(const u of M.values())if(u>mx)mx=u;
@@ -31,13 +31,13 @@ function caNow(r){return (r.c&&r.c.length)?caPool(r).filter(d=>r.c.every(c=>caOk
 function caCheck(){const R=(cfg.ca||[]).filter(r=>r.on!==false&&r.c&&r.c.length);if(!R.length||!mkLead)return;const now=Date.now();
  for(const r of R){const first=!CAI[r.id],hits=[];for(const d of caPool(r)){const k=r.id+'|'+d.s,m=r.c.every(c=>caOk(c,d)),st=CAS[k]||(CAS[k]={m:false,t:0});if(m&&!st.m&&!first&&now-st.t>=(r.cd||30)*6e4){st.t=now;hits.push(d)}st.m=m}
   CAI[r.id]=1;if(hits.length)caFire(r,hits)}}   // первый проход после загрузки или правки правила — только запоминаем, кто уже подходит: без пачки алертов разом
-setInterval(()=>{try{caCheck()}catch(e){}},3000);
+setInterval(()=>{try{caCheck()}catch(e){erq(e)}},3000);
 function caReset(r){if(!r)return;delete CAI[r.id];for(const k in CAS)if(k.startsWith(r.id+'|'))delete CAS[k]}
 function caFire(r,H){const nm=r.n||'Своё условие',desc=d=>r.c.map(c=>`${CAM[c.m]?CAM[c.m][0].replace(/,[^,]*$/,''):c.m} ${caFmt(c.m,caVal(c.m,d))}`).join(' · '),top=H.slice(0,3),rest=H.slice(3);
- for(const d of top){const c=d.s.replace('USDT',''),t=`✱ ${nm}: ${c} — ${desc(d)}`;toast(t,d.s,14000);try{arch('ca',d.s,nm+': '+desc(d),0)}catch(e){}
-  if(r.tg!==false){try{const cc=tgCard(d,`✱ <b>${hx(nm)}</b> <code>${hx(c)}</code>\n${hx(desc(d))}`);tgSend(cc.text,0,cc.kb,'ca')}catch(e){}}}
- if(r.snd!==false)try{sfx(cfg.sAl)}catch(e){}
- if(rest.length){const L=rest.map(d=>d.s.replace('USDT','')).join(', '),t=`✱ ${nm}: ещё ${rest.length} — ${L}`;toast(t,null,14000);rest.forEach(d=>{try{arch('ca',d.s,nm+': '+desc(d),0)}catch(e){}});if(r.tg!==false)try{tgSend(`✱ <b>${hx(nm)}</b>: ещё ${rest.length} — ${hx(L)}`,0,null,'ca')}catch(e){}}}
+ for(const d of top){const c=d.s.replace('USDT',''),t=`✱ ${nm}: ${c} — ${desc(d)}`;toast(t,d.s,14000);try{arch('ca',d.s,nm+': '+desc(d),0)}catch(e){erq(e)}
+  if(r.tg!==false){try{const cc=tgCard(d,`✱ <b>${hx(nm)}</b> <code>${hx(c)}</code>\n${hx(desc(d))}`);tgSend(cc.text,0,cc.kb,'ca')}catch(e){erq(e)}}}
+ if(r.snd!==false)try{sfx(cfg.sAl)}catch(e){erq(e)}
+ if(rest.length){const L=rest.map(d=>d.s.replace('USDT','')).join(', '),t=`✱ ${nm}: ещё ${rest.length} — ${L}`;toast(t,null,14000);rest.forEach(d=>{try{arch('ca',d.s,nm+': '+desc(d),0)}catch(e){erq(e)}});if(r.tg!==false)try{tgSend(`✱ <b>${hx(nm)}</b>: ещё ${rest.length} — ${hx(L)}`,0,null,'ca')}catch(e){erq(e)}}}
 function mgCheck(){if(!mgOn()||!mkLead)return;const now=Date.now(),thr=(cfg.mgP||.4)/100;mgN=mgN.filter(t=>now-t<3e5);
  for(const s of mgCoins()){if(mgN.length>=3)break;const d=D[s],p=d.p,m5=pmCh(d,5);if(m5==null||Math.abs(m5)<.15)continue;const up=m5>0,LV=mgLevels(s);
   const L=LV.filter(l=>up?l.p>p:l.p<p).map(l=>Object.assign({},l,{dist:Math.abs(l.p/p-1)})).filter(l=>l.dist<=thr).sort((a,b)=>a.dist-b.dist);if(!L.length)continue;
@@ -56,6 +56,6 @@ function mgStrong(Z,d){const kinds=new Set(Z.filter(l=>l.k!=='rd').map(l=>l.k)),
  return kinds.size>=2||den>=big||lq>=Math.max(2.5e5,big*.6)||Z.some(l=>l.k==='hl'&&/вчера/.test(l.t))}
 function mgAlert(s,up,l0,Z){const c=s.replace('USDT',''),d=D[s],dist=(l0.dist*100).toFixed(2),seen=new Set(),U=Z.slice().sort((a,b)=>(b.k!=='rd')-(a.k!=='rd')||b.w-a.w).filter(z=>!seen.has(z.t)&&seen.add(z.t)).slice(0,4),what=U.map(z=>z.t).join(' · ');
  const txt=`${up?'Подходит снизу':'Подходит сверху'} к ${ghP(l0.p)} (${dist}%): ${what}`;
- try{arch('mg',s,txt,up?1:-1)}catch(e){}toast(`🧲 ${c} — ${txt}`,s,15000);if(cfg.mgSnd!==false){try{sfx(cfg.sAl);say(c+', подходит к уровню')}catch(e){}}
- if(cfg.mgTg!==false&&d){try{const cc=tgCard(d,`🧲 <b>Магнит</b> <code>${hx(c)}</code> ${up?'▲ снизу':'▼ сверху'} — ${dist}% до <b>${ghP(l0.p)}</b>\nТам стоит: ${hx(what)}\n<i>У сильного уровня цену часто либо выбивает за него, либо разворачивает — смотрите реакцию</i>`);tgSend(cc.text,0,cc.kb,'mg')}catch(e){}}}
-setInterval(()=>{try{mgnLoad()}catch(e){}},8000);   // магнит: своё имя — раньше совпадало с mgLoad мульти-графика и ломало сеткуsetInterval(()=>{try{mgCheck()}catch(e){}},2000);
+ try{arch('mg',s,txt,up?1:-1)}catch(e){erq(e)}toast(`🧲 ${c} — ${txt}`,s,15000);if(cfg.mgSnd!==false){try{sfx(cfg.sAl);say(c+', подходит к уровню')}catch(e){erq(e)}}
+ if(cfg.mgTg!==false&&d){try{const cc=tgCard(d,`🧲 <b>Магнит</b> <code>${hx(c)}</code> ${up?'▲ снизу':'▼ сверху'} — ${dist}% до <b>${ghP(l0.p)}</b>\nТам стоит: ${hx(what)}\n<i>У сильного уровня цену часто либо выбивает за него, либо разворачивает — смотрите реакцию</i>`);tgSend(cc.text,0,cc.kb,'mg')}catch(e){erq(e)}}}
+setInterval(()=>{try{mgnLoad()}catch(e){erq(e)}},8000);   // магнит: своё имя — раньше совпадало с mgLoad мульти-графика и ломало сеткуsetInterval(()=>{try{mgCheck()}catch(e){erq(e)}},2000);

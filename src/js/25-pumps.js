@@ -1,6 +1,6 @@
 // ===== ПАМПЫ: монеты, в которые заходит объём и которые двигает крупный участник
-let PMS={};try{PMS=JSON.parse(localStorage.getItem('pms3')||'{}')}catch(e){}
-const pmsSave=()=>{const n=Date.now();for(const k in PMS)if(n-PMS[k].t>24*3600e3)delete PMS[k];try{localStorage.setItem('pms3',JSON.stringify(PMS))}catch(e){}};
+let PMS={};try{PMS=JSON.parse(localStorage.getItem('pms3')||'{}')}catch(e){erq(e)}
+const pmsSave=()=>{const n=Date.now();for(const k in PMS)if(n-PMS[k].t>24*3600e3)delete PMS[k];try{localStorage.setItem('pms3',JSON.stringify(PMS))}catch(e){erq(e)}};
 const PM={};let pmWq=0,pmT=0,pmBusy=0,pmLast=0,pmOpen='';
 const pmP=()=>cfg.pmP||3;
 const pmCh=(d,min)=>{const hs=d.h;if(!hs||hs.length<3)return null;const n=Date.now()-min*6e4;for(const x of hs)if(x[0]>=n)return x[1]>0?(d.p/x[1]-1)*100:null;return null};
@@ -11,7 +11,7 @@ function pmCand(){const now=Date.now(),P=pmP(),out=[];for(const s in D){const d=
 // быстрый детектор: по живому потоку цен (раз в 4 с) — если монета резко пошла вверх, проверяем её сразу, не дожидаясь опроса раз в 20–40 с
 const PMF={};let pmFastN=0;function pmFastChk(d,n){if(!(cfg.pmAl||cfg.pmView||cfg.gtOn!==false)||document.hidden&&!cfg.pmAl&&cfg.gtOn===false)return;if(PMF[d.s]&&n-PMF[d.s]<60000)return;
  const P=pmP(),c1=pmCh(d,1),c3=pmCh(d,3);if(!((c3!=null&&c3>=P*.5&&(d.tps||0)>=2)||(c1!=null&&c1>=P*.4&&(d.tps||0)>=1.5)))return;if(!okS(d))return;
- if(pmFastN>=2||(window.bnBan&&bnBan())||(window.bnBusy&&bnBusy()))return;PMF[d.s]=n;pmFastN++;pmDeep(d,true).catch(()=>{}).finally(()=>{pmFastN--;if(cfg.pmView)try{pmRender()}catch(e){}})}
+ if(pmFastN>=2||(window.bnBan&&bnBan())||(window.bnBusy&&bnBusy()))return;PMF[d.s]=n;pmFastN++;pmDeep(d,true).catch(()=>{}).finally(()=>{pmFastN--;if(cfg.pmView)try{pmRender()}catch(e){erq(e)}})}
 const pmMed=a=>{const b=a.filter(x=>x>0).sort((x,y)=>x-y);return b.length?b[b.length>>1]:0};
 // кто покупает: один размер заявки много раз (алгоритм), крупные сделки (кит) или толпа
 function pmWho(T){const buys=T.filter(x=>!x.m),sells=T.filter(x=>x.m),nv=x=>+x.p*+x.q,bv=buys.reduce((a,x)=>a+nv(x),0),sv=sells.reduce((a,x)=>a+nv(x),0);
@@ -37,7 +37,7 @@ async function pmK(k,c){const N=40,sp=k.endsWith('.s'),x=k.split('.')[0];let a=[
 async function pmWhere(o){const c=o.s.replace(/USDT$/,'');const R=[];
  await Promise.all(Object.keys(PMEX).map(async k=>{try{const a=await pmK(k,c);if(a.length<25)return;const n=a.length,b=pmMed(a.slice(0,n-15).map(z=>z[2])),rec=a.slice(n-15).reduce((s,z)=>s+z[2],0),ref=a[n-16][1],mv=(a[n-1][1]/ref-1)*100;
   let t0=null;const thr=Math.max(.5,Math.min(1.5,mv/2));for(let i=n-15;i<n;i++)if((a[i][1]/ref-1)*100>=thr){t0=a[i][0];break}
-  R.push({k,mult:b>0?rec/(b*15):null,add:Math.max(0,rec-b*15),vol:rec,mv,t0})}catch(e){}}));
+  R.push({k,mult:b>0?rec/(b*15):null,add:Math.max(0,rec-b*15),vol:rec,mv,t0})}catch(e){erq(e)}}));
  if(!R.length)return null;const tot=R.reduce((s,r)=>s+r.add,0)||1;R.forEach(r=>r.share=r.add/tot*100);R.sort((p,q)=>q.add-p.add);
  const first=R.filter(r=>r.t0).sort((p,q)=>p.t0-q.t0)[0];const L=R[0];
  return {lead:L.k,share:L.share,mult:L.mult,first:first&&first.k,firstT:first&&first.t0,rows:R.slice(0,6),t:Date.now()}}
@@ -56,13 +56,13 @@ const PMR={};function pmRunCalc(K){const n=K.length,P=pmP(),out=[];if(n<60)retur
   // новый «разгон» — только если прошлое движение закончилось: цена вернулась туда, где был прошлый разгон. Догоны на том же пампе не отмечаем
   if(i-last>12){const pr=out[out.length-1];let back=!pr;if(pr)for(let k=last+1;k<=i;k++)if(+K[k][3]<=pr.p){back=true;break}if(back)out.push({t:+K[i][0],p:+K[i][4],c15,rv:q/3/base})}last=i}
  return out.slice(-2)}
-async function pmStartSet(s,K){try{const r=pmRunCalc(K),o=PMR[s];if(JSON.stringify(r.map(x=>x.t))!==JSON.stringify((o||[]).map(x=>x.t))){PMR[s]=r;if(s===sel)try{marks()}catch(e){}}}catch(e){}
- const z=pmStartCalc(K),old=PMS[s];if(!z){if(old){delete PMS[s];pmsSave();if(s===sel)try{marks()}catch(e){}}return}
- if(old&&old.t5===z.t5)return;let t=z.t5,pp=z.p;try{const M=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=1m&startTime=${t}&limit=5`);M.forEach(x=>{if(+x[3]<=pp){pp=+x[3];t=+x[0]}})}catch(e){}
- PMS[s]={t,p:pp,t5:z.t5,h:z.h};pmsSave();if(s===sel)try{marks()}catch(e){}}
+async function pmStartSet(s,K){try{const r=pmRunCalc(K),o=PMR[s];if(JSON.stringify(r.map(x=>x.t))!==JSON.stringify((o||[]).map(x=>x.t))){PMR[s]=r;if(s===sel)try{marks()}catch(e){erq(e)}}}catch(e){erq(e)}
+ const z=pmStartCalc(K),old=PMS[s];if(!z){if(old){delete PMS[s];pmsSave();if(s===sel)try{marks()}catch(e){erq(e)}}return}
+ if(old&&old.t5===z.t5)return;let t=z.t5,pp=z.p;try{const M=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=1m&startTime=${t}&limit=5`);M.forEach(x=>{if(+x[3]<=pp){pp=+x[3];t=+x[0]}})}catch(e){erq(e)}
+ PMS[s]={t,p:pp,t5:z.t5,h:z.h};pmsSave();if(s===sel)try{marks()}catch(e){erq(e)}}
 const PMSC={};
 async function pmStartSel(){const s=sel;if(!s||!D[s]||document.hidden)return;if(window.bnBan&&bnBan()||window.bnBusy&&bnBusy())return;if(PMSC[s]&&Date.now()-PMSC[s]<120000)return;PMSC[s]=Date.now();
- try{const K=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=5m&limit=288`);if(Array.isArray(K))await pmStartSet(s,K)}catch(e){}}
+ try{const K=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=5m&limit=288`);if(Array.isArray(K))await pmStartSet(s,K)}catch(e){erq(e)}}
 {let ls='';setInterval(()=>{if(sel!==ls){ls=sel;setTimeout(pmStartSel,1500)}},1000);setInterval(pmStartSel,60000)}
 async function pmDeep(d,withT){const o=PM[d.s]||(PM[d.s]={s:d.s,t0:Date.now()});o.seen=Date.now();
  try{const KK=await j(`${F}/fapi/v1/klines?symbol=${d.s}&interval=5m&limit=288`),K=KK.slice(-60),n=K.length;if(n<20)return;const cl=K.map(x=>+x[4]),qv=K.map(x=>+x[7]),tb=K.map(x=>+x[10]),c=cl[n-1];
@@ -75,14 +75,14 @@ async function pmDeep(d,withT){const o=PM[d.s]||(PM[d.s]={s:d.s,t0:Date.now()});
   const hi=Math.max(...K.slice(n-12).map(x=>+x[2]));o.fromHi=(1-c/hi)*100;o.spark=cl.slice(n-36);
   await pmStartSet(d.s,KK);if(PMS[d.s])o.rise=(d.p/PMS[d.s].p-1)*100;
  }catch(e){o.err=1;return}
- try{const H=await j(`${F}/futures/data/openInterestHist?symbol=${d.s}&period=5m&limit=13`);if(H.length>=2){const a=+H[0].sumOpenInterest,b=+H[H.length-1].sumOpenInterest;o.oi=a>0?(b/a-1)*100:null;o.oiUsd=+H[H.length-1].sumOpenInterestValue}}catch(e){}
- if(d.fr!=null)o.fr=d.fr;else try{o.fr=+(await j(`${F}/fapi/v1/premiumIndex?symbol=${d.s}`)).lastFundingRate}catch(e){}if(!isFinite(o.fr))o.fr=null;
- if(withT)try{const T=await j(`${F}/fapi/v1/aggTrades?symbol=${d.s}&limit=1000`);if(Array.isArray(T)&&T.length>50)o.who=pmWho(T)}catch(e){}
- pmClass(o,d,1);if(o.st!=='watch'&&pmWq<5&&(!o.where||Date.now()-o.where.t>60000)){pmWq++;try{const w=await pmWhere(o);if(w)o.where=w}catch(e){}}
+ try{const H=await j(`${F}/futures/data/openInterestHist?symbol=${d.s}&period=5m&limit=13`);if(H.length>=2){const a=+H[0].sumOpenInterest,b=+H[H.length-1].sumOpenInterest;o.oi=a>0?(b/a-1)*100:null;o.oiUsd=+H[H.length-1].sumOpenInterestValue}}catch(e){erq(e)}
+ if(d.fr!=null)o.fr=d.fr;else try{o.fr=+(await j(`${F}/fapi/v1/premiumIndex?symbol=${d.s}`)).lastFundingRate}catch(e){erq(e)}if(!isFinite(o.fr))o.fr=null;
+ if(withT)try{const T=await j(`${F}/fapi/v1/aggTrades?symbol=${d.s}&limit=1000`);if(Array.isArray(T)&&T.length>50)o.who=pmWho(T)}catch(e){erq(e)}
+ pmClass(o,d,1);if(o.st!=='watch'&&pmWq<5&&(!o.where||Date.now()-o.where.t>60000)){pmWq++;try{const w=await pmWhere(o);if(w)o.where=w}catch(e){erq(e)}}
  pmAlert(o,d);pmGt(o,d)}
 // Пампер из турнира призраков берёт монеты со вкладки «Пампы» сам — даже если оповещения о пампах выключены
 const PMGT={};function pmGt(o,d){if(cfg.gtOn===false||!(o.st==='run'||o.st==='sq')||(o.sc||0)<50)return;const now=Date.now();if(PMGT[o.s]&&now-PMGT[o.s]<30*6e4)return;PMGT[o.s]=now;
- try{gtOpen('pm',o.s,1,`${PMST[o.st][0].replace(/^\S+\s/,'')}: +${(o.c15||0).toFixed(1)}% за 15м, объём ×${(o.rv||0).toFixed(1)}, оценка ${o.sc}`,o.sc)}catch(e){}}
+ try{gtOpen('pm',o.s,1,`${PMST[o.st][0].replace(/^\S+\s/,'')}: +${(o.c15||0).toFixed(1)}% за 15м, объём ×${(o.rv||0).toFixed(1)}, оценка ${o.sc}`,o.sc)}catch(e){erq(e)}}
 function pmClass(o,d,noAl){const P=pmP(),rv=o.rv||0,b=o.buy??50,oi=o.oi??0,w=o.who;let st='watch';
  if(o.c15>=P&&rv>=2&&b>=52)st=oi<=-2&&(o.fr??0)<0?'sq':'run';
  else if(o.c1>=P*2&&o.c15<P*.3&&(o.rv1||0)>=1.5&&b<50)st='dist';
@@ -96,14 +96,14 @@ function pmWhoTx(w,full){if(!w)return'<span class="mut">–</span>';if(w.kind===
 const PMAL={};
 function pmAlert(o,d){const th=cfg.pmAl||0;if(!th||o.sc<th||o.st==='dist'||o.st==='watch')return;if(cfg.pmWho&&!(o.who&&o.who.kind!=='crowd'))return;const now=Date.now();if(PMAL[o.s]&&now-PMAL[o.s]<30*6e4)return;const bag=btcAgainst(o.s,1);if(bag!=null&&(cfg.btcF||'mark')==='mute')return;PMAL[o.s]=now;
  const c=o.s.replace('USDT',''),t=`${PMST[o.st][0]} ${c} +${(o.c15||0).toFixed(1)}% за 15м · объём ×${(o.rv||0).toFixed(1)} · покупки ${Math.round(o.buy||0)}%`+(o.who&&o.who.kind!=='crowd'?' · '+pmWhoTx(o.who).replace(/<[^>]+>/g,''):'')+(o.where?(o.st==='acc'?` · набирают на ${PMEX[o.where.lead]}`:` · толкают на ${PMEX[o.where.lead]}`):'')+` · ${o.sc}/100`+(bag!=null?' · ⚠ против BTC':'');
- try{ghOpen('pm',o.s,1,`${PMST[o.st][0].replace(/^\S+\s/,'')}: +${(o.c15||0).toFixed(1)}% за 15м, объём ×${(o.rv||0).toFixed(1)}, оценка ${o.sc}`,o.sc)}catch(e){}toast(t,o.s,15000,{src:'pm',dir:1});try{sfx(cfg.sUp)}catch(e){}say('Памп '+c+', '+PMST[o.st][0].replace(/^\S+\s/,''));
+ try{ghOpen('pm',o.s,1,`${PMST[o.st][0].replace(/^\S+\s/,'')}: +${(o.c15||0).toFixed(1)}% за 15м, объём ×${(o.rv||0).toFixed(1)}, оценка ${o.sc}`,o.sc)}catch(e){erq(e)}toast(t,o.s,15000,{src:'pm',dir:1});try{sfx(cfg.sUp)}catch(e){erq(e)}say('Памп '+c+', '+PMST[o.st][0].replace(/^\S+\s/,''));
  if(cfg.pmTg){const cc=tgCard(d,`${PMST[o.st][0]} <code>${hx(c)}</code> <b>+${(o.c15||0).toFixed(1)}%</b> за 15м · оценка ${o.sc}/100\nОбъём ×${(o.rv||0).toFixed(1)} к обычному · покупки ${Math.round(o.buy||0)}%`+(o.oi!=null?` · ОИ ${o.oi>=0?'+':''}${o.oi.toFixed(1)}% за 1ч`:'')+(mvType(1,o.oi)?`\n↻ ${mvTx(mvType(1,o.oi),o.oi)}`:'')+(o.where?`\nТолкают на ${PMEX[o.where.lead]} (${Math.round(o.where.share)}% нового объёма${o.where.first===o.where.lead?', пошла первой':''})`:'')+`\n${pmWhoTx(o.who,1).replace(/<[^>]+>/g,'')}`+(bag!=null?'\n'+btcTx(bag):''));tgSend(cc.text,0,cc.kb,'pd',{src:'pm',dir:1,s:o.s})}
  arch('pd',o.s,`${PMST[o.st][0].replace(/^\S+\s/,'')}: +${(o.c15||0).toFixed(1)}% за 15м, объём ×${(o.rv||0).toFixed(1)}, оценка ${o.sc}`,1)}
 async function pmPoll(){if(pmBusy||(!mkLead&&!(cfg.pmView&&!document.hidden))||document.hidden&&!cfg.pmAl&&cfg.gtOn===false)return;if(window.bnBan&&bnBan())return;if(window.bnBusy&&bnBusy())return;pmBusy=1;
  pmWq=0;try{const C=pmCand();for(let i=0;i<C.length;i++){if(window.bnBusy&&bnBusy())break;await pmDeep(C[i],i<5);if(cfg.pmView)pmRender();await sleep(150)}
   const now=Date.now();for(const s in PM)if(now-PM[s].seen>30*6e4)delete PM[s]}finally{pmBusy=0;pmLast=Date.now()}if(cfg.pmView)pmRender()}
 function pmLoop(){clearInterval(pmT);if(cfg.pmView||cfg.pmAl||cfg.gtOn!==false)pmT=setInterval(pmPoll,cfg.pmView?20000:40000)}
-function pmGo(s){setView('chart');if(sel!==s)pick(s);[300,1200,2500].forEach(ms=>setTimeout(()=>{try{marks()}catch(e){}},ms))}
+function pmGo(s){setView('chart');if(sel!==s)pick(s);[300,1200,2500].forEach(ms=>setTimeout(()=>{try{marks()}catch(e){erq(e)}},ms))}
 // ===== РАДАР: всё по монете в одной строке, самое горячее сверху
 let rdT=0;const RDK={imp:'⚡',pd:'🔥',ps:'⤒',rb:'🤖',den:'🧱',wh:'🐋',dex:'💧',cex:'🏦',sm:'🧠',al:'🔔',lq:'💧',bt:'▤'};
 function rdShow(v){cfg.rdView=v;$('rdv').hidden=!v;clearInterval(rdT);if(v){rdRender(1);rdT=setInterval(()=>{if(!document.hidden)rdRender()},2000)}vSync()}
@@ -111,13 +111,13 @@ function rdData(){const now=Date.now(),out=[],RBm={},ANm={},ARm={},WHm={};
  if(typeof RB!=='undefined')RB.forEach(x=>{if(!rbAct(x)||x.conf<(cfg.rbConf||50))return;const o=RBm[x.s]||(RBm[x.s]={b:0,s:0,u:0,c:0});x.side==='BUY'?o.b++:o.s++;o.u+=x.usd||0;o.c=Math.max(o.c,x.conf)});
  for(const k in AN){const a=AN[k];if(a.st!=='stand'&&a.st!=='near')continue;const o=ANm[a.s];if(!o||a.dist<o.dist)ANm[a.s]=a}
  for(const a of ARC){if(now-a.t>15*6e4)break;if(!a.s)continue;const o=ARm[a.s]||(ARm[a.s]={n:0,k:{},last:null});o.n++;o.k[a.k]=(o.k[a.k]||0)+1;if(!o.last&&a.dir)o.last=a}
- try{for(const w of whAgg())if(w.s)WHm[w.s]=w}catch(e){}
+ try{for(const w of whAgg())if(w.s)WHm[w.s]=w}catch(e){erq(e)}
  for(const s in D){const d=D[s];if(!d||!d.p||!okS(d))continue;const m1=pmCh(d,1),m5=pmCh(d,5),m15=pmCh(d,15),pm=typeof PM!=='undefined'?PM[s]:null,rb=RBm[s],an=ANm[s],ar=ARm[s],wh=WHm[s];
   const mv=Math.min(25,Math.abs(m5||0)*5+Math.abs(m15||0)*1.5),sp=Math.min(15,Math.max(0,((d.tps||1)-1)*5)),
    pu=pm&&pm.st&&pm.st!=='watch'&&now-(pm.t||0)<10*6e4?(pm.st==='run'||pm.st==='sq'?Math.min(25,(pm.sc||0)*.3):pm.st==='acc'?10:5):0,
    rbs=rb?Math.min(15,(rb.b+rb.s)*4+rb.u/2e4):0,whs=wh?Math.min(10,Math.abs(wh.d1||0)/1e5*2):0,ans=an&&an.dist<1?5:0,als=ar?Math.min(10,ar.n*2.5):0;
   const sc=Math.round(mv+sp+pu+rbs+whs+ans+als);if(sc<8)continue;
-  const dir=pm&&(pm.st==='run'||pm.st==='sq')?1:Math.sign(m5||m15||0);let gv=null;if(ar&&ar.last){try{const src={rb:'rb',imp:'imp',pd:'pm'}[ar.last.k];if(src){const g=ghVerdict(src,ar.last.dir,s);if(g&&!/мало сделок/.test(g.t))gv=g.v}}catch(e){}}
+  const dir=pm&&(pm.st==='run'||pm.st==='sq')?1:Math.sign(m5||m15||0);let gv=null;if(ar&&ar.last){try{const src={rb:'rb',imp:'imp',pd:'pm'}[ar.last.k];if(src){const g=ghVerdict(src,ar.last.dir,s);if(g&&!/мало сделок/.test(g.t))gv=g.v}}catch(e){erq(e)}}
   out.push({s,d,sc,dir,m1,m5,m15,pm,rb,an,ar,wh,gv})}
  return out.sort((a,b)=>b.sc-a.sc)}
 function rdRender(full){const V=$('rdv');if(!V||!cfg.rdView)return;const f=cfg.rdF||'all';
@@ -137,16 +137,16 @@ function rdRender(full){const V=$('rdv');if(!V||!cfg.rdView)return;const f=cfg.r
   <td class="rdc">${o.an?`<span class="${o.an.side>0?'up':'dn'}">${o.an.side>0?'покупка':'продажа'} $${fm(o.an.usd)}</span> <span class="mut">в ${o.an.dist.toFixed(2)}%</span>`:'<span class="mut">–</span>'}</td>
   <td class="rdc">${o.ar?Object.entries(o.ar.k).map(([k,n])=>`<span class="rdi" title="${hx((ARK[k]||[k])[0])}">${RDK[k]||'•'}${n>1?n:''}</span>`).join(''):'<span class="mut">–</span>'}</td>
   <td>${o.gv==null?'<span class="mut">–</span>':o.gv>0?'<span title="такие сигналы у призрака в плюсе">✅</span>':o.gv<0?'<span title="такие сигналы у призрака в минусе">❌</span>':'<span title="средне">➖</span>'}</td></tr>`}).join('')}</tbody></table>`}
-$('rdv').addEventListener('click',e=>{const t=e.target,fb=t.closest('[data-rdf]');if(fb){cfg.rdF=fb.dataset.rdf;save();rdRender(1);return}const r=t.closest('[data-rd]');if(r){const s=r.dataset.rd;setView('chart');try{pick(s)}catch(er){}}});
+$('rdv').addEventListener('click',e=>{const t=e.target,fb=t.closest('[data-rdf]');if(fb){cfg.rdF=fb.dataset.rdf;save();rdRender(1);return}const r=t.closest('[data-rd]');if(r){const s=r.dataset.rd;setView('chart');try{pick(s)}catch(er){erq(er)}}});
 // вкладка «Радар» убрана (11 дек.) — вместо неё «Всё о монете» под графиком
-if(cfg.rdView||(cfg.tabs&&cfg.tabs.includes('radar'))){cfg.rdView=false;if(cfg.tabs)cfg.tabs=cfg.tabs.filter(t=>t!=='radar');try{save()}catch(e){}}
+if(cfg.rdView||(cfg.tabs&&cfg.tabs.includes('radar'))){cfg.rdView=false;if(cfg.tabs)cfg.tabs=cfg.tabs.filter(t=>t!=='radar');try{save()}catch(e){erq(e)}}
 // ---- насколько хорошо работают роботы: после появления робота смотрим, куда пошла цена через 5/15/60 мин
 const RBH=[5,15,60],RBD={buyer:'Много раз подряд покупает одинаковым объёмом по рынку — кто-то набирает позицию.',seller:'То же, но продаёт — кто-то разгружается.',clock:'Покупает/продаёт строго в одну секунду каждой минуты (TWAP — алгоритм крупного игрока).',mm:'Стоит заявками с обеих сторон и зарабатывает на спреде — направления не даёт.',mover:'Держит крупную заявку и переставляет её за ценой — двигает/держит цену.',uptick:'Добивает по рынку сразу после каждого движения цены — подталкивает её.',ice:'Айсберг: показывает маленькую заявку, а исполняет крупный объём частями.'};
 let RBS=(()=>{try{return JSON.parse(localStorage.getItem('rbStat')||'null')||{q:[],st:{},last:{}}}catch(e){return{q:[],st:{},last:{}}}})();
-function rbsAdd(x){try{const d=D[x.s];if(!d||!d.p||!RBT[x.type])return;const k=x.s+x.type+x.side,now=Date.now();if(now-(RBS.last[k]||0)<15*6e4)return;RBS.last[k]=now;RBS.q.push({s:x.s,ty:x.type,dir:x.side==='BUY'?1:-1,p:d.p,t:now,h:0});if(RBS.q.length>600)RBS.q.splice(0,RBS.q.length-600)}catch(e){}}
+function rbsAdd(x){try{const d=D[x.s];if(!d||!d.p||!RBT[x.type])return;const k=x.s+x.type+x.side,now=Date.now();if(now-(RBS.last[k]||0)<15*6e4)return;RBS.last[k]=now;RBS.q.push({s:x.s,ty:x.type,dir:x.side==='BUY'?1:-1,p:d.p,t:now,h:0});if(RBS.q.length>600)RBS.q.splice(0,RBS.q.length-600)}catch(e){erq(e)}}
 function rbsTick(){const now=Date.now();let ch=0;for(const o of RBS.q){while(o.h<RBH.length&&now-o.t>=RBH[o.h]*6e4){const d=D[o.s];if(!d||!d.p){o.h=9;break}const r=(d.p/o.p-1)*100*o.dir,S=RBS.st[o.ty]||(RBS.st[o.ty]={}),c=S[RBH[o.h]]||(S[RBH[o.h]]={n:0,w:0,sum:0});c.n++;if(r>0)c.w++;c.sum+=r;
   const cs=(RBS.cs||(RBS.cs={}))[o.s+'|'+o.ty]||(RBS.cs[o.s+'|'+o.ty]={n:0,w:0,sum:0});if(RBH[o.h]===15){cs.n++;if(r>0)cs.w++;cs.sum+=r}o.h++;ch=1}}
- if(ch){RBS.q=RBS.q.filter(o=>o.h<RBH.length&&now-o.t<3*3600e3);for(const k in RBS.last)if(now-RBS.last[k]>3600e3)delete RBS.last[k];const ks=Object.keys(RBS.cs||{});if(ks.length>800)ks.slice(0,ks.length-800).forEach(k=>delete RBS.cs[k]);try{localStorage.setItem('rbStat',JSON.stringify(RBS))}catch(e){}}}
+ if(ch){RBS.q=RBS.q.filter(o=>o.h<RBH.length&&now-o.t<3*3600e3);for(const k in RBS.last)if(now-RBS.last[k]>3600e3)delete RBS.last[k];const ks=Object.keys(RBS.cs||{});if(ks.length>800)ks.slice(0,ks.length-800).forEach(k=>delete RBS.cs[k]);try{localStorage.setItem('rbStat',JSON.stringify(RBS))}catch(e){erq(e)}}}
 setInterval(rbsTick,20000);
 function ciRbTypes(s){const pc=v=>`<span class="${v>=0?'up':'dn'}">${v>=0?'+':''}${v.toFixed(2)}%</span>`;let any=0;
  const rows=Object.keys(RBT).map(ty=>{const S=(RBS.st||{})[ty]||{},c=S[15],cs=(RBS.cs||{})[s+'|'+ty],m=ty==='mm';if(c&&c.n)any=1;

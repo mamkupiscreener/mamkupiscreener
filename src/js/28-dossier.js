@@ -1,8 +1,8 @@
 // ===== ДОСЬЕ НА АЛГОРИТМЫ: узнаём одного и того же робота по почерку на разных монетах
 const DOSN=['Пила','Метроном','Кукушка','Дятел','Маятник','Кран','Пылесос','Насос','Часовщик','Сверло','Метла','Капля','Ткач','Паук','Сова','Ворон','Лис','Бобр','Крот','Шмель','Удав','Акула','Волк','Барсук','Ёж','Носорог','Сокол','Призрак','Тень','Зеркало','Эхо','Молот','Гвоздь','Кирка','Пружина','Шестерня','Компас','Якорь','Маяк','Колокол','Барабан','Свисток','Гонг','Кочегар','Мельник','Скрипач','Сапёр','Лоцман'];
-let DOS={};try{DOS=JSON.parse(localStorage.getItem('dos')||'{}')}catch(e){}
+let DOS={};try{DOS=JSON.parse(localStorage.getItem('dos')||'{}')}catch(e){erq(e)}
 const DOSSUB=()=>cfg.dosSub||(cfg.dosSub=[]);
-const dosSave=()=>{const K=Object.keys(DOS);if(K.length>400)K.sort((a,b)=>DOS[a].last-DOS[b].last).slice(0,K.length-400).forEach(k=>delete DOS[k]);try{localStorage.setItem('dos',JSON.stringify(DOS))}catch(e){}};
+const dosSave=()=>{const K=Object.keys(DOS);if(K.length>400)K.sort((a,b)=>DOS[a].last-DOS[b].last).slice(0,K.length-400).forEach(k=>delete DOS[k]);try{localStorage.setItem('dos',JSON.stringify(DOS))}catch(e){erq(e)}};
 function dosSig(x){const ub=Math.round(Math.log(Math.max(10,x.usd||10))/Math.log(1.6)),iv=x.iv>0?Math.round(Math.log2(x.iv)*2):'-';return [x.type,x.side,String(x.ex),ub,iv].join('|')}
 function dosName(sig){let h=0;for(const c of sig)h=(h*31+c.charCodeAt(0))>>>0;const base=DOSN[h%DOSN.length],used=new Set(Object.values(DOS).map(d=>d.n));if(!used.has(base))return base;for(let i=2;i<99;i++)if(!used.has(base+'-'+i))return base+'-'+i;return base+'-'+(h%1000)}
 let dosT=0;
@@ -17,7 +17,7 @@ function dosScan(){const now=Date.now();let ch=0;
   for(const s in d.act)if(now-d.act[s]>24*3600e3)delete d.act[s]}
  if(ch){dosSave();if(cfg.dosView)dosRender()}}
 function dosStat(d){const r=d.hits.filter(h=>h.r15!=null);if(!r.length)return {n:0};const avg=r.reduce((a,h)=>a+h.r15,0)/r.length;return {n:r.length,avg,win:r.filter(h=>h.r15>0).length/r.length*100}}
-function dosAlert(d,x){try{const st0=dosStat(d);ghOpen('dos',x.s,d.sd==='BUY'?1:-1,`Подписка: ${d.n} появился на монете`,st0.n>=3?Math.max(20,Math.min(95,st0.win)):55,{rid:x.id})}catch(e){}const c=x.s.replace('USDT',''),t=`🕵 ${d.n} появился на ${c} · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьюч'} · ${RBT[d.ty][0]} $${fm(x.usd)}`;toast(t,x.s,12000,{src:'dos',dir:d.sd==='BUY'?1:-1});try{sfx(cfg.sRb||cfg.sUp)}catch(e){}say(d.n+' на '+c);
+function dosAlert(d,x){try{const st0=dosStat(d);ghOpen('dos',x.s,d.sd==='BUY'?1:-1,`Подписка: ${d.n} появился на монете`,st0.n>=3?Math.max(20,Math.min(95,st0.win)):55,{rid:x.id})}catch(e){erq(e)}const c=x.s.replace('USDT',''),t=`🕵 ${d.n} появился на ${c} · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьюч'} · ${RBT[d.ty][0]} $${fm(x.usd)}`;toast(t,x.s,12000,{src:'dos',dir:d.sd==='BUY'?1:-1});try{sfx(cfg.sRb||cfg.sUp)}catch(e){erq(e)}say(d.n+' на '+c);
  const st=dosStat(d);if(cfg.dosTg){const cc=tgCard(D[x.s]||{s:x.s,p:x.p},`🕵 <b>${hx(d.n)}</b> появился на <code>${hx(c)}</code>\n${RBT[d.ty][0]} ${d.sd==='BUY'?'покупает':'продаёт'} · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьючерсы'} · $${fm(x.usd)}`+(st.n?`\nИстория: ${st.n} появлений, через 15 мин в среднем ${st.avg>=0?'+':''}${st.avg.toFixed(2)}%, в плюс ${Math.round(st.win)}%`:''));tgSend(cc.text,0,cc.kb,'rb',{src:'dos',dir:d.sd==='BUY'?1:-1,s:x.s})}
  arch('rb',x.s,`Досье: ${d.n} — ${RBT[d.ty][0]} ${d.sd==='BUY'?'покупает':'продаёт'}`,d.sd==='BUY'?1:-1)}
 function dosShow(v){cfg.dosView=v;$('dosv').hidden=!v;if(v)dosRender(1);vSync()}

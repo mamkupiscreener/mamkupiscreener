@@ -14,19 +14,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Проверка синтаксиса
-        run: node --check worker/worker.js
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Проверка синтаксиса и сценариев (не прошло — на сервер не уходит)
+        run: node --check worker/worker.js && node tests/worker/check.mjs
       - name: Заливка в Cloudflare
         env:
           TOKEN: ${{ secrets.CF_API_TOKEN }}
           ACC: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
           set -e
-          META='{"main_module":"worker.js","compatibility_date":"2026-12-01","bindings":[{"type":"kv_namespace","name":"KV","namespace_id":"7bfd86625eb445219bc9fa69c3f4e504"},{"type":"d1","name":"DB","id":"c201d4f1-283c-4c59-88f5-d958f7b4e49a"}],"keep_bindings":["secret_text","plain_text"]}'
-          R=$(curl -s -X PUT "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/mamkupi" \
+          BASE='{"type":"kv_namespace","name":"KV","namespace_id":"7bfd86625eb445219bc9fa69c3f4e504"},{"type":"d1","name":"DB","id":"c201d4f1-283c-4c59-88f5-d958f7b4e49a"}'
+          # счётчики для /px и /tts: не больше 300 и 40 запросов в минуту с одного IP
+          RL=',{"type":"ratelimit","name":"RL_PX","namespace_id":"6901","simple":{"limit":300,"period":60}},{"type":"ratelimit","name":"RL_TTS","namespace_id":"6902","simple":{"limit":40,"period":60}}'
+          up() { curl -s -X PUT "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/mamkupi" \
             -H "Authorization: Bearer $TOKEN" \
-            -F "metadata=$META;type=application/json" \
-            -F "worker.js=@worker/worker.js;type=application/javascript+module")
+            -F "metadata={\"main_module\":\"worker.js\",\"compatibility_date\":\"2026-12-01\",\"bindings\":[$1],\"keep_bindings\":[\"secret_text\",\"plain_text\"]};type=application/json" \
+            -F "worker.js=@worker/worker.js;type=application/javascript+module"; }
+          R=$(up "$BASE$RL")
+          # если Cloudflare не принял счётчики — заливаем без них, воркер посчитает в памяти
+          if ! echo "$R" | grep -q '"success": *true'; then echo "со счётчиками не вышло: $(echo "$R" | head -c 400)"; R=$(up "$BASE"); fi
           echo "$R" | head -c 600; echo
           echo "$R" | grep -q '"success":true'
           # проверяем, что привязки и секреты на месте

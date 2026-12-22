@@ -20,11 +20,11 @@ function atCalc(B,N){const n=B.length,out=[];if(n<30)return out;let atr=0;for(le
 function atUpd(){if(!(cfg.alOn&&cfg.atOn!==false)||typeof bars==='undefined'||!bars){ATC.L=[];return}const ks=Object.keys(bars).map(Number).sort((a,b)=>a-b).slice(-300);if(ks.length<30){ATC.L=[];return}
  const key=sel+'|'+tf+'|'+ks[0]+'|'+ks[ks.length-1]+'|'+(cfg.atN||2);if(key===ATC.k)return;ATC.k=key;const B=ks.map(t=>[t,...bars[t]]);ATC.T=ks;
  ATC.L=atCalc(B.map(b=>[b[0],b[1],b[2],b[3],b[4]]),cfg.atN||2).map(c=>({hi:c.hi,t1:ks[c.i]+off(),p1:c.yi,t2:ks[c.j]+off(),p2:c.yi+c.sl*(c.j-c.i),n:c.t.length,tt:c.t.map(x=>ks[x]+off()),s:sel}))}
-setInterval(()=>{try{atUpd();atAlert()}catch(e){}},3000);
+setInterval(()=>{try{atUpd();atAlert()}catch(e){erq(e)}},3000);
 const ATS={};function atAlert(){if(!cfg.atAl||!ATC.L.length)return;const d=D[sel];if(!d||!d.p)return;const now=Date.now()/1000,lb=ATC.T&&ATC.T[ATC.T.length-2];const cl=lb!=null&&bars[lb]?bars[lb][3]:null;if(cl==null)return;
  for(const L of ATC.L){if(L.s!==sel)continue;const lp=tlAt(L,lb+off()),k=L.s+':'+L.t1+':'+L.hi,br=L.hi?cl>lp:cl<lp;if(!br){ATS[k]=0;continue}if(ATS[k])continue;ATS[k]=1;if(cmMuted(sel))continue;
-  const c=sel.replace(/USDT$/,''),pr=dp(d.p),txt=`📐 ${c}: пробой автонаклонки (${L.n} касания) ${L.hi?'вверх ▲':'вниз ▼'}`;toast(txt,sel);sfx(cfg.sAl);try{arch('al',sel,txt,L.hi?1:-1)}catch(e){}
-  try{tgSend(`📐 <b>Пробой автонаклонки</b> <code>${c}</code> ${L.hi?'▲ вверх':'▼ вниз'}\n${L.hi?'Сопротивление':'Поддержка'} по ${L.n} касаниям · свеча закрылась ${L.hi?'выше':'ниже'} · цена <code>${(+d.p).toFixed(pr)}</code>`,0,{inline_keyboard:[[{text:'📈 Открыть в скринере',url:location.origin+location.pathname+'#'+sel}]]},'al')}catch(e){}}}
+  const c=sel.replace(/USDT$/,''),pr=dp(d.p),txt=`📐 ${c}: пробой автонаклонки (${L.n} касания) ${L.hi?'вверх ▲':'вниз ▼'}`;toast(txt,sel);sfx(cfg.sAl);try{arch('al',sel,txt,L.hi?1:-1)}catch(e){erq(e)}
+  try{tgSend(`📐 <b>Пробой автонаклонки</b> <code>${c}</code> ${L.hi?'▲ вверх':'▼ вниз'}\n${L.hi?'Сопротивление':'Поддержка'} по ${L.n} касаниям · свеча закрылась ${L.hi?'выше':'ниже'} · цена <code>${(+d.p).toFixed(pr)}</code>`,0,{inline_keyboard:[[{text:'📈 Открыть в скринере',url:location.origin+location.pathname+'#'+sel}]]},'al')}catch(e){erq(e)}}}
 let tlPend=null;const TLS={};
 const tlAt=(L,t)=>L.p1+(L.p2-L.p1)*(t-L.t1)/((L.t2-L.t1)||1);
 function tlGeo(L,W2){const o=off(),a=xOf(L.t1-o),b=xOf(L.t2-o);if(a==null||b==null||b===a)return null;const ay=cs.priceToCoordinate(L.p1),by=cs.priceToCoordinate(L.p2);if(ay==null||by==null)return null;
@@ -32,8 +32,8 @@ function tlGeo(L,W2){const o=off(),a=xOf(L.t1-o),b=xOf(L.t2-o);if(a==null||b==nu
 function tlHit(x,y){const L=(cfg.tls&&cfg.tls[sel])||[];if(!L.length)return -1;const W2=chart.timeScale().width();let best=-1,bd=8;L.forEach((l,i)=>{const g=tlGeo(l,W2);if(!g||x<g.x1-6)return;const dx=g.x2-g.x1,dy=g.y2-g.y1,t=Math.max(0,Math.min(1,((x-g.x1)*dx+(y-g.y1)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(g.x1+t*dx-x,g.y1+t*dy-y);if(d<bd){bd=d;best=i}});return best}
 function tlCheck(){if(!cfg.tls)return;const now=Date.now()/1000;for(const s in cfg.tls){const d=D[s];if(!d||!d.p)continue;(cfg.tls[s]||[]).forEach((L,i)=>{if(!L.al||now<L.t2)return;const k=s+':'+L.t1+':'+L.p1,lp=tlAt(L,now),side=d.p>=lp?1:-1,st=TLS[k];TLS[k]={side,t:Date.now()};
   if(!st||st.side===side||cmMuted(s))return;const c=s.replace(/USDT$/,''),up=side>0,pr=dp(d.p),txt=`📐 ${c} пробил наклонный уровень ${up?'вверх ▲':'вниз ▼'} · ${(+d.p).toFixed(pr)}`;
-  toast(txt,s);sfx(cfg.sAl);try{arch('al',s,txt,up?1:-1)}catch(e){}try{tgSend(`📐 <b>Пробой наклонного уровня</b> <code>${c}</code> ${up?'▲ вверх':'▼ вниз'}\nЦена <code>${(+d.p).toFixed(pr)}</code> · линия сейчас ${lp.toFixed(pr)}`,0,{inline_keyboard:[[{text:'📈 Открыть в скринере',url:location.origin+location.pathname+'#'+s}]]},'al')}catch(e){}})}}
-setInterval(()=>{try{tlCheck()}catch(e){}},2000);
+  toast(txt,s);sfx(cfg.sAl);try{arch('al',s,txt,up?1:-1)}catch(e){erq(e)}try{tgSend(`📐 <b>Пробой наклонного уровня</b> <code>${c}</code> ${up?'▲ вверх':'▼ вниз'}\nЦена <code>${(+d.p).toFixed(pr)}</code> · линия сейчас ${lp.toFixed(pr)}`,0,{inline_keyboard:[[{text:'📈 Открыть в скринере',url:location.origin+location.pathname+'#'+s}]]},'al')}catch(e){erq(e)}})}}
+setInterval(()=>{try{tlCheck()}catch(e){erq(e)}},2000);
 function draw(){requestAnimationFrame(draw);const sv=$('ov');if(!sv)return;const R=cfg.rays[sel]||[],TL=(cfg.tls&&cfg.tls[sel])||[];
  const mm=magFor(tool),snapOn=mm!=='off'&&hov&&hov.time&&bars[hov.time];
  const AT=cfg.alOn&&cfg.atOn!==false?ATC.L.filter(x=>x.s===sel):[];
@@ -86,20 +86,20 @@ function draw(){requestAnimationFrame(draw);const sv=$('ov');if(!sv)return;const
   if(![x1,y1,y2,p2].some(v=>v==null)){const up=p2>=rl.p,c=up?cfg.col.g:cfg.col.r,n=(p2/rl.p-1)*100,d=p2-rl.p,nb=hov.l!=null?Math.round(hov.l-rl.l):0,sec=Math.abs(nb)*TSEC[tf],tm=sec>=86400?Math.floor(sec/86400)+'д '+Math.floor(sec%86400/3600)+'ч':sec>=3600?Math.floor(sec/3600)+'ч '+Math.floor(sec%3600/60)+'м':Math.floor(sec/60)+'м';
    h+=rulSvg(x1,y1,x2,y2,c,[(n>0?'+':'')+n.toFixed(2)+'%   '+(d>=0?'+':'−')+Math.abs(d).toFixed(pr),Math.abs(nb)+' свеч. · '+tm,rl.p.toFixed(pr)+' → '+p2.toFixed(pr)],W2,chH()-28)}}
  if(h!==sv._s){sv._s=h;sv.innerHTML=h}}
-function setTool(t){tool=tool===t?null:t;pend=null;tlPend=null;if(tool==='tl')toast('Наклонный уровень: кликните первую точку, затем вторую. Правый клик по линии — удалить');syncBtns();$('chart').classList.toggle('arm',!!tool);try{chart.applyOptions({crosshair:{mode:0}})}catch(e){}if(tool==='ray'&&cfg.rayMag)toast('Луч: сильный магнит включён')}
+function setTool(t){tool=tool===t?null:t;pend=null;tlPend=null;if(tool==='tl')toast('Наклонный уровень: кликните первую точку, затем вторую. Правый клик по линии — удалить');syncBtns();$('chart').classList.toggle('arm',!!tool);try{chart.applyOptions({crosshair:{mode:0}})}catch(e){erq(e)}if(tool==='ray'&&cfg.rayMag)toast('Луч: сильный магнит включён')}
 
 // ---- плавный зум графиков: колесо мыши / тачпад меняют масштаб не рывками, а плавно, относительно точки под курсором
 // мульти-ОИ: вертикальное колесо не масштабирует панель, а листает страницу (вниз — к «Всё о монете»); масштаб ОИ следует за главным графиком
 function oiWheelScroll(el){if(!el||el._ows)return;el._ows=1;el.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return;e.stopPropagation()},{capture:true})}
 // стрелка «Всё о монете» — ровно в пустом углу между шкалой цены и шкалой времени
-function cigoPos(){const g=$('cigo');if(!g||typeof chart==='undefined'||!chart)return;let pw=0,th=0;try{pw=chart.priceScale('right').width();th=chart.timeScale().height()}catch(e){}if(!(pw>20&&th>14))return;
+function cigoPos(){const g=$('cigo');if(!g||typeof chart==='undefined'||!chart)return;let pw=0,th=0;try{pw=chart.priceScale('right').width();th=chart.timeScale().height()}catch(e){erq(e)}if(!(pw>20&&th>14))return;
  const s=Math.max(18,Math.min(24,th-4));g.style.width=g.style.height=s+'px';g.style.right=Math.round((pw-s)/2)+'px';g.style.bottom=Math.round((th-s)/2)+'px';g.style.borderRadius=Math.round(s/3.5)+'px'}
-setInterval(()=>{if(!document.hidden)try{cigoPos()}catch(e){}},1500);
+setInterval(()=>{if(!document.hidden)try{cigoPos()}catch(e){erq(e)}},1500);
 function zoomPar(){const v=cfg.zoomSp||1;return {k:[0,.00045,.0008,.0013][v]||.00045,a:[0,.12,.17,.24][v]||.12}}
 function smoothWheel(ch,el,getS){if(!ch||!el)return;el._swCh=ch;if(getS)el._swS=getS;if(el._sw)return;el._sw=1;
  // анимируем шаг между свечами (в логарифме) вокруг точки под курсором — точка не уезжает вбок, а у предела масштаба ничего не двигается
  const A={on:0,a:0,f:0,bs:1,bsT:1,x:-1,fr:0};let raf=0;
- const lim=(c,W)=>{let mn=.5,mx=80;try{const o=c.options().timeScale;if(o.minBarSpacing>0)mn=o.minBarSpacing;if(o.maxBarSpacing>0)mx=Math.min(mx,o.maxBarSpacing)}catch(e){}try{const s=el._swS&&el._swS(),N=s?s.data().length:0;if(N>0&&W>0)mn=Math.max(mn,W/(N*1.15+12))}catch(e){}return [mn,Math.max(mx,mn)]};
+ const lim=(c,W)=>{let mn=.5,mx=80;try{const o=c.options().timeScale;if(o.minBarSpacing>0)mn=o.minBarSpacing;if(o.maxBarSpacing>0)mx=Math.min(mx,o.maxBarSpacing)}catch(e){erq(e)}try{const s=el._swS&&el._swS(),N=s?s.data().length:0;if(N>0&&W>0)mn=Math.max(mn,W/(N*1.15+12))}catch(e){erq(e)}return [mn,Math.max(mx,mn)]};
  const step=()=>{raf=0;const c=el._swCh;let ts;try{ts=c.timeScale()}catch(e){A.on=0;return}const W=ts.width();if(!A.on||!W){A.on=0;return}
   const l0=Math.log(A.bs),d=Math.log(A.bsT)-l0,done=Math.abs(d)<.004||++A.fr>90;A.bs=done?A.bsT:Math.exp(l0+d*zoomPar().a);
   const from=A.a-A.f*W/A.bs;try{ts.setVisibleLogicalRange({from,to:from+W/A.bs})}catch(e){A.on=0;return}
@@ -112,18 +112,18 @@ function smoothWheel(ch,el,getS){if(!ch||!el)return;el._swCh=ch;if(getS)el._swS=
   A.bsT=Math.max(mn,Math.min(mx,base*Math.exp(-dy*zoomPar().k)));A.fr=0;
   if(Math.abs(Math.log(A.bsT)-Math.log(A.bs))<.004){A.on=0;return}A.on=1;if(!raf)raf=requestAnimationFrame(step)},{passive:false,capture:true});
  el.addEventListener('pointerdown',()=>{A.on=0})}
-function mk(){chart=LightweightCharts.createChart($('chart'),{autoSize:true,timeScale:{timeVisible:true,secondsVisible:false}});smoothWheel(chart,$('chart'),()=>cs);try{new ResizeObserver(()=>{try{cigoPos()}catch(e){}}).observe($('chart'))}catch(e){}
- cs=chart.addCandlestickSeries({borderVisible:false});try{cs.attachPrimitive(HMP)}catch(e){}vs=chart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v',lastValueVisible:false,priceLineVisible:false});
+function mk(){chart=LightweightCharts.createChart($('chart'),{autoSize:true,timeScale:{timeVisible:true,secondsVisible:false}});smoothWheel(chart,$('chart'),()=>cs);try{new ResizeObserver(()=>{try{cigoPos()}catch(e){erq(e)}}).observe($('chart'))}catch(e){erq(e)}
+ cs=chart.addCandlestickSeries({borderVisible:false});try{cs.attachPrimitive(HMP)}catch(e){erq(e)}vs=chart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v',lastValueVisible:false,priceLineVisible:false});
  chart.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});chart.priceScale('right').applyOptions({scaleMargins:{top:.08,bottom:.22}});theme();
  const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.id='ov';$('chart').appendChild(sv);
  chart.timeScale().subscribeVisibleLogicalRangeChange(lr=>{if(lr&&lr.from<40)kMore();for(const k in oc)if(!oiShort(oc[k]))oiFollow(oc[k])});
- chart.subscribeCrosshairMove(p=>{if(xhMain)xhSync(p.time,null);tip(p);try{xhPctShow(p)}catch(e){}const pr=p.point?cs.coordinateToPrice(p.point.y):null;hov=p.point&&pr!=null?{x:p.point.x,y:p.point.y,p:snap(p,pr),raw:pr,time:p.time,pt:p,l:chart.timeScale().coordinateToLogical(p.point.x)}:null});
+ chart.subscribeCrosshairMove(p=>{if(xhMain)xhSync(p.time,null);tip(p);try{xhPctShow(p)}catch(e){erq(e)}const pr=p.point?cs.coordinateToPrice(p.point.y):null;hov=p.point&&pr!=null?{x:p.point.x,y:p.point.y,p:snap(p,pr),raw:pr,time:p.time,pt:p,l:chart.timeScale().coordinateToLogical(p.point.x)}:null});
  chart.subscribeClick(p=>{if(!tool||!p.point)return;const r0=cs.coordinateToPrice(p.point.y);if(r0==null)return;const pr=snap(p,r0);
   if(tool==='level'){(cfg.lv[sel]=cfg.lv[sel]||[]).push(pr);save();lines();setTool(null)}else if(tool==='alert'){addAl(sel,pr);setTool(null)}else if(tool==='ray'){const t=tOf(p);if(t==null)return;(cfg.rays[sel]=cfg.rays[sel]||[]).push({t:t+off(),p:pr});save();lines();setTool(null)}
   else if(tool==='tl'){const t=tOf(p);if(t==null)return;if(!tlPend){tlPend={t:t+off(),p:pr};return}if(t+off()===tlPend.t)return;const a=tlPend,b={t:t+off(),p:pr},[A,B]=a.t<b.t?[a,b]:[b,a];(cfg.tls[sel]=cfg.tls[sel]||[]).push({t1:A.t,p1:A.p,t2:B.t,p2:B.p,al:true});tlPend=null;save();setTool(null);toast('📐 Наклонный уровень поставлен — при пробое придёт алерт')}})}
 const KC=new Map();let kSub='',kSubs=[],xtra=null,kAbort=null;
 function kSock(){kw=new WebSocket(W+'/ws');kw.onopen=()=>{kSubs=kWant();kw.send(JSON.stringify({method:'SUBSCRIBE',params:kSubs,id:1}))};
- kw.onmessage=e=>{HLT.kl=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}if(m&&m.e==='depthUpdate'){try{hmEv(m)}catch(_){}return}if(m&&m.e==='aggTrade'){secAdd(m.s,+m.p,+m.q,m.T);if(m.s===sel){if(cfg.btOn)btAdd(m);tpAdd(m);try{flAdd(m)}catch(_){}try{tsAdd(m)}catch(_){}try{iceAdd(m)}catch(_){}}return}const x=m&&m.k;if(x&&m.E){const d0=m.E-Date.now();cdOff=cdOff==null?d0:cdOff*.9+d0*.1}if(!x||m.s!==sel||x.i!==tf||!firstT)return;const t=x.t/1000-off();
+ kw.onmessage=e=>{HLT.kl=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}if(m&&m.e==='depthUpdate'){try{hmEv(m)}catch(_){erq(_)}return}if(m&&m.e==='aggTrade'){secAdd(m.s,+m.p,+m.q,m.T);if(m.s===sel){if(cfg.btOn)btAdd(m);tpAdd(m);try{flAdd(m)}catch(_){erq(_)}try{tsAdd(m)}catch(_){erq(_)}try{iceAdd(m)}catch(_){erq(_)}}return}const x=m&&m.k;if(x&&m.E){const d0=m.E-Date.now();cdOff=cdOff==null?d0:cdOff*.9+d0*.1}if(!x||m.s!==sel||x.i!==tf||!firstT)return;const t=x.t/1000-off();
   if(x.x&&cfg.sTick!=='none')sfx(cfg.sTick);if(t>lastT){prevT=lastT;lastT=t}bars[t]=[+x.o,+x.h,+x.l,+x.c];
-  cs.update({time:t,open:+x.o,high:+x.h,low:+x.l,close:+x.c});vs.update({time:t,value:+x.v,color:vc(x.c,x.o)});try{cvdLive(x,t)}catch(_){}try{vwLive(x,t)}catch(_){}};
+  cs.update({time:t,open:+x.o,high:+x.h,low:+x.l,close:+x.c});vs.update({time:t,value:+x.v,color:vc(x.c,x.o)});try{cvdLive(x,t)}catch(_){erq(_)}try{vwLive(x,t)}catch(_){erq(_)}};
  kw.onclose=e=>{kw=null;setTimeout(kSock,wsBack('k',1500,e))}}

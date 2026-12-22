@@ -17,7 +17,7 @@ async function ruLoad(){if(!(cfg.ruView||ruSideOn())||document.hidden)return;if(
  const c=RU.c[s]||(RU.c[s]={sp:new Map(),at:0,lt:0,n:0,rg:[]});if(!c.rg)c.rg=[];const full=!c.lt||now-c.lt>95*6e4,st=full?0:c.rg.length?c.lt:c.lt-12*6e4,lim=full?480:Math.min(99,Math.ceil((now-st)/6e4)+1);IN.add(s);RU.busy=(RU.busy||0)+1;
  try{const K=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=1m&limit=${lim}`+(full?'':`&startTime=${st}`));if(!Array.isArray(K))return;c.at=Date.now();ruAdd(c,K,!full,s);
   if(K.length){c.t0=c.t0||+K[0][0]}RU.dirty=1;if(full){const F=RU.ft||(RU.ft=[]),n=Date.now();F.push(n);while(F.length&&F[0]<n-6e4)F.shift()}}catch(e){RU.err=String(e&&e.message||e).slice(0,80)}finally{RU.busy=Math.max(0,(RU.busy||1)-1);IN.delete(s)}}
-function ruSave(){if(!RU.dirty)return;try{const now=Date.now(),cut=now-8*36e5,o={v:1,t:now,c:{}};for(const s in RU.c){const c=RU.c[s];if(!(c.lt>cut))continue;o.c[s]=[c.lt,c.tk||0,c.t0||0,Math.round(c.at||now),[...c.sp.values()].filter(x=>x.t>=cut).map(x=>[x.t,x.d,+(+x.p).toFixed(3),Math.round(x.r),Math.round(x.v||0),x.tp,x.bg!=null?+(+x.bg).toFixed(3):null])]}localStorage.setItem('ruC',JSON.stringify(o));RU.dirty=0}catch(e){}}
+function ruSave(){if(!RU.dirty)return;try{const now=Date.now(),cut=now-8*36e5,o={v:1,t:now,c:{}};for(const s in RU.c){const c=RU.c[s];if(!(c.lt>cut))continue;o.c[s]=[c.lt,c.tk||0,c.t0||0,Math.round(c.at||now),[...c.sp.values()].filter(x=>x.t>=cut).map(x=>[x.t,x.d,+(+x.p).toFixed(3),Math.round(x.r),Math.round(x.v||0),x.tp,x.bg!=null?+(+x.bg).toFixed(3):null])]}localStorage.setItem('ruC',JSON.stringify(o));RU.dirty=0}catch(e){erq(e)}}
 function ruRestore(){try{const o=JSON.parse(localStorage.getItem('ruC')||'null');if(!o||o.v!==1)return 0;const cut=Date.now()-8*36e5;let n=0;for(const s in o.c){const [lt,tk,t0,at,sp]=o.c[s];if(!(lt>cut)||RU.c[s])continue;const c=RU.c[s]={sp:new Map(),at:at||o.t,lt,n:0,rg:[]};if(tk)c.tk=tk;if(t0)c.t0=Math.max(t0,cut);for(const a of sp||[])if(a[0]>=cut)c.sp.set(a[0],{t:a[0],d:a[1],p:a[2],r:a[3],v:a[4],tp:a[5],bg:a[6]});n++}return n}catch(e){return 0}}
 ruRestore();setInterval(ruSave,45e3);addEventListener('pagehide',ruSave);document.addEventListener('visibilitychange',()=>{if(document.hidden)ruSave()});
 // разбор минутных свечей монеты (и из REST, и закрытые свечи из сокета): шаг цены, фон, иглы
@@ -25,8 +25,8 @@ ruRestore();setInterval(ruSave,45e3);addEventListener('pagehide',ruSave);documen
 const RUN={};
 function ruNotify(s,c){if(!cfg.ruAl||!mkLead)return;const now=Date.now(),L=[...c.sp.values()].filter(x=>x.t>now-36e5&&x.p<=(cfg.ruD||1)&&x.r>=(cfg.ruR||60));if(L.length<3||(RUN[s]&&now-RUN[s]<2*36e5))return;RUN[s]=now;
  const P=L.map(x=>x.p).sort((a,b)=>a-b),med=P[P.length>>1],up=L.filter(x=>x.d>0).length,dn=L.length-up,cc=s.replace('USDT',''),txt=`🦔 Ерши на ${cc}: ${L.length} за час, глубина ~${med.toFixed(2)}% (▲${up} ▼${dn})`;
- toast(txt,D[s]?s:null,14000);try{arch('ru',s,txt.replace(/^🦔 /,''),0)}catch(e){}try{sfx(cfg.sAl)}catch(e){}
- if(cfg.ruAlTg!==false&&D[s])try{const k=tgCard(D[s],`🦔 <b>Ерши</b> <code>${hx(cc)}</code>: ${L.length} за час, обычная глубина ~${med.toFixed(2)}% (▲${up} ▼${dn})\nПохоже, включился алгоритм — лимитки на этой глубине от цены`);tgSend(k.text,0,k.kb,'ru')}catch(e){}}
+ toast(txt,D[s]?s:null,14000);try{arch('ru',s,txt.replace(/^🦔 /,''),0)}catch(e){erq(e)}try{sfx(cfg.sAl)}catch(e){erq(e)}
+ if(cfg.ruAlTg!==false&&D[s])try{const k=tgCard(D[s],`🦔 <b>Ерши</b> <code>${hx(cc)}</code>: ${L.length} за час, обычная глубина ~${med.toFixed(2)}% (▲${up} ▼${dn})\nПохоже, включился алгоритм — лимитки на этой глубине от цены`);tgSend(k.text,0,k.kb,'ru')}catch(e){erq(e)}}
 function ruAdd(c,K,live,s){if(!c.rg)c.rg=[];const had=live?new Set(c.sp.keys()):null;
   {const P=[...new Set(K.flatMap(x=>[+x[1],+x[2],+x[3],+x[4]]))].sort((a,b)=>a-b);let m=Infinity;for(let i=1;i<P.length;i++){const d=P[i]-P[i-1];if(d>0&&d<m)m=d}if(isFinite(m)){m=+m.toPrecision(3);if(!c.tk||m<c.tk)c.tk=m}}
   for(const x of K){const t=+x[0],o=+x[1],h=+x[2],l=+x[3],cl=+x[4],qv=+x[7];if(!(o>0))continue;
@@ -37,15 +37,15 @@ function ruAdd(c,K,live,s){if(!c.rg)c.rg=[];const had=live?new Set(c.sp.keys()):
   if(live&&s){const now=Date.now();if([...c.sp.keys()].some(t=>!had.has(t)&&t>now-5*6e4))ruNotify(s,c)}
   if(K.length){const last=+K[K.length-1][0];if(last>c.lt)c.lt=last}const cut=Date.now()-8*36e5;for(const t of c.sp.keys())if(t<cut)c.sp.delete(t)}
 
-setInterval(()=>{for(let i=0;i<4;i++)try{ruLoad()}catch(e){}},1100);
+setInterval(()=>{for(let i=0;i<4;i++)try{ruLoad()}catch(e){erq(e)}},1100);
 // живые ерши: монеты из списка ершей (первые 40) слушают закрытые минутные свечи по сокету — новый ёрш появляется в списке и карточке через секунды, а не через 5–10 минут; лимит запросов не тратится
 let ruW=null,ruWK='',ruWT=0;
 function ruLive(){const on=cfg.lsMode==='ruff'&&cfg.ruLive!==false&&!document.hidden,L=on?(RU.lst||[]).filter(s=>RU.c[s]).slice(0,40):[],k=L.slice().sort().join(),now=Date.now();if(k===ruWK&&(ruW||!L.length))return;if(ruW&&L.length&&now-ruWT<6e4)return;
- if(!ruW&&L.length&&!wsOk('ru'))return;ruWK=k;ruWT=now;if(ruW){ruW.onclose=null;try{ruW.close()}catch(e){}ruW=null}if(!L.length)return;
+ if(!ruW&&L.length&&!wsOk('ru'))return;ruWK=k;ruWT=now;if(ruW){ruW.onclose=null;try{ruW.close()}catch(e){erq(e)}ruW=null}if(!L.length)return;
  try{ruW=new WebSocket(W+'/stream?streams='+L.map(s=>s.toLowerCase()+'@kline_1m').join('/'))}catch(e){ruW=null;return}
- ruW.onmessage=e=>{try{const m=JSON.parse(e.data).data,q=m&&m.k;if(!q||!q.x)return;const c=RU.c[m.s];if(!c)return;ruAdd(c,[[q.t,q.o,q.h,q.l,q.c,q.v,q.T,q.q]],true,m.s);RU.liveT=Date.now();RU.dirty=1}catch(_){}};
+ ruW.onmessage=e=>{try{const m=JSON.parse(e.data).data,q=m&&m.k;if(!q||!q.x)return;const c=RU.c[m.s];if(!c)return;ruAdd(c,[[q.t,q.o,q.h,q.l,q.c,q.v,q.T,q.q]],true,m.s);RU.liveT=Date.now();RU.dirty=1}catch(_){erq(_)}};
  ruW.onclose=e=>{ruW=null;ruWK='';setTimeout(ruLive,wsBack('ru',5000,e))}}
-setInterval(()=>{try{ruLive()}catch(e){}},5000);   // ≤55 запросов в минуту, вес ≤110 из 2400
+setInterval(()=>{try{ruLive()}catch(e){erq(e)}},5000);   // ≤55 запросов в минуту, вес ≤110 из 2400
 function ruStats(s){const c=RU.c[s];if(!c)return null;const H=cfg.ruP||4,from=Date.now()-H*36e5,mn=cfg.ruD||1,rt=cfg.ruR||60,dr=cfg.ruDir||'all',d=D[s];
  const L=[...c.sp.values()].filter(x=>x.t>=from&&x.p<=mn&&x.p>=RUMIN&&(!c.tk||!x.tp||x.p>=c.tk/x.tp*100*RUTK*.98)&&x.r>=rt&&(dr==='all'||(dr==='up'?x.d>0:x.d<0))).sort((a,b)=>a.t-b.t);
  const P=L.map(x=>x.p).sort((a,b)=>a-b),q=f=>P.length?P[Math.min(P.length-1,Math.floor(P.length*f))]:null,hrs=Math.min(H,Math.max(.25,(Date.now()-Math.max(from,c.t0||from))/36e5));
@@ -72,12 +72,12 @@ function ruRender(){const V=$('ruv');if(!V||!cfg.ruView)return;const L=ruCoins()
  const B=V.lastChild;if(B._h!==body){const sc=B.scrollTop;B._h=body;B.innerHTML=body;B.scrollTop=sc}}
 setInterval(()=>{if(cfg.ruView&&!document.hidden)ruRender()},1500);
 function ruClick(e,side){const t=e.target.closest('button,[data-rusrt],tr[data-rus]');if(t&&t.closest('.rucd')&&t.dataset.rucard==null)return;if(!t)return;const d=t.dataset;
- if(d.rucard!=null){cfg.ruCard=d.rucard==='1';save();ruCard();return}else if(d.rup){cfg.ruP=+d.rup}else if(d.rud){cfg.ruD=+d.rud}else if(d.ruall){cfg.ruAll=d.ruall==='all';RU.lst=[]}else if(d.rual){cfg.ruAl=!cfg.ruAl;toast(cfg.ruAl?'🦔 Алерт ершей включён: придёт, когда у монеты 3 ерша за час':'🦔 Алерт ершей выключен',null,4000)}else if(d.rur){cfg.ruR=+d.rur}else if(d.rudir){cfg.ruDir=d.rudir}else if(d.rusrt){if(RU.srt===d.rusrt)RU.dir=-RU.dir;else{RU.srt=d.rusrt;RU.dir=d.rusrt==='iv'?1:-1}}else if(d.rus){if(!side)setView('chart');if(cfg.ruTf!=='keep'&&tf!=='5s'){tf='5s';tfBtns();if(cfg.mgOn&&cfg.mgMode!=='mtf')try{mgBuild()}catch(_){}}pick(d.rus);setTimeout(()=>{try{ruCard()}catch(_){}},0);return}else return;save();RU.h='';RU.sh='';RU.mk='';ruRender();ruSide()}
+ if(d.rucard!=null){cfg.ruCard=d.rucard==='1';save();ruCard();return}else if(d.rup){cfg.ruP=+d.rup}else if(d.rud){cfg.ruD=+d.rud}else if(d.ruall){cfg.ruAll=d.ruall==='all';RU.lst=[]}else if(d.rual){cfg.ruAl=!cfg.ruAl;toast(cfg.ruAl?'🦔 Алерт ершей включён: придёт, когда у монеты 3 ерша за час':'🦔 Алерт ершей выключен',null,4000)}else if(d.rur){cfg.ruR=+d.rur}else if(d.rudir){cfg.ruDir=d.rudir}else if(d.rusrt){if(RU.srt===d.rusrt)RU.dir=-RU.dir;else{RU.srt=d.rusrt;RU.dir=d.rusrt==='iv'?1:-1}}else if(d.rus){if(!side)setView('chart');if(cfg.ruTf!=='keep'&&tf!=='5s'){tf='5s';tfBtns();if(cfg.mgOn&&cfg.mgMode!=='mtf')try{mgBuild()}catch(_){erq(_)}}pick(d.rus);setTimeout(()=>{try{ruCard()}catch(_){erq(_)}},0);return}else return;save();RU.h='';RU.sh='';RU.mk='';ruRender();ruSide()}
 {const V=$('ruv');if(V)V.addEventListener('click',e=>ruClick(e,0))}
 // ===== ЕРШИ В СПИСКЕ СПРАВА: переключатель «Монеты | Ерши» над списком — компактная таблица ершей, клик открывает монету на этом же графике
 // разовая починка: в режиме «Ерши» панель справа раздувалась — если она шире 42% окна, возвращаем 30% (дальше подгонка сама добавит, если списку мало)
-setTimeout(()=>{if(!cfg.swFix1){cfg.swFix1=1;if(cfg.sw>innerWidth*.42){cfg.sw=Math.max(300,Math.round(innerWidth*.3));try{applyTheme();fit(1)}catch(e){}save()}}},800);
-function lsApply(){const r=cfg.lsMode==='ruff',L=$('list'),F=$('fsets'),U=$('rul');if(!U)return;U.hidden=!r;if(L)L.style.display=r?'none':'';if(F)F.style.display=r?'none':'';document.querySelectorAll('#lmode [data-lsw]').forEach(b=>b.classList.toggle('on',b.dataset.lsw===(r?'ruff':'coins')));if(r){RU.sh='';ruSide()}else{try{fitSig='';fit(1)}catch(e){}}}
+setTimeout(()=>{if(!cfg.swFix1){cfg.swFix1=1;if(cfg.sw>innerWidth*.42){cfg.sw=Math.max(300,Math.round(innerWidth*.3));try{applyTheme();fit(1)}catch(e){erq(e)}save()}}},800);
+function lsApply(){const r=cfg.lsMode==='ruff',L=$('list'),F=$('fsets'),U=$('rul');if(!U)return;U.hidden=!r;if(L)L.style.display=r?'none':'';if(F)F.style.display=r?'none':'';document.querySelectorAll('#lmode [data-lsw]').forEach(b=>b.classList.toggle('on',b.dataset.lsw===(r?'ruff':'coins')));if(r){RU.sh='';ruSide()}else{try{fitSig='';fit(1)}catch(e){erq(e)}}}
 // сколько осталось до конца первого прохода: по скорости за последнюю минуту
 function ruEta(done,all){const n=Date.now(),F=(RU.ft||[]).filter(t=>t>n-6e4),left=all-done;let s=`Ищу ерши: проверено ${done} из ${all}`;
  if(RU.wait&&n-RU.wait<4e3)return s+' · пауза — лимит запросов Binance занят, продолжу сам';if(F.length>=3){const r=F.length/Math.max(10,(n-F[0])/1e3),sec=left/r;s+=' · ещё '+(sec<60?'меньше минуты':'~'+Math.ceil(sec/60)+' мин')}return s+'. Найденные сохраняются — после перезагрузки сразу на месте'}

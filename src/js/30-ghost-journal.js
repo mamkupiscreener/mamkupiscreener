@@ -61,7 +61,7 @@ async function ghModal(id,force){const x=ghFind(id);if(!x)return;const M=ghMEl()
  let iv=IV.find(([s])=>(b-a)/1000/s<=700)||IV[3];if(cfg.ghMtf){const fx=IV[cfg.ghMtf-1];if((b-a)/1000/fx[0]<=1500)iv=fx}
  M.querySelector('.ghmtf').textContent='ТФ: '+(cfg.ghMtf?iv[1]:'авто ('+iv[1]+')');
  try{const K=await j(`${F}/fapi/v1/klines?symbol=${x.s}&interval=${iv[1]}&startTime=${Math.floor(a)}&endTime=${Math.floor(b)}&limit=1500`);if(ghMid!==id)return;
-  if(!K||!K.length)throw 0;const keep=force&&ghMK&&ghMK.id===id?{v:ghMK.v,yo:ghMK.yo,ys:ghMK.ys,an:ghMK.an}:{v:null};ghMK={id,x,...keep,open:!x.p1,at:Date.now(),iv:iv[1],s:iv[0],K:K.map(k=>[+k[0],+k[1],+k[2],+k[3],+k[4],+k[7]])};M.querySelector('.ghml').hidden=true;ghMDraw();try{const t=ghAuto(x,ghMK);if(t&&ghMid===id){ghMK.an=t;if(x.p1){x.an=t;ghSave()}const el=M.querySelector('.ghan');if(el)el.innerHTML=ghAnH(t)}}catch(e){}}
+  if(!K||!K.length)throw 0;const keep=force&&ghMK&&ghMK.id===id?{v:ghMK.v,yo:ghMK.yo,ys:ghMK.ys,an:ghMK.an}:{v:null};ghMK={id,x,...keep,open:!x.p1,at:Date.now(),iv:iv[1],s:iv[0],K:K.map(k=>[+k[0],+k[1],+k[2],+k[3],+k[4],+k[7]])};M.querySelector('.ghml').hidden=true;ghMDraw();try{const t=ghAuto(x,ghMK);if(t&&ghMid===id){ghMK.an=t;if(x.p1){x.an=t;ghSave()}const el=M.querySelector('.ghan');if(el)el.innerHTML=ghAnH(t)}}catch(e){erq(e)}}
  catch(e){if(ghMid===id)M.querySelector('.ghml').textContent='Не удалось загрузить свечи с Binance — попробуйте ещё раз.'}}
 const ghAnH=t=>'<div class="ghant">👻 Заметка призрака</div>'+t.split('\n').map(l=>`<div>${hx(l)}</div>`).join('');
 function ghMInfo(x){const M=$('ghm'),open=!x.p1,d=D[x.s],p1=x.p1||(d&&d.p)||x.p0,r=open?ghR(x,p1)-.08:x.r,sz=x.sz||ghSZ(),o=x.m||{};
@@ -93,7 +93,7 @@ function ghMDraw(){const S=ghMK;if(!S)return;const M=$('ghm'),box=M.querySelecto
  const stepD=P=>{const m=new Map();P.forEach(([t,v])=>m.set(bar(Math.max(K[0][0],Math.min(last,t))),v));if(P.length)m.set(bar(tEnd),P[P.length-1][1]);return [...m.entries()].sort((a,b)=>a[0]-b[0]).map(([time,value])=>({time,value}))};
  L.st.setData(stepD(stp));L.tk.setData(stepD(tkp));
  // вход и выход — линии с подписью на шкале и стрелки на свечах
- L.pl.forEach(o=>{try{L.cs.removePriceLine(o)}catch(e){}});L.pl=[];const BUY='#22c55e',SELL='#d946ef',cin=x.dir>0?BUY:SELL,cout=x.dir>0?SELL:BUY;
+ L.pl.forEach(o=>{try{L.cs.removePriceLine(o)}catch(e){erq(e)}});L.pl=[];const BUY='#22c55e',SELL='#d946ef',cin=x.dir>0?BUY:SELL,cout=x.dir>0?SELL:BUY;
  
  const mk=[{time:bar(x.t),position:x.dir>0?'belowBar':'aboveBar',color:cin,shape:x.dir>0?'arrowUp':'arrowDown',text:(x.dir>0?'лонг ':'шорт ')+ghP(x.p0)}];
  for(const e of ev){if(e.k==='part')mk.push({time:bar(e.t),position:x.dir>0?'aboveBar':'belowBar',color:C.a||'#e7b84a',shape:'circle',text:`✂ ${Math.round((e.fr||0)*100)}%`});else if(e.k==='be'||e.k==='tr'||e.k==='ext')mk.push({time:bar(e.t),position:'inBar',color:C.a||'#e7b84a',shape:'circle',size:.6})}
@@ -170,7 +170,7 @@ function ghArbSane(o,now){if(o.sp>(cfg.ghArbMax??3))return false;if(o.age>15*6e4
  const d=D[o.s];if(d&&d.p&&(Math.abs(o.bu.x.a/d.p-1)>.03||Math.abs(o.se.x.b/d.p-1)>.03))return false;
  const lo=GH.ah.filter(x=>x.s===o.s&&x.r<0&&!x.nq&&now-x.t1<864e5);if(lo.length>=2||(lo[0]&&now-lo[0].t1<6*36e5))return false;return true}
 // разовая чистка: сделки, где за секунды вышло −3% и хуже, — это ошибки цен, а не торговля
-setTimeout(()=>{try{if(!cfg.ghArbCl1&&GH.ah){const n=GH.ah.length;GH.ah=GH.ah.filter(x=>!(x.r<=-3&&x.t1-x.t<6e4));cfg.ghArbCl1=1;save();if(GH.ah.length!==n){ghSave();toast(`⇄ Убрал ${n-GH.ah.length} арбитражных сделок с ошибочными ценами (−3% и хуже за секунды)`)}}}catch(e){}},5000);
+setTimeout(()=>{try{if(!cfg.ghArbCl1&&GH.ah){const n=GH.ah.length;GH.ah=GH.ah.filter(x=>!(x.r<=-3&&x.t1-x.t<6e4));cfg.ghArbCl1=1;save();if(GH.ah.length!==n){ghSave();toast(`⇄ Убрал ${n-GH.ah.length} арбитражных сделок с ошибочными ценами (−3% и хуже за секунды)`)}}}catch(e){erq(e)}},5000);
 function ghArbClose(p,bb,aa,why,nq){const r=ghArbR(p,bb,aa);if(nq){p.done=1;return}p.done=1;p.ev.push({t:Date.now(),x:`Закрыл: продал на ${abTx(p.bu)} по ${ghP(bb)}, откупил на ${abTx(p.se)} по ${ghP(aa)} — ${why}. Итог ${r>=0?'+':''}${r.toFixed(2)}% с комиссиями.`});
  GH.ah.unshift({id:p.id,s:p.s,bu:p.bu,se:p.se,pa:p.pa,pb:p.pb,qa:bb,qb:aa,sp0:p.sp0,sp1:(aa/bb-1)*100,fee:p.fee,t:p.t,t1:Date.now(),r,sz:p.sz,ex:why,ev:p.ev,nq:nq?1:0});GH.ah=GH.ah.slice(0,1500)}
 setInterval(()=>{if(ghArbOn()&&!cfg.abView&&typeof abPoll==='function')abPoll()},15000);

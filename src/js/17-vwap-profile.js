@@ -4,8 +4,8 @@ function vwSet(s,k){if(!vwOn()||!k||!k.length||TSEC[tf]>=86400){if(vwS)vwS.setDa
  // на смене суток линия разрывается (первая свеча дня — без точки), а не тянется отвесно
  const o=off();let day=-1,pv=0,v=0,d0t=0;const out=[];for(const x of k){const d=Math.floor(x[0]/864e5),tp=(+x[2]+ +x[3]+ +x[4])/3,q=+x[5]||0,t=x[0]/1000-o;let gap=false;if(d!==day){gap=day!==-1;day=d;pv=0;v=0;d0t=t}pv+=tp*q;v+=q;if(gap&&out.length&&out[out.length-1].value!=null)out[out.length-1].color='rgba(0,0,0,0)';out.push(v>0?{time:t,value:pv/v}:{time:t})}
  const L=k[k.length-1],tp=(+L[2]+ +L[3]+ +L[4])/3,q=+L[5]||0;VW={s,tf,lt:L[0]/1000-o,day,pv:pv-tp*q,v:v-q,lpv:tp*q,lv:q,lastV:v>0?pv/v:null};vwS.setData(out)}
-function vwLive(x,t){if(!vwS||!vwOn()||VW.s!==sel||VW.tf!==tf)return;const d=Math.floor(x.t/864e5);if(t>VW.lt){if(d!==VW.day){if(VW.lastV!=null)try{vwS.update({time:VW.lt,value:VW.lastV,color:'rgba(0,0,0,0)'})}catch(e){}VW.day=d;VW.pv=0;VW.v=0}else{VW.pv+=VW.lpv;VW.v+=VW.lv}VW.lt=t}
- const tp=(+x.h+ +x.l+ +x.c)/3,q=+x.v||0;VW.lpv=tp*q;VW.lv=q;const v=VW.v+q;if(!(v>0))return;VW.lastV=(VW.pv+tp*q)/v;try{vwS.update({time:t,value:VW.lastV})}catch(e){}}
+function vwLive(x,t){if(!vwS||!vwOn()||VW.s!==sel||VW.tf!==tf)return;const d=Math.floor(x.t/864e5);if(t>VW.lt){if(d!==VW.day){if(VW.lastV!=null)try{vwS.update({time:VW.lt,value:VW.lastV,color:'rgba(0,0,0,0)'})}catch(e){erq(e)}VW.day=d;VW.pv=0;VW.v=0}else{VW.pv+=VW.lpv;VW.v+=VW.lv}VW.lt=t}
+ const tp=(+x.h+ +x.l+ +x.c)/3,q=+x.v||0;VW.lpv=tp*q;VW.lv=q;const v=VW.v+q;if(!(v>0))return;VW.lastV=(VW.pv+tp*q)/v;try{vwS.update({time:t,value:VW.lastV})}catch(e){erq(e)}}
 // ===== ПРОФИЛЬ ОБЪЁМА видимого участка (как VPVR в TradingView): где торговали больше всего; POC — цена с наибольшим объёмом
 let VP=null,vpT=0;const vpOn=()=>!!cfg.vpOn;
 function vpCalc(){VP=null;if(!vpOn()||!cs)return;const c=KC.get(sel+tf);if(!c||!c.k||!c.k.length)return;const lr=chart.timeScale().getVisibleLogicalRange();if(!lr)return;const k=c.k,i0=Math.max(0,Math.floor(lr.from)),i1=Math.min(k.length-1,Math.ceil(lr.to));if(i1-i0<5)return;

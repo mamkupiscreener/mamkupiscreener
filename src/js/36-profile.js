@@ -1,7 +1,7 @@
 // ===== профиль: уровни, рамки, награды =====
 const PF={sec:0,srv:null,unsent:0,lastIn:Date.now(),day:'',daySec:0};
-try{Object.assign(PF,JSON.parse(localStorage.getItem('pf')||'{}'))}catch(e){}
-const pfSave=()=>{try{localStorage.setItem('pf',JSON.stringify({sec:PF.sec,day:PF.day,daySec:PF.daySec,days:PF.days||[],st:PF.st||{},ach:PF.ach||{},coins:PF.coins||[],maxL:PF.maxL||1}))}catch(e){}};
+try{Object.assign(PF,JSON.parse(localStorage.getItem('pf')||'{}'))}catch(e){erq(e)}
+const pfSave=()=>{try{localStorage.setItem('pf',JSON.stringify({sec:PF.sec,day:PF.day,daySec:PF.daySec,days:PF.days||[],st:PF.st||{},ach:PF.ach||{},coins:PF.coins||[],maxL:PF.maxL||1}))}catch(e){erq(e)}};
 const LV_H=n=>n<=1?0:0.15*Math.pow(n-1,1.75);   // часов нужно до уровня n (уровень 100 ≈ 466 ч)
 const pfTot=()=>Math.max(PF.sec,PF.srv||0);
 function pfLevel(s){s=s==null?pfTot():s;let n=1;while(n<100&&LV_H(n+1)*3600<=s)n++;return n}
@@ -37,7 +37,7 @@ function pfDayKey(){return new Date().toISOString().slice(0,10)}
 setInterval(()=>{if(document.visibilityState!=='visible'||Date.now()-PF.lastIn>120000)return;const L0=pfLevel();PF.sec+=15;PF.unsent+=15;const dk=pfDayKey();if(PF.day!==dk){PF.day=dk;PF.daySec=0;PF.days=(PF.days||[]).concat(dk).slice(-60)}PF.daySec+=15;pfSave();
  const L1=pfLevel();if(L1>L0)pfLevelUp(L1);pfAchCheck();if(cfg.pfOpen)pfRender(true)},15000);
 function pfSnap(){const L=pfLevel();return {fr:frSel(L),ti:cfg.title&&cfg.title<=L?cfg.title:L,bn:cfg.banner&&cfg.banner<=L?cfg.banner:0,ach:Object.keys(PF.ach||{}),coins:(PF.coins||[]).length,streak:pfStreak(),st:pfSt()}}
-async function pfSync(force){if(!WORKER_URL||!cfg.auth||(PF.unsent<1&&!force))return;const add=Math.min(PF.unsent,630);try{const r=await(await fetch(WORKER_URL+'/xp',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({auth:cfg.auth,add,pf:pfSnap()})})).json();if(r&&r.ok){if(Array.isArray(r.gf)){cfg.gf=r.gf;save()}if(!!r.own!==!!cfg.own){cfg.own=!!r.own;save();if(cfg.pfOpen)pfRender()}PF.unsent=Math.max(0,PF.unsent-add);const L0=pfLevel();PF.srv=r.sec;if(pfLevel()>L0)pfLevelUp(pfLevel());meUI()}}catch(e){}}
+async function pfSync(force){if(!WORKER_URL||!cfg.auth||(PF.unsent<1&&!force))return;const add=Math.min(PF.unsent,630);try{const r=await(await fetch(WORKER_URL+'/xp',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({auth:cfg.auth,add,pf:pfSnap()})})).json();if(r&&r.ok){if(Array.isArray(r.gf)){cfg.gf=r.gf;save()}if(!!r.own!==!!cfg.own){cfg.own=!!r.own;save();if(cfg.pfOpen)pfRender()}PF.unsent=Math.max(0,PF.unsent-add);const L0=pfLevel();PF.srv=r.sec;if(pfLevel()>L0)pfLevelUp(pfLevel());meUI()}}catch(e){erq(e)}}
 setInterval(()=>pfSync(),600000);addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')pfSync()});setTimeout(()=>pfSync(true),4000);
 function pfRewards(L){const o=[`Рамка «${frName(L)}»`];if(L%5===0)o.push(`Звание «${titleFor(L)}»`);if(L%10===0)o.push(`Значок ${BADGES[L/10-1]}`);if(BANNERS[L])o.push(`Фон профиля «${BANNERS[L][0]}»`);return o}
 function pfLevelUp(L){if(L<=(PF.maxL||1))return;PF.maxL=L;pfSave();meUI();sfx('chime',1);
@@ -59,7 +59,7 @@ function pfOpen(){pfFr=null;pfSt().prof=(pfSt().prof||0)+1;pfAchCheck();cfg.pfOp
 function pfClose(){cfg.pfOpen=false;$('prof').hidden=true}
 const pfHH=s=>{s=Math.round(s);const H=Math.floor(s/3600),m=Math.floor(s%3600/60);return H?H+' ч '+m+' мин':m+' мин'};
 let pfLB=null;
-async function pfTop(){if(!WORKER_URL)return;try{const r=await(await fetch(WORKER_URL+'/top')).json();if(r&&r.ok){pfLB=r.top;if(cfg.pfOpen&&pfTab==='top')pfRender()}}catch(e){}}
+async function pfTop(){if(!WORKER_URL)return;try{const r=await(await fetch(WORKER_URL+'/top')).json();if(r&&r.ok){pfLB=r.top;if(cfg.pfOpen&&pfTab==='top')pfRender()}}catch(e){erq(e)}}
 function pfRender(soft){const M=$('prof');if(!M||M.hidden)return;if(pfFr){if(!soft)M.innerHTML=pfFriendHTML();return}const u=cfg.user||{name:'Гость'},s=pfTot(),L=pfLevel(s),cur=LV_H(L)*3600,nx=L<100?LV_H(L+1)*3600:cur,pr=L<100?(s-cur)/(nx-cur):1,fr=frSel(L),ti=cfg.title&&cfg.title<=L?cfg.title:L,bn=Object.keys(BANNERS).map(Number).filter(x=>x<=L).pop(),bg=cfg.banner&&cfg.banner<=L&&BANNERS[cfg.banner]?BANNERS[cfg.banner][1]:bn?BANNERS[bn][1]:'linear-gradient(120deg,color-mix(in srgb,var(--a) 30%,var(--p)),var(--p))';
  if(soft){const q=M.querySelector('.pfbar i');if(q){q.style.width=(pr*100).toFixed(1)+'%';M.querySelector('.pftime').textContent=pfHH(s)}return}
  const st=pfSt(),A=PF.ach||{};
@@ -80,7 +80,7 @@ function hashPick(){const m=/#s=([A-Z0-9]+)/.exec(location.hash||'');if(!m)retur
 /* ссылка из алерта на монету, которой нет во фьючерсах Binance: сервер берёт цены с OKX или Bybit, когда Binance не отвечает — молча открывать другую монету нельзя */
 function hashMiss(s){const c=String(s||'').replace(/USDT$/,'');if(!c)return;toast(`${c} нет во фьючерсах Binance — алерт пришёл с другой биржи (сервер смотрит OKX и Bybit, когда Binance недоступна). График этой монеты здесь не открыть.`,null,9000)}
 addEventListener('hashchange',hashPick);setTimeout(hashPick,1500);
-function gameOpen(){let O=$('gamev');if(!O){O=document.createElement('div');O.id='gamev';document.body.appendChild(O)}O.innerHTML='<iframe src="game.html" allow="autoplay" title="Последняя свеча"></iframe>';O.hidden=false;setTimeout(()=>{try{O.querySelector('iframe').focus()}catch(e){}},300)}
+function gameOpen(){let O=$('gamev');if(!O){O=document.createElement('div');O.id='gamev';document.body.appendChild(O)}O.innerHTML='<iframe src="game.html" allow="autoplay" title="Последняя свеча"></iframe>';O.hidden=false;setTimeout(()=>{try{O.querySelector('iframe').focus()}catch(e){erq(e)}},300)}
 function gameClose(){const O=$('gamev');if(O){O.hidden=true;O.innerHTML=''}}
 $('bgame').onclick=()=>gameOpen();
 addEventListener('message',e=>{const d=e.data;if(!d||typeof d!=='object')return;if(d.mk==='close')gameClose();if(d.mk==='gf'&&Array.isArray(d.gf)){cfg.gf=d.gf;save();meUI();if(cfg.pfOpen)pfRender();pfSync(true)}});

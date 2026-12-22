@@ -3,7 +3,7 @@ const FSK=['mvc','mvs','showC','showS','dHide','dnOn','dnN','dmOn','dmV','hideHv
 function fsGet(){const f={};FSK.forEach(k=>f[k]=cfg[k]);f.sk=sk;f.sd=sd;return f}
 const fsSame=f=>FSK.every(k=>JSON.stringify(f[k])===JSON.stringify(cfg[k]))&&f.sk===sk&&f.sd===sd;
 function fsRender(){const E=$('fsets');if(!E)return;const L=cfg.fsets||[];const h=L.map((o,i)=>`<button class="${fsSame(o.f)?'on':''}" data-fs="${i}" title="Применить набор: объём от ${o.f.mvc}M${o.f.hideHv?', без тяжей':''}${o.f.sk?', сортировка — '+(NAMES[o.f.sk]||o.f.sk):''}">${hx(o.name)}<i data-fsdel="${i}" title="Удалить набор">✕</i></button>`).join('')+`<button class="fsadd" data-fsadd="1" title="Сохранить текущие фильтры списка (объём, тяжи, приглушение) и сортировку как набор — потом переключать одним кликом">＋ ${L.length?'':'Набор фильтров'}</button>`;if(E._h!==h){E._h=h;E.innerHTML=h}}
-function fsApply(i){const o=(cfg.fsets||[])[i];if(!o)return;FSK.forEach(k=>{if(o.f[k]!==undefined)cfg[k]=o.f[k]});if(o.f.sk){sk=o.f.sk;sd=o.f.sd}save();try{volUI();syncBtns();$('bhv').classList.toggle('off',!!cfg.hideHv)}catch(e){}dirty=1;fsRender();toast('Набор фильтров «'+o.name+'»')}
+function fsApply(i){const o=(cfg.fsets||[])[i];if(!o)return;FSK.forEach(k=>{if(o.f[k]!==undefined)cfg[k]=o.f[k]});if(o.f.sk){sk=o.f.sk;sd=o.f.sd}save();try{volUI();syncBtns();$('bhv').classList.toggle('off',!!cfg.hideHv)}catch(e){erq(e)}dirty=1;fsRender();toast('Набор фильтров «'+o.name+'»')}
 {const E=$('fsets');if(E)E.onclick=e=>{const d=e.target.closest('[data-fsdel]');if(d){e.stopPropagation();const i=+d.dataset.fsdel,o=cfg.fsets[i];cfg.fsets.splice(i,1);save();fsRender();toast('Набор «'+o.name+'» удалён');return}
  const a=e.target.closest('[data-fs]');if(a)return fsApply(+a.dataset.fs);if(e.target.closest('[data-fsadd]')){const nm=(prompt('Название набора фильтров',`от ${cfg.mvc}M${cfg.hideHv?' без тяжей':''}`)||'').trim();if(!nm)return;(cfg.fsets=cfg.fsets||[]).push({name:nm.slice(0,24),f:fsGet()});save();fsRender();toast('Набор «'+nm+'» сохранён — переключайте одним кликом над списком')}};setInterval(fsRender,1000)}
 function volUI(){['c','s'].forEach(k=>{$('mv'+k).value=cfg['mv'+k];$('rv'+k).value=near(cfg['mv'+k])})}
@@ -17,7 +17,7 @@ document.addEventListener('keydown',e=>{
  if(/^Shift/.test(e.code)){if(!e.repeat&&cfg.hk.ruler==='Shift'&&cfg.rulM==='hold'&&$('cfg').hidden){clearTimeout(shT);shT=setTimeout(()=>{if(hov)rl={l:hov.l,p:hov.p}},40)}return}
  clearTimeout(shT);if(cfg.hk.ruler==='Shift'&&cfg.rulM==='hold')rl=null;
  const escBound=e.key==='Escape'&&!e.shiftKey&&Object.values(cfg.hk).includes('Escape');
- if(e.key==='Escape'&&!(escBound&&$('cfg').hidden&&!tool&&!rl&&document.activeElement!==$('q'))){closeCfg();tool=null;pend=null;try{rulSet(false)}catch(_){}syncBtns();$('chart').classList.remove('arm');$('q').blur();$('q').value='';q='';dirty=1;return}
+ if(e.key==='Escape'&&!(escBound&&$('cfg').hidden&&!tool&&!rl&&document.activeElement!==$('q'))){closeCfg();tool=null;pend=null;try{rulSet(false)}catch(_){erq(_)}syncBtns();$('chart').classList.remove('arm');$('q').blur();$('q').value='';q='';dirty=1;return}
  const a=document.activeElement,typing=a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&!/checkbox|color|range/.test(a.type)));
  if(typing||!$('cfg').hidden||e.ctrlKey||e.metaKey||e.altKey)return;const c=kc(e);
  if(c===cfg.hk.next){e.preventDefault();step(1)}else if(c===cfg.hk.prev){e.preventDefault();step(-1)}
@@ -37,10 +37,10 @@ document.addEventListener('keydown',e=>{
  else if(c===cfg.hk.srch){e.preventDefault();const Q=$('q');Q.focus();Q.select()}
  else if((c===cfg.hk.tfn||c===cfg.hk.tfp)&&!cfg.sgView){const B=[...document.querySelectorAll('#tf [data-t]')].filter(b=>b.offsetParent),i=B.findIndex(b=>b.classList.contains('on')),n=B[i+(c===cfg.hk.tfn?1:-1)];if(n){e.preventDefault();n.click()}}   // ← → — таймфрейм, как в других скринерах
  else if(c===cfg.hk.sigk){e.preventDefault();if(cfg.sgView){const s=SG.sel;setView('chart');if(s)pick(s)}else{SG.sel=sel;SG.us=1;setView('sig')}}
- else if(c===cfg.hk.favk){e.preventDefault();const s=hkSym();if(s){const on=!fav.includes(s);fav=on?[...fav,s]:fav.filter(x=>x!==s);save();dirty=1;try{SG.h1=SG.h2='';if(cfg.sgView)sgRender()}catch(_){}toast((on?'★ В избранном: ':'Убрана из избранного: ')+s.replace('USDT',''))}}
+ else if(c===cfg.hk.favk){e.preventDefault();const s=hkSym();if(s){const on=!fav.includes(s);fav=on?[...fav,s]:fav.filter(x=>x!==s);save();dirty=1;try{SG.h1=SG.h2='';if(cfg.sgView)sgRender()}catch(_){erq(_)}toast((on?'★ В избранном: ':'Убрана из избранного: ')+s.replace('USDT',''))}}
  else if(c===cfg.hk.ttk){e.preventDefault();const s=hkSym();if(s)tigerSend(s,true)}
  else if(cfg.typeSearch&&e.key.length===1&&/[\p{L}\p{N}]/u.test(e.key))$('q').focus()});
-addEventListener('pointerdown',()=>{try{ac&&ac.resume()}catch(e){}});
+addEventListener('pointerdown',()=>{try{ac&&ac.resume()}catch(e){erq(e)}});
 let orl=null,oHov=null;
 function oiAt(e){const el=e.target.closest&&e.target.closest('#oip .oc');if(!el)return null;const o=Object.values(oc).find(z=>z.el===el);if(!o)return null;const rc=el.querySelector('.oh').getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top,p=o.se.coordinateToPrice(y);if(p==null)return null;return {o,x,y,p,l:o.ch.timeScale().coordinateToLogical(x)}}
 function oiRulDraw(cur){const sv=orl.o.el.querySelector('.oov'),o=orl.o,x1=o.ch.timeScale().logicalToCoordinate(orl.l),y1=o.se.priceToCoordinate(orl.p);if(x1==null||y1==null||!cur){sv.innerHTML='';return}
@@ -64,7 +64,7 @@ addEventListener('mouseup',e=>{if(!rDrag)return;rDrag=false;rl=null;chart.applyO
  if(rl&&e.code===cfg.hk.ruler.replace('Shift+',''))rl=null});addEventListener('blur',()=>rl=null);
 const BOT_NAME='';const WORKER_URL='https://mamkupi.maxim-d6.workers.dev';
 const BOT_ID='9226149047';
-async function botName(){if(BOT_NAME&&BOT_ID)return BOT_NAME;if(cfg.botName&&cfg.botId)return cfg.botName;if(!tgTok())return BOT_NAME||'';try{const r=await(await fetch(`https://api.telegram.org/bot${tgTok()}/getMe`)).json();if(r.ok){cfg.botName=r.result.username;cfg.botId=r.result.id;save();return cfg.botName}}catch(e){}return BOT_NAME||''}
+async function botName(){if(BOT_NAME&&BOT_ID)return BOT_NAME;if(cfg.botName&&cfg.botId)return cfg.botName;if(!tgTok())return BOT_NAME||'';try{const r=await(await fetch(`https://api.telegram.org/bot${tgTok()}/getMe`)).json();if(r.ok){cfg.botName=r.result.username;cfg.botId=r.result.id;save();return cfg.botName}}catch(e){erq(e)}return BOT_NAME||''}
 const botId=()=>BOT_ID||cfg.botId||(tgTok().split(':')[0]||'');
 async function tgCheck(u){if(!tgTok()||!u.hash)return true;try{const e=new TextEncoder(),key=await crypto.subtle.digest('SHA-256',e.encode(tgTok())),k=await crypto.subtle.importKey('raw',key,{name:'HMAC',hash:'SHA-256'},false,['sign']);
  const dc=Object.keys(u).filter(x=>x!=='hash').sort().map(x=>x+'='+u[x]).join('\n'),s=await crypto.subtle.sign('HMAC',k,e.encode(dc)),hx2=[...new Uint8Array(s)].map(b=>b.toString(16).padStart(2,'0')).join('');return hx2===u.hash}catch(e){return true}}

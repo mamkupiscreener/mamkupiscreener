@@ -1,8 +1,8 @@
 // ===== ПРИЗРАК: невидимый трейдер торгует на бумаге по сигналам скринера и сам ведёт сделку
-let GH={pos:[],hist:[]};try{GH=Object.assign(GH,JSON.parse(localStorage.getItem('ghost')||'{}'))}catch(e){}
+let GH={pos:[],hist:[]};try{GH=Object.assign(GH,JSON.parse(localStorage.getItem('ghost')||'{}'))}catch(e){erq(e)}
 // запись в память браузера с защитой от переполнения (лимит ~5 МБ на сайт): если не влезло — урезаем старое и пробуем снова, а не теряем всё молча
 function lsPut(key,obj,shrink){for(let i=0;i<5;i++){try{localStorage.setItem(key,JSON.stringify(obj));return true}catch(e){if(!shrink||!shrink(i))break}}
- if(!lsPut.w){lsPut.w=1;try{toast('⚠ Память браузера переполнена — часть старой истории призраков не сохранилась. Освободить: ⚙ → Перенос настроек.')}catch(e){}}return false}
+ if(!lsPut.w){lsPut.w=1;try{toast('⚠ Память браузера переполнена — часть старой истории призраков не сохранилась. Освободить: ⚙ → Перенос настроек.')}catch(e){erq(e)}}return false}
 const ghSave=()=>{GH.hist=GH.hist.slice(0,3000);if(GH.ah)for(let i=200;i<GH.ah.length;i++)delete GH.ah[i].ev;for(let i=300;i<GH.hist.length;i++)delete GH.hist[i].ev;
  lsPut('ghost',GH,i=>{const n=[2000,1200,700,400,200][i];GH.hist=GH.hist.slice(0,n);if(GH.ah)GH.ah=GH.ah.slice(0,Math.min(GH.ah.length,n));for(let j=100;j<GH.hist.length;j++)delete GH.hist[j].ev;return true})};
 const GHK={imp:'Импульсы',rb:'Роботы',pm:'Пампы',dos:'Досье'};
@@ -15,8 +15,8 @@ const ghP=v=>+(+v).toPrecision(6);
 // объём по статистике: какие сигналы у призрака реально зарабатывают
 const GHAN=(src,dir)=>(GHK[src]||src)+(dir>0?' · лонг':' · шорт');
 // ===== обучение призрака =====
-let GHL={cnt:{},skip:[]};try{GHL=Object.assign(GHL,JSON.parse(localStorage.getItem('ghL')||'{}'))}catch(e){}
-const ghLSave=()=>{try{localStorage.setItem('ghL',JSON.stringify(GHL))}catch(e){}};
+let GHL={cnt:{},skip:[]};try{GHL=Object.assign(GHL,JSON.parse(localStorage.getItem('ghL')||'{}'))}catch(e){erq(e)}
+const ghLSave=()=>{try{localStorage.setItem('ghL',JSON.stringify(GHL))}catch(e){erq(e)}};
 const GHSS=[[0,7,'Азия'],[7,13,'Европа'],[13,21,'США'],[21,24,'ночь']];
 function ghSess(t){const h=new Date(t).getUTCHours();return GHSS.find(x=>h>=x[0]&&h<x[1])[2]}
 function ghSt(L){const w=L.filter(x=>x.r>0),gw=w.reduce((a,x)=>a+x.r,0),gl=-L.filter(x=>x.r<=0).reduce((a,x)=>a+x.r,0);return {n:L.length,pf:gl?gw/gl:(gw>0?9:0),avg:L.length?(gw-gl)/L.length:0,wr:L.length?w.length/L.length*100:0}}
@@ -47,7 +47,7 @@ function ghAdapt(src,dir,s){if(cfg.ghAdapt===false||!ghSmart())return {k:1,txt:'
  else txt=`По «${GHAN(src,dir)}» пока мало сделок (${L.length} из 5) — объём по статистике не меняю`;
  const C=GH.hist.filter(x=>x.s===s).slice(0,3);if(C.length===3&&C.every(x=>x.r<=0)&&Date.now()-C[0].t1<6*36e5){k*=.6;txt+=`; на ${s.replace('USDT','')} 3 убытка подряд → ещё ×0.6`}
  return {k:Math.max(.3,Math.min(1.8,k)),txt}}
-function ghOpen(src,s,dir,why,conf,ex){if(cfg.ghOff)return;try{gtOpen(src,s,dir,why,conf)}catch(e){}const d=D[s];if(!d||!d.p)return;{const k=gtKey(src,dir,s),o=GTA.B[k];if(cfg.gtFlt!==false&&o&&o.n>=40&&o.s/o.n<=-.05&&GTF[k]%5!==0)return}const now=Date.now();if(GH.pos.some(p=>p.s===s&&p.src===src))return;if(GH.pos.length>=30)return;
+function ghOpen(src,s,dir,why,conf,ex){if(cfg.ghOff)return;try{gtOpen(src,s,dir,why,conf)}catch(e){erq(e)}const d=D[s];if(!d||!d.p)return;{const k=gtKey(src,dir,s),o=GTA.B[k];if(cfg.gtFlt!==false&&o&&o.n>=40&&o.s/o.n<=-.05&&GTF[k]%5!==0)return}const now=Date.now();if(GH.pos.some(p=>p.s===s&&p.src===src))return;if(GH.pos.length>=30)return;
  conf=Math.max(5,Math.min(99,Math.round(conf??55)));
  // обучение: сигнал, который стабильно сливает (в целом или в эту сессию), не берём — только каждый 4-й как разведку малым объёмом
  const bl=ghBlock(src,dir);let scout=0;if(bl.block){const K=GHL.cnt[bl.key]=(GHL.cnt[bl.key]||0)+1;if(K%4!==1){GHL.skip.unshift({t:now,s,src,dir,why:String(why||'').slice(0,80),txt:bl.txt});GHL.skip.length=Math.min(GHL.skip.length,80);ghLSave();if(cfg.ghView)ghRender();return}scout=1}
@@ -89,7 +89,7 @@ function ghTick(){const now=Date.now();let ch=0;
   // 5) время: нет движения — выйти; совсем долго — закрыть
   if(age>=p.tm&&p.pk<p.sl*.4){ghClose(p,d,'время',`за ${p.tm} мин цена так и не пошла (максимум +${p.pk.toFixed(2)}%)`);ch=1;continue}
   if(age>=p.tm*3){ghClose(p,d,'время',`позиция открыта ${Math.round(age)} мин — закрываю`);ch=1;continue}}
- if(ch){GH.pos=GH.pos.filter(p=>!p.done);ghSave();if(cfg.ghView)ghRender();try{if(ghSel)marks()}catch(e){}}else if(cfg.ghView&&GH.pos.length)ghRender()}
+ if(ch){GH.pos=GH.pos.filter(p=>!p.done);ghSave();if(cfg.ghView)ghRender();try{if(ghSel)marks()}catch(e){erq(e)}}else if(cfg.ghView&&GH.pos.length)ghRender()}
 function ghStat(list){const n=list.length;if(!n)return {n:0,sum:0,win:0};const sum=list.reduce((a,x)=>a+x.r,0);return {n,sum,win:list.filter(x=>x.r>0).length/n*100,avg:sum/n}}
 function ghShow(v){cfg.ghView=v;$('ghv').hidden=!v;if(v)ghRender(1);vSync()}
 function ghFind(id){const x=GH.pos.find(p=>p.id===id)||GH.hist.find(x=>x.id===id);if(x)return x;
@@ -99,7 +99,7 @@ function ghFind(id){const x=GH.pos.find(p=>p.id===id)||GH.hist.find(x=>x.id===id
 // маркеры на графике выбранной сделки
 let ghPL=[];
 let ghRays=[];
-function ghMarks(out){ghPL.forEach(l=>{try{cs.removePriceLine(l)}catch(e){}});ghPL=[];ghRays=[];try{whMarks()}catch(e){}const x=ghSel&&ghFind(ghSel);if(!x||x.s!==sel)return;
+function ghMarks(out){ghPL.forEach(l=>{try{cs.removePriceLine(l)}catch(e){erq(e)}});ghPL=[];ghRays=[];try{whMarks()}catch(e){erq(e)}const x=ghSel&&ghFind(ghSel);if(!x||x.s!==sel)return;
  const ev=x.ev||[];for(const e of ev){const c=e.k==='in'?'#e7b84a':e.k==='out'?((x.r??0)>=0?'#4fd18b':'#f0616d'):'#8d877b';out.push({time:bk(e.t),position:e.k==='in'?(x.dir>0?'belowBar':'aboveBar'):(x.dir>0?'aboveBar':'belowBar'),color:c,shape:e.k==='in'?(x.dir>0?'arrowUp':'arrowDown'):e.k==='out'?'circle':'square',size:e.k==='in'||e.k==='out'?1.2:.7,text:e.k==='in'?`👻 вход ${x.dir>0?'лонг':'шорт'}`:e.k==='out'?`выход ${x.r>=0?'+':''}${x.r.toFixed(2)}%`:e.k==='be'?'безубыток':e.k==='tr'?'трейлинг':e.k==='ext'?'тейк дальше':e.k==='part'?`✂ ${Math.round((e.fr||0)*100)}%`:''})}
- const open=!x.p1,L=(p,c,t,dash,t0,t1)=>{ghPL.push(cs.createPriceLine({price:p,color:c,lineVisible:false,axisLabelVisible:true,title:''}));ghRays.push({p,c,dash,t0,t1,lab:t})};try{L(x.p0,'#e7b84a','👻 вход',0,x.t,open?0:x.t1);if(open){L(x.p0*(1+x.tp/100*x.dir),'#4fd18b','тейк',1,x.t,0);L(x.p0*(1+x.stop/100*x.dir),'#f0616d','стоп',1,x.t,0)}else L(x.p1,x.r>=0?'#4fd18b':'#f0616d','выход',1,x.t,x.t1)}catch(e){}}
-function ghGo(id){const x=ghFind(id);if(!x||!D[x.s])return;ghSel=id;setView('chart');if(sel!==x.s)pick(x.s);[200,900,2000].forEach(ms=>setTimeout(()=>{try{marks()}catch(e){}},ms));toast('👻 Сделка призрака на графике: жёлтая стрелка — вход, кружок — выход, квадратики — что он делал по ходу. Подробности — во вкладке «Призрак».',x.s,7000)}
+ const open=!x.p1,L=(p,c,t,dash,t0,t1)=>{ghPL.push(cs.createPriceLine({price:p,color:c,lineVisible:false,axisLabelVisible:true,title:''}));ghRays.push({p,c,dash,t0,t1,lab:t})};try{L(x.p0,'#e7b84a','👻 вход',0,x.t,open?0:x.t1);if(open){L(x.p0*(1+x.tp/100*x.dir),'#4fd18b','тейк',1,x.t,0);L(x.p0*(1+x.stop/100*x.dir),'#f0616d','стоп',1,x.t,0)}else L(x.p1,x.r>=0?'#4fd18b':'#f0616d','выход',1,x.t,x.t1)}catch(e){erq(e)}}
+function ghGo(id){const x=ghFind(id);if(!x||!D[x.s])return;ghSel=id;setView('chart');if(sel!==x.s)pick(x.s);[200,900,2000].forEach(ms=>setTimeout(()=>{try{marks()}catch(e){erq(e)}},ms));toast('👻 Сделка призрака на графике: жёлтая стрелка — вход, кружок — выход, квадратики — что он делал по ходу. Подробности — во вкладке «Призрак».',x.s,7000)}

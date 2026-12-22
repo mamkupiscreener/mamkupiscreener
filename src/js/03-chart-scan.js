@@ -6,7 +6,7 @@ if(cfg.skin==='light'&&cfg.col.g==='#059669')cfg.col.g='#047857'}   // «Мин�
 function wmRgba(c,a){c=String(c||'').trim();let r,g,b;const m=c.match(/^rgba?\(([^)]+)\)/i);if(m){[r,g,b]=m[1].split(',').map(x=>parseFloat(x))}else{c=c.replace('#','');if(c.length===3)c=c.split('').map(x=>x+x).join('');const n=parseInt(c.slice(0,6),16);if(isNaN(n))return 'rgba(128,128,128,'+a+')';r=n>>16&255;g=n>>8&255;b=n&255}return 'rgba('+r+','+g+','+b+','+a+')'}
 var WMW=0;/* ---- сколько процентов от текущей цены до уровня под курсором — рядом с ярлыком перекрестия на шкале: «до плотности 0.84%» видно без линейки */
 function xhPctShow(p){let E=$('xhp');const C=$('chart');if(!C)return;if(!E){E=document.createElement('div');E.id='xhp';C.appendChild(E)}const d=D[sel],hide=()=>{E.style.display='none'};
- if(cfg.xhPct===false||!p||!p.point||!d||!d.p||document.body.classList.contains('nochart'))return hide();let pr=null,psw=0;try{pr=cs.coordinateToPrice(p.point.y);psw=chart.priceScale('right').width()}catch(e){}if(pr==null||!psw)return hide();
+ if(cfg.xhPct===false||!p||!p.point||!d||!d.p||document.body.classList.contains('nochart'))return hide();let pr=null,psw=0;try{pr=cs.coordinateToPrice(p.point.y);psw=chart.priceScale('right').width()}catch(e){erq(e)}if(pr==null||!psw)return hide();
  const v=(pr/d.p-1)*100;if(Math.abs(v)<.005)return hide();E.textContent=(v>0?'+':'')+(Math.abs(v)<10?v.toFixed(2):v.toFixed(1))+'%';E.className=v>0?'up':'dn';E.style.display='block';
  E.style.left=Math.round(C.clientWidth-psw-E.offsetWidth)+'px';E.style.top=Math.round(p.point.y-E.offsetHeight/2)+'px'}
 /* ---- таймер до закрытия свечи (как в TradingView): под ярлыком последней цены на шкале. Часы — по времени событий Binance, а не по часам компьютера */
@@ -14,7 +14,7 @@ let cdOff=null;
 function cdFmt(ms){const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=v=>String(v).padStart(2,'0');return h?`${h}:${p(m)}:${p(x)}`:`${p(m)}:${p(x)}`}
 function cdTick(){let E=$('cdn');const C=$('chart');if(!C)return;if(!E){E=document.createElement('div');E.id='cdn';C.appendChild(E)}
  const sec=TSEC[tf],d=D[sel];if(cfg.cdOn===false||document.hidden||document.body.classList.contains('nochart')||!sec||sec<60||!d||!d.p||typeof cs==='undefined'||!cs||typeof chart==='undefined'||!chart){E.style.display='none';return}
- let y=null,psw=0;try{y=cs.priceToCoordinate(d.p);psw=chart.priceScale('right').width()}catch(e){}const H=C.clientHeight;if(y==null||!psw||y<8||y>H-40){E.style.display='none';return}
+ let y=null,psw=0;try{y=cs.priceToCoordinate(d.p);psw=chart.priceScale('right').width()}catch(e){erq(e)}const H=C.clientHeight;if(y==null||!psw||y<8||y>H-40){E.style.display='none';return}
  const now=Date.now()+(cdOff||0),ms=sec*1000,t0=Math.floor(now/ms)*ms,left=t0+ms-now,b=typeof bars!=='undefined'&&bars?bars[t0/1000-off()]:null,up=b?d.p>=b[0]:true;
  E.textContent=cdFmt(left);E.style.display='block';E.style.background=up?cfg.col.g:cfg.col.r;E.classList.toggle('cdsoon',left<1e4);
  /* слева вплотную к ярлыку цены — [02:55][100.00]: так он не закрывает ярлыки уровней на шкале */
@@ -24,12 +24,12 @@ setInterval(cdTick,1000);
    Теперь каждый кадр — только координата (без пересчёта текста и размеров), и только пока таймер показан */
 (function cdFollow(){try{const E=$('cdn'),C=$('chart'),d=D[sel];if(E&&C&&E.style.display==='block'&&d&&d.p&&cs&&chart){const y=cs.priceToCoordinate(d.p),psw=chart.priceScale('right').width(),H=C.clientHeight;
  if(y==null||y<8||y>H-40)E.style.display='none';else{const t=Math.round(y-(E._h||16)/2)+'px',l=Math.round(C.clientWidth-psw-(E._w||40))+'px';if(E.style.top!==t)E.style.top=t;if(E.style.left!==l)E.style.left=l}}
- else if(E&&C&&E.style.display==='none'&&cfg.cdOn!==false&&d&&d.p&&cs&&TSEC[tf]>=60&&!document.body.classList.contains('nochart')){const y=cs.priceToCoordinate(d.p);if(y!=null&&y>=8&&y<=C.clientHeight-40&&E.textContent)cdTick()}}catch(e){}requestAnimationFrame(cdFollow)})();
-function wmApply(force){if(typeof chart==='undefined'||!chart)return;const el=$('chart'),w=(el&&el.clientWidth)||900;if(!force&&Math.abs(w-WMW)<30)return;WMW=w;let t='';try{t=getComputedStyle(document.body).getPropertyValue('--t').trim()}catch(e){}t=t||cfg.col.t||'#d9dce3';const fs=Math.round(Math.max(20,Math.min(96,w/13)));
+ else if(E&&C&&E.style.display==='none'&&cfg.cdOn!==false&&d&&d.p&&cs&&TSEC[tf]>=60&&!document.body.classList.contains('nochart')){const y=cs.priceToCoordinate(d.p);if(y!=null&&y>=8&&y<=C.clientHeight-40&&E.textContent)cdTick()}}catch(e){erq(e)}requestAnimationFrame(cdFollow)})();
+function wmApply(force){if(typeof chart==='undefined'||!chart)return;const el=$('chart'),w=(el&&el.clientWidth)||900;if(!force&&Math.abs(w-WMW)<30)return;WMW=w;let t='';try{t=getComputedStyle(document.body).getPropertyValue('--t').trim()}catch(e){erq(e)}t=t||cfg.col.t||'#d9dce3';const fs=Math.round(Math.max(20,Math.min(96,w/13)));
  chart.applyOptions({watermark:{visible:cfg.wmOn!==false,text:'mamkupiscreener',color:wmRgba(t,(cfg.wmOp||5)/100),fontSize:fs,fontFamily:(FF[cfg.ff]||FF.inter||[0,'sans-serif'])[1],fontStyle:'700',horzAlign:'center',vertAlign:'center'}})}
-{const el=$('chart');if(el)try{new ResizeObserver(()=>{try{wmApply()}catch(e){}}).observe(el)}catch(e){}}
+{const el=$('chart');if(el)try{new ResizeObserver(()=>{try{wmApply()}catch(e){erq(e)}}).observe(el)}catch(e){erq(e)}}
 function theme(){const c=cfg.col,xl=k=>({color:c.xh,style:cfg.xs,labelBackgroundColor:c.xh}),BG=bgApply(),o=f=>({layout:{background:{color:BG||document.body.classList.contains('sk-glass')?'rgba(0,0,0,0)':c.cb},textColor:c.m,fontSize:f,fontFamily:FF[cfg.ff][1]},grid:{vertLines:{visible:cfg.gv,color:c.gr,style:cfg.gs},horzLines:{visible:cfg.gh,color:c.gr,style:cfg.gs}},rightPriceScale:{borderColor:c.l},timeScale:{borderColor:c.l,rightOffset:cfg.rOff},crosshair:{mode:0,vertLine:xl(),horzLine:xl()}});
- chart.applyOptions(o(cfg.cfs));try{wmApply(1)}catch(e){}cs.applyOptions({upColor:c.cu,downColor:c.cdn,wickUpColor:c.cu,wickDownColor:c.cdn});
+ chart.applyOptions(o(cfg.cfs));try{wmApply(1)}catch(e){erq(e)}cs.applyOptions({upColor:c.cu,downColor:c.cdn,wickUpColor:c.cu,wickDownColor:c.cdn});
  for(const k in oc){oc[k].ch.applyOptions(o(cfg.ofs));if(BG&&!cfg.bgOi)oc[k].ch.applyOptions({layout:{background:{color:c.cb}}});oc[k].se.applyOptions(oc[k].cd?{upColor:c.cu,downColor:c.cdn,wickUpColor:c.cu,wickDownColor:c.cdn}:{color:c.oil})}}
 const SNDS={beep:'Бип',double:'Двойной',chime:'Колокольчик',bell:'Колокол',coin:'Монетка',alarm:'Сирена',drop:'Падение',rise:'Подъём',sonar:'Сонар',click:'Щелчок',pluck:'Струна',none:'Без звука'};
 function aC(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();return ac}
@@ -47,10 +47,10 @@ function sfx(name,force){if(!name||name==='none'||(!cfg.snd&&!force)||(!force&&w
   else if(name==='sonar'){tn(t,520,.9,'sine',v);L=.9}
   else if(name==='click')tn(t,2200,.03,'square',v*.4);
   else if(name==='pluck'){tn(t,440,.5,'triangle',v);tn(t,880,.2,'sine',v*.3);L=.5}
-  t+=L+.08}}catch(e){}}
-function say(txt){if(!cfg.voice||!cfg.snd||!window.speechSynthesis||weakNow())return;try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.volume=Math.min(1,cfg.vol*1.5+.2);speechSynthesis.speak(u)}catch(e){}}
+  t+=L+.08}}catch(e){erq(e)}}
+function say(txt){if(!cfg.voice||!cfg.snd||!window.speechSynthesis||weakNow())return;try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.volume=Math.min(1,cfg.vol*1.5+.2);speechSynthesis.speak(u)}catch(e){erq(e)}}
 function beep(n=1,f=880){if(!cfg.snd)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const v=Math.max(cfg.vol,.01);
- for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.22;o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.start(t);o.stop(t+.2)}}catch(e){}}
+ for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.22;o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.start(t);o.stop(t+.2)}}catch(e){erq(e)}}
 function openImp(s){if(cfg.ruView){setView('chart');pick(s);return}if(s&&!D[s]){const m=/^([A-Z0-9]+)USD_?(PERP|\d{6})?$/.exec(s);if(m&&D[m[1]+'USDT'])s=m[1]+'USDT'}if(cfg.sgView||cfg.dosView||cfg.ghView||cfg.ocView||cfg.spxView||cfg.pmView||cfg.rbView||cfg.arView||cfg.dmOn2||cfg.abView||cfg.wbView||cfg.mgOn)setView('chart');pick(s);if(cfg.tt)tigerSend(s)}
 // одна и та же ошибка (биржа недоступна, терминал не подключён…) — не чаще раза в 30 с, даже если прошлую уже закрыли
 // «Только сильные»: сигнал сильный, если лучший призрак за 30 дней считает такие сигналы хорошими (✅).
@@ -59,8 +59,8 @@ let weakT=0;function sigStrong(gh){if(!gh||!gh.src)return true;try{const g=ghVer
 function weakNow(){return Date.now()-weakT<150}
 const TSE={};/* монеты без алертов (просьба 14.12: NEAR весь день спамил) — всплывашки, звук и Telegram по ним молчат; список уходит на сервер 24/7 */
 const cmList=()=>Array.isArray(cfg.coinMute)?cfg.coinMute:[];const cmMuted=s=>!!s&&cmList().includes(/USDT$/.test(s)?s:s+'USDT');
-function cmSym(t,kb){try{const m=JSON.stringify(kb||{}).match(/#([A-Z0-9]+USDT)\b/);if(m)return m[1]}catch(e){}const m=/<code>([A-Z0-9]{2,15})<\/code>/.exec(String(t||''));return m?(/USDT$/.test(m[1])?m[1]:m[1]+'USDT'):''}
-function cmSync(){if(!(WORKER_URL&&cfg.auth))return;try{fetch(WORKER_URL+'/cmute',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth:cfg.auth,cm:cmList()})}).catch(()=>{})}catch(e){}}
+function cmSym(t,kb){try{const m=JSON.stringify(kb||{}).match(/#([A-Z0-9]+USDT)\b/);if(m)return m[1]}catch(e){erq(e)}const m=/<code>([A-Z0-9]{2,15})<\/code>/.exec(String(t||''));return m?(/USDT$/.test(m[1])?m[1]:m[1]+'USDT'):''}
+function cmSync(){if(!(WORKER_URL&&cfg.auth))return;try{fetch(WORKER_URL+'/cmute',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth:cfg.auth,cm:cmList()})}).catch(()=>{})}catch(e){erq(e)}}
 function toast(t,s,ms,gh){if(s&&cmMuted(s)){weakT=Date.now();return}if(s&&MUTE_S&&MUTE_S.s===s&&Date.now()-MUTE_S.t<600){weakT=Date.now();return}if(gh&&cfg.strong&&!sigStrong(Object.assign({s},gh))){weakT=Date.now();return}if(!s){const T=$('toasts');for(const o of T.children)if(o.textContent===t){clearTimeout(o._t);o._t=setTimeout(()=>o.remove(),ms||3500);return}
  if(/ошибк|не подключ|недоступ|не удалось|не отвеча|error|failed|лимит|бан |ban/i.test(t)){const n=Date.now();if(TSE[t]&&n-TSE[t]<30000)return;TSE[t]=n}while(T.children.length>=3)T.firstChild.remove();const e=document.createElement('div');e.className='ts';e.textContent=t;e.title='Клик — закрыть';e.onclick=()=>e.remove();T.appendChild(e);e._t=setTimeout(()=>e.remove(),ms||3500);return}
  const C2=$('ctoasts'),d=D[s],e=document.createElement('div'),kind=/^🔔/.test(t)?'al':/Дамп|❄/.test(t)?'dn':/Памп|🔥/.test(t)?'up':'in';e.className='ct '+kind;e._t0=Date.now();e.dataset.s=s;
@@ -71,7 +71,7 @@ function chkAl(d,o){let hit=0;cfg.al=cfg.al.filter(a=>{if(a.s!==d.s)return true;
 function addAl(s,p){const c=D[s]?D[s].p:p;cfg.al.push({s,p,dir:p>c?'up':'dn'});save();lines();toast('Алерт '+s.replace('USDT','')+' на '+p.toFixed(dp(c)))}
 function upd(x){if(!x.s.endsWith('USDT')||x.s.includes('_'))return;
  const d=D[x.s]||(D[x.s]={s:x.s}),o=d.p;d.ch=+x.P;d.vol=+x.q;d.n=+x.n;d.p=+x.c;dirty=1;if(o!=null&&cfg.al.length)chkAl(d,o);
- const n=Date.now(),hs=d.h||(d.h=[]);{const nh=d.nh||(d.nh=[]);if(!nh.length||n-nh[nh.length-1][0]>=2000){nh.push([n,d.n]);while(nh.length>2&&nh[1][0]<=n-60000)nh.shift();const a0=nh[0],dt=(n-a0[0])/1000;if(dt>=30){const avg=d.n/86400;d.tpsN=Math.max(0,(d.n-a0[1])/dt+avg);d.tps=avg>0?d.tpsN/avg:null}}}if(!hs.length||n-hs[hs.length-1][0]>=4000){hs.push([n,d.p]);while(hs[0][0]<n-20*6e4)hs.shift();try{pmFastChk(d,n)}catch(e){}}if(cfg.scOn&&hs.length)scan(d,n)}
+ const n=Date.now(),hs=d.h||(d.h=[]);{const nh=d.nh||(d.nh=[]);if(!nh.length||n-nh[nh.length-1][0]>=2000){nh.push([n,d.n]);while(nh.length>2&&nh[1][0]<=n-60000)nh.shift();const a0=nh[0],dt=(n-a0[0])/1000;if(dt>=30){const avg=d.n/86400;d.tpsN=Math.max(0,(d.n-a0[1])/dt+avg);d.tps=avg>0?d.tpsN/avg:null}}}if(!hs.length||n-hs[hs.length-1][0]>=4000){hs.push([n,d.p]);while(hs[0][0]<n-20*6e4)hs.shift();try{pmFastChk(d,n)}catch(e){erq(e)}}if(cfg.scOn&&hs.length)scan(d,n)}
 const okS=d=>d.vol>=(isEq(d.s)?cfg.mvs:cfg.mvc)*1e6&&!cfg.bl.includes(d.s)&&!(cfg.dHide&&dimmed(d))&&(isEq(d.s)?cfg.showS:cfg.showC);
 const dimmed=d=>!(d.hot>Date.now())&&((cfg.dnOn&&d.natr!=null&&d.natr<cfg.dnN)||(cfg.dmOn&&d.ch!=null&&Math.abs(d.ch)<cfg.dmV));
 function scan(d,n){if(!okS(d))return;let th=cfg.scP;if(d.hot>n){if(d.hlv!=='imp'||cfg.pdP<=cfg.scP)return;th=cfg.pdP}const w=cfg.scW*6e4,hs=d.h;if(hs[0][0]>n-w*.7)return;let mn=d.p,mx=d.p;
@@ -81,4 +81,4 @@ function scan(d,n){if(!okS(d))return;let th=cfg.scP;if(d.hot>n){if(d.hlv!=='imp'
  fireImp(d,hit,hit>0?up:dn,n)}
 let tgErr='';
 const tgTok=()=>String(cfg.tgT||'').replace(/\s+/g,'').replace(/^bot/i,''),tgChat=()=>String(cfg.tgC||'').replace(/\s+/g,'');
-function sysN(title,body,s){if(!('Notification'in window)||Notification.permission!=='granted')return;try{const n=new Notification(title,{body,icon:'favicon.png',tag:s||title});n.onclick=()=>{window.focus();if(s)openImp(s);n.close()}}catch(e){}}
+function sysN(title,body,s){if(!('Notification'in window)||Notification.permission!=='granted')return;try{const n=new Notification(title,{body,icon:'favicon.png',tag:s||title});n.onclick=()=>{window.focus();if(s)openImp(s);n.close()}}catch(e){erq(e)}}

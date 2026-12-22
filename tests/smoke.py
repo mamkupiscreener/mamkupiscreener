@@ -472,6 +472,13 @@ CASES = [
         window._gv=ghVerdict;ghVerdict=()=>({v:-1,t:'x'});toast('слабый',D.SOLUSDT?'SOLUSDT':null,1000,{src:'imp',dir:1});shown=T.children.length;ghVerdict=window._gv;cfg.strong=false;feedToggle(false);
         return (n1>=1&&shown===0)||('строк '+n1+', слабый показан '+shown)})()"""),
     ('Режим для новичков прячет вкладки', """(()=>{cfg.easy=true;easyApply();const b=document.querySelector('#views [data-v=dmap]'),r=document.querySelector('#rail [data-rv=dmap]'),hid=(!b||getComputedStyle(b).display==='none')&&(!r||getComputedStyle(r).display==='none'),ch=getComputedStyle(document.querySelector('#views [data-v=chart]')).display!=='none';cfg.easy=false;easyApply();return (hid&&ch)||('dmap скрыт '+hid+', график виден '+ch)})()"""),
+    ('Простой вид: главный экран короткий, возврат кнопкой', """(async()=>{const s='SOLUSDT';for(const k of ['pd','lc','wh','imp'])ARC.unshift({t:Date.now(),k,s,txt:'тест +5%',dir:1});cfg.easy=false;easyApply();setView('sig');sgRender();
+        const vis=k=>{const e=document.querySelector('#sgv .sgcol[data-col='+k+']');return !!e&&e.getClientRects().length>0},all0=vis('rb')&&vis('wh');document.querySelector('#sgv [data-easy]').click();await new Promise(r=>setTimeout(r,100));
+        const ez=cfg.easy&&vis('run')&&!vis('rb')&&!vis('wh')&&/На что посмотреть/.test($('sgm').textContent)&&!!document.querySelector('#sgv .sgtc');document.querySelector('#sgv [data-easy]').click();await new Promise(r=>setTimeout(r,100));
+        const back=!cfg.easy&&vis('rb')&&vis('wh');ARC.splice(0,4);setView('chart');return (all0&&ez&&back)||JSON.stringify({all0,ez,back})})()"""),
+    ('Простой вид на телефоне прячет лишние разделы', "PHONE_EASY"),
+    ('Журнал ошибок: код — да, сеть — нет', """(()=>{const m0=erq.m,q0=erq.q;erq.m=null;erq.q=null;for(let i=0;i<30;i++)try{null.x}catch(e){erq(e)}erq(new TypeError('Failed to fetch'));erq(new Error('HTTP 429'));erq(null);const L=erqTx();erq.m=m0;erq.q=q0;
+        return (L.length===2&&/×20/.test(L.join())&&/×10/.test(L.join()))||JSON.stringify(L)})()"""),
     ('Список: нижние строки обновляются после прокрутки', """(()=>{const L=$('list');const s=vis[vis.length-1];D[s].p*=1.37;D[s].ch=(D[s].ch||0)+0.01;render();
         L.scrollTop=L.scrollHeight;L._st=L.scrollTop;render();const tr=RW[s],ok=tr&&tr.isConnected&&tr._h&&tr._h.includes(ghP?'':'');L.scrollTop=0;L._st=0;render();return ok||'после прокрутки строки нет'})()"""),
     ('Пыль китов не считается', """(()=>{const src=whPoll.toString();return src.includes('positionValue)<1e4')||'фильтр пыли пропал'})()"""),
@@ -507,6 +514,10 @@ async def main():
             for name, js in CASES:
                 if js is None:
                     r = await whale_tip(pg)
+                elif js == 'PHONE_EASY':
+                    await pg.set_viewport_size({'width': 390, 'height': 844})
+                    r = await pg.evaluate("""(()=>{const see=v=>{const e=document.querySelector('#rail .rit[data-rv='+v+']');return !!e&&e.getClientRects().length>0};cfg.easy=true;easyApply();const a=['dmap','robots','arb','dos','chain'].filter(see),no=['sig','chart','archive'].filter(v=>!see(v)),ok=!no.length;cfg.easy=false;easyApply();return (!a.length&&ok&&see('robots'))||'видны: '+a.join()+' нет: '+no.join()+' роботы '+see('robots')})()""")
+                    await pg.set_viewport_size({'width': 1600, 'height': 900})
                 elif callable(js):
                     try: r = await js(pg)
                     except Exception as e: r = str(e).split('\n')[0]

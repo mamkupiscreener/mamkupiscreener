@@ -15,6 +15,7 @@ function hlRows(){const n=Date.now(),R=[],ago=t=>{const s=Math.round((n-t)/1000)
  row('Заводы и выводы (Etherscan)',!cfg.esKey?'off':ocErr.cex?'bad':ESNO.size?'warn':'ok',!cfg.esKey?'ключ не вставлен':ocErr.cex?ocErr.cex:ESNO.size?'без платного ключа пропускаю: '+[...ESNO].join(', '):'в норме');
  {const ok=TGL.find(x=>x.ok),bad=TGL.find(x=>!x.ok&&/ошиб|error|HTTP|сеть|Failed|fetch|Telegram|timeout|не удалось/i.test(x.why||''));const on=cfg.tgOn||cfg.auth;row('Telegram',!on?'off':bad&&(!ok||bad.t>ok.t)?'bad':ok?'ok':'warn',!on?'отправка выключена':bad&&(!ok||bad.t>ok.t)?'не дошло: '+(bad.why||'ошибка'):ok?'последнее сообщение '+ago(ok.t):'ещё ничего не отправлял')}
  row('Сервер 24/7',!WORKER_URL||cfg.lstOn===false?'off':age(HLT.srv,18e4,6e5),!WORKER_URL?'не настроен':cfg.lstOn===false?'проверяется через листинги — они выключены':HLT.srv?'ответил '+ago(HLT.srv):'не отвечает');
+ {const L=erqTx(),un=[...(erq.m||new Map()).values()].some(o=>o.un&&n-o.t<6e5);row('Ошибки в коде',un?'warn':L.length?'off':'ok',L.length?`видов: ${L.length} — список ниже, его можно скопировать и прислать разработчику`:'нет')}
  row('Эта вкладка',mkLead?'ok':'warn',mkLead?'шлёт алерты и звук':'открыта ещё одна вкладка скринера — алерты шлёт она');
  return R}
 function hlWorst(R){const o={bad:3,warn:2,ok:1,off:0,wait:0};let w='ok';for(const r of R)if(o[r[1]]>o[w])w=r[1];return w}
@@ -22,8 +23,9 @@ function hlWorst(R){const o={bad:3,warn:2,ok:1,off:0,wait:0};let w='ok';for(cons
  const ins=()=>{const w=$('laywrap');if(w&&!B.isConnected)w.parentNode.insertBefore(B,w);if(!P.isConnected)document.body.appendChild(P)};
  const upd=()=>{ins();const R=hlRows(),w=hlWorst(R);B.dataset.st=w;B.title='Здоровье скринера: '+(w==='ok'?'всё работает':w==='warn'?'есть замечания':'что-то не работает')+' — нажмите, чтобы посмотреть';
   if(!P.hidden){const r=B.getBoundingClientRect();P.style.top=(r.bottom+6)+'px';P.style.left=Math.max(8,Math.min(innerWidth-430,r.right-420))+'px';
-   const h=`<div class="hlh"><b>Здоровье скринера</b><span class="mut">обновляется само</span></div>`+R.map(([n,s,t])=>`<div class="hlr ${s}"><i></i><span>${hx(n)}</span><small>${hx(t)}</small></div>`).join('');if(P._h!==h){P._h=h;P.innerHTML=h}}
+   const h=`<div class="hlh"><b>Здоровье скринера</b><span class="mut">обновляется само</span></div>`+R.map(([n,s,t])=>`<div class="hlr ${s}"><i></i><span>${hx(n)}</span><small>${hx(t)}</small></div>`).join('')+(()=>{const L=erqTx();return L.length?`<div class="hler">${L.slice(0,6).map(x=>`<div>${hx(x)}</div>`).join('')}<button type="button" class="btn" data-erqc="1">Скопировать список</button></div>`:''})();if(P._h!==h){P._h=h;P.innerHTML=h}}
   // свечи или цены молчат больше минуты при открытом скринере — переподключаемся и говорим об этом
-  const n=Date.now();if(!document.hidden&&!document.body.classList.contains('nochart')&&HLT.kl&&n-HLT.kl>6e4&&kw&&n-(HLT.klfix||0)>12e4){HLT.klfix=n;try{kw.close()}catch(e){}toast('Поток свечей молчал больше минуты — переподключаюсь')}};
+  const n=Date.now();if(!document.hidden&&!document.body.classList.contains('nochart')&&HLT.kl&&n-HLT.kl>6e4&&kw&&n-(HLT.klfix||0)>12e4){HLT.klfix=n;try{kw.close()}catch(e){erq(e)}toast('Поток свечей молчал больше минуты — переподключаюсь')}};
  B.onclick=e=>{e.stopPropagation();P.hidden=!P.hidden;P._h='';upd()};document.addEventListener('click',e=>{if(!P.hidden&&!e.target.closest('#hlp,#hlb'))P.hidden=true});
+ P.addEventListener('click',e=>{if(e.target.closest('[data-erqc]'))navigator.clipboard.writeText('mamkupiscreener '+APPV+'\n'+navigator.userAgent+'\n'+erqTx().join('\n')).then(()=>toast('Список ошибок скопирован'),()=>toast('Не удалось скопировать'))});
  setTimeout(upd,1500);setInterval(()=>{if(!document.hidden)upd()},2000)}

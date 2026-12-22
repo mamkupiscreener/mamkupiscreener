@@ -39,13 +39,13 @@ setInterval(()=>{if(lqmOn()&&!document.hidden&&!document.body.classList.contains
 // ===== СВЕРКА КАРТЫ С РЕАЛЬНЫМИ ЛИКВИДАЦИЯМИ: цена прошла крупный кластер — были ли в эту минуту настоящие ликвидации этой стороны на Binance.
 // На графике у уровня — «✓ выбило $X» или «✗ пусто» (10 минут), в подсказке — сколько раз карта попала (копится по всем монетам).
 LQM.rl=[];LQM.chk=[];LQM.mk=[];
-let LQACC={n:0,w:0};try{LQACC=Object.assign(LQACC,JSON.parse(localStorage.getItem('lqmAcc')||'{}'))}catch(e){}
+let LQACC={n:0,w:0};try{LQACC=Object.assign(LQACC,JSON.parse(localStorage.getItem('lqmAcc')||'{}'))}catch(e){erq(e)}
 function lqmLiq(s,side,usd,t){if(s!==LQM.s)return;LQM.rl.push([t||Date.now(),side,usd,s]);const lim=Date.now()-6e5;while(LQM.rl.length&&LQM.rl[0][0]<lim)LQM.rl.shift()}
 function lqmTick(){if(!lqmOn()||!LQM.st||LQM.s!==sel||!D[sel]||!D[sel].p)return;const p=D[sel].p,pp=LQM.pp,now=Date.now();LQM.pp=p;
  if(pp&&pp!==p&&LQM.s===sel){let mx=0;for(const M of [LQM.L,LQM.S])for(const u of M.values())if(u>mx)mx=u;const lo=Math.min(p,pp),hi=Math.max(p,pp);
   for(const [M,sd] of [[LQM.L,1],[LQM.S,-1]]){if(sd>0?p>pp:p<pp)continue;for(const [q,u] of [...M]){const lp=q*LQM.st;if(lp<lo||lp>hi)continue;M.delete(q);LQM.key='';if(u>=Math.max(5e4,mx*.3))LQM.chk.push({s:sel,p:lp,sd,u,t:now})}}}
  for(const c of LQM.chk.slice()){if(now-c.t<6e4)continue;LQM.chk.splice(LQM.chk.indexOf(c),1);if(c.s!==LQM.s)continue;const side=c.sd>0?'SELL':'BUY';let sum=0;for(const x of LQM.rl)if(x[3]===c.s&&x[1]===side&&x[0]>=c.t-15e3&&x[0]<=c.t+6e4)sum+=x[2];
-  const ok=sum>=2e3;LQACC.n++;if(ok)LQACC.w++;try{localStorage.setItem('lqmAcc',JSON.stringify(LQACC))}catch(e){}LQM.mk.push({s:c.s,p:c.p,sd:c.sd,ok,sum,u:c.u,t:now});LQM.key=''}
+  const ok=sum>=2e3;LQACC.n++;if(ok)LQACC.w++;try{localStorage.setItem('lqmAcc',JSON.stringify(LQACC))}catch(e){erq(e)}LQM.mk.push({s:c.s,p:c.p,sd:c.sd,ok,sum,u:c.u,t:now});LQM.key=''}
  LQM.mk=LQM.mk.filter(m=>now-m.t<6e5)}
-setInterval(()=>{try{lqmTick()}catch(e){}},1000);
+setInterval(()=>{try{lqmTick()}catch(e){erq(e)}},1000);
 

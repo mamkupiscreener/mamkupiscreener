@@ -1,3 +1,11 @@
+// ===== ЖУРНАЛ ОШИБОК: раньше сотни мест молча глотали любую ошибку, и поломка была видна только по «почему-то не работает».
+// erq(e) стоит в каждом таком catch: сетевые сбои и прочее ожидаемое пропускает, а ошибки в коде (TypeError, ReferenceError, RangeError) считает
+// и показывает в «Здоровье скринера». Никуда не отправляет. Стек читаем только у первых 20 одинаковых — это дорого, а catch бывает и в отрисовке
+function erq(e,un){try{if(!e||!e.message)return;const n=e.name||'';if(!un&&n!=='TypeError'&&n!=='ReferenceError'&&n!=='RangeError')return;const m=String(e.message);if(/fetch|network|load failed|aborted/i.test(m))return;
+ const M=erq.m||(erq.m=new Map()),q=erq.q||(erq.q={});q[m]=(q[m]||0)+1;let k;if(q[m]<=20){const w=(/at (?:async )?(?:new )?([\w$.]+) \(/.exec(String(e.stack||''))||/^([\w$.]+)@/m.exec(String(e.stack||''))||[])[1]||'?';k=w+': '+m}else k='… '+m;
+ const o=M.get(k)||{n:0,t0:Date.now(),un:0};o.n++;o.t=Date.now();if(un)o.un++;M.set(k,o);if(M.size>60)M.delete(M.keys().next().value)}catch(_){}}
+addEventListener('error',e=>{if(e.error)erq(e.error,1)});addEventListener('unhandledrejection',e=>erq(e.reason,1));
+const erqTx=()=>[...(erq.m||new Map())].sort((a,b)=>b[1].t-a[1].t).map(([k,o])=>`${new Date(o.t).toLocaleTimeString('ru')} ×${o.n}${o.un?' (не перехвачена)':''} ${k}`);
 /* ---- сокеты: повторное подключение с нарастающей паузой. Binance пускает не больше 300 подключений за 5 минут с одного IP,
    а при обрыве сети каждый поток переподключался каждые 1,5–5 с — десятки подключений в минуту на один поток.
    Теперь: сокет, проживший меньше 30 с, ждёт вдвое дольше (до минуты); если подключений к Binance за 5 минут уже много — пауза больше. */
@@ -19,7 +27,7 @@ addEventListener('online',()=>{for(const k in WSB){WSB[k].n=0;WSB[k].u=0}});
  const put=(f,ms,a,r)=>{const i=++id;CB.set(i,{f,a,r});w.postMessage({c:'s',i,ms:Math.max(0,+ms||0),r});return i};
  window.setInterval=function(f,ms,...a){return ok?put(f,Math.max(4,+ms||0),a,true):nI(f,ms,...a)};
  window.setTimeout=function(f,ms,...a){return ok&&(+ms>=100||document.hidden)?put(f,ms,a,false):nS(f,ms,...a)};
- const clr=i=>{if(CB.has(i)){CB.delete(i);try{w.postMessage({c:'c',i})}catch(e){}return true}return false};
+ const clr=i=>{if(CB.has(i)){CB.delete(i);try{w.postMessage({c:'c',i})}catch(e){erq(e)}return true}return false};
  window.clearTimeout=function(i){if(!clr(i))nCT(i)};window.clearInterval=function(i){if(!clr(i))nCI(i)}})();
 // ---- «Всё о монете»: график можно пролистать вниз — под ним карточки со всем, что скринер знает о выбранной монете
 (function(){const W=document.getElementById('cw');if(!W||document.getElementById('cwin'))return;const inn=document.createElement('div');inn.id='cwin';while(W.firstChild)inn.appendChild(W.firstChild);W.appendChild(inn);
@@ -37,7 +45,7 @@ if(PERF.on){(()=>{const add=(k,ms,b)=>{const e=PERF.m[k]||(PERF.m[k]={ms:0,n:0,b
  function W2(u,p){const w=p?new WS(u,p):new WS(u),k='🔌 '+String(u).replace(/^wss?:\/\//,'').replace(/\?.*$/,'').slice(0,70);let h=null;
   Object.defineProperty(w,'onmessage',{configurable:true,get:()=>h,set:f=>{h=f;D.set.call(w,f?function(e){const t=performance.now();try{return f.call(this,e)}finally{add(k,performance.now()-t,e.data&&(e.data.length||e.data.byteLength)||0)}}:null)}});return w}
  W2.prototype=WS.prototype;Object.assign(W2,{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3});window.WebSocket=W2;
- try{new PerformanceObserver(l=>l.getEntries().forEach(e=>{PERF.lt.n++;PERF.lt.ms+=e.duration})).observe({type:'longtask',buffered:true})}catch(e){}
+ try{new PerformanceObserver(l=>l.getEntries().forEach(e=>{PERF.lt.n++;PERF.lt.ms+=e.duration})).observe({type:'longtask',buffered:true})}catch(e){erq(e)}
  const fr=()=>{PERF.fr++;raf(fr)};raf(fr)})()}
 function perfReset(){PERF.m={};PERF.t0=performance.now();PERF.lt={n:0,ms:0};PERF.fr=0}
 function perfText(){const s=(performance.now()-PERF.t0)/1000,E=Object.entries(PERF.m).sort((a,b)=>b[1].ms-a[1].ms),tot=E.reduce((a,x)=>a+x[1].ms,0);
