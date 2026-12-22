@@ -42,7 +42,7 @@ function hmDraw(g,W,H){const C=HM.cols;if(!C.length||!HM.step)return;if(!HM.img|
  // левее накопленной истории — текущий стакан, бледнее: где стоят заявки, видно сразу, а не через час (история копится только пока монета открыта)
  if(cfg.hmNow!==false&&x0>0){g.globalAlpha=(cfg.hmA||.9)*.38;g.drawImage(HM.img,n-1,0,1,HM.img.height,0,Math.min(y0,y1),x0,Math.abs(y1-y0))}
  g.globalAlpha=cfg.hmA||.9;g.drawImage(HM.img,0,0,n,HM.img.height,x0,Math.min(y0,y1),x1-x0,Math.abs(y1-y0));g.restore()}
-const HMV={zOrder:()=>'bottom',renderer:()=>({draw:t=>{if(!hmOn()||HM.s!==sel||!HM.cols.length)return;try{t.useMediaCoordinateSpace(({context:g,mediaSize:z})=>hmDraw(g,z.width,z.height))}catch(e){erq(e)}}})},HMP={req:null,paneViews:()=>[HMV],updateAllViews(){},attached(o){HMP.req=o.requestUpdate},detached(){HMP.req=null}};
+const HMV={zOrder:()=>'bottom',renderer:()=>({draw:t=>{ovPaint();if(!hmOn()||HM.s!==sel||!HM.cols.length)return;try{t.useMediaCoordinateSpace(({context:g,mediaSize:z})=>hmDraw(g,z.width,z.height))}catch(e){erq(e)}}})},HMP={req:null,paneViews:()=>[HMV],updateAllViews(){},attached(o){HMP.req=o.requestUpdate},detached(){HMP.req=null}};
 function hmReq(){try{HMP.req&&HMP.req()}catch(e){erq(e)}}
 function prefetch(){const i=vis.indexOf(sel);if(i<0)return;warm([1,-1,2,-2,3,4,5].map(o=>[vis[i+o],tf]),true,30000)}
 let pickT=null,pickAt=0;

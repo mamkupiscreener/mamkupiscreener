@@ -36,7 +36,15 @@ function tlCheck(){if(!cfg.tls)return;const now=Date.now()/1000;for(const s in c
   if(!st||st.side===side||cmMuted(s))return;const c=s.replace(/USDT$/,''),up=side>0,pr=dp(d.p),txt=`📐 ${c} пробил наклонный уровень ${up?'вверх ▲':'вниз ▼'} · ${(+d.p).toFixed(pr)}`;
   toast(txt,s);sfx(cfg.sAl);try{arch('al',s,txt,up?1:-1)}catch(e){erq(e)}try{tgSend(`📐 <b>Пробой наклонного уровня</b> <code>${c}</code> ${up?'▲ вверх':'▼ вниз'}\nЦена <code>${(+d.p).toFixed(pr)}</code> · линия сейчас ${lp.toFixed(pr)}`,0,{inline_keyboard:[[{text:'📈 Открыть в скринере',url:location.origin+location.pathname+'#'+s}]]},'al')}catch(e){erq(e)}})}}
 setInterval(()=>{try{tlCheck()}catch(e){erq(e)}},2000);
-function draw(){requestAnimationFrame(draw);const sv=$('ov');if(!sv)return;const R=cfg.rays[sel]||[],TL=(cfg.tls&&cfg.tls[sel])||[];
+// Слой с линиями (уровни, наклонки, лучи, метки) рисуется в тот же миг, что и свечи: библиотека зовёт ovPaint из своей перерисовки. Раньше он брал положение графика
+// чуть раньше свечей, и при зажатой кнопке с колесом линии стояли в стороне — до 90 px. Свой кадр нужен, только когда сам график не перерисовывается
+const OVP={f:0,k:'',n:0};
+function ovKey(){try{const ts=chart.timeScale(),r=ts.getVisibleLogicalRange(),p=D[sel]&&D[sel].p||1;return [sel,tf,ts.width(),r&&r.from,r&&r.to,cs.priceToCoordinate(p),cs.priceToCoordinate(p*1.05)].join('|')}catch(e){return ''}}
+function ovPaint(){try{OVP.f=1;OVP.k=ovKey();OVP.n=0;ovDraw()}catch(e){erq(e)}}
+// цикл один: draw() вызывают и напрямую, и раньше каждый такой вызов заводил ещё один вечный цикл
+function ovLoop(){requestAnimationFrame(ovLoop);if(OVP.f){OVP.f=0;return}/* график уже сдвинут, но свечи ещё не перерисованы — ждём их */const k=ovKey();if(OVP.k&&k!==OVP.k&&++OVP.n<4)return;OVP.k=k;OVP.n=0;ovDraw()}
+function draw(){ovDraw()}
+function ovDraw(){const sv=$('ov');if(!sv)return;const R=cfg.rays[sel]||[],TL=(cfg.tls&&cfg.tls[sel])||[];
  const mm=magFor(tool),snapOn=mm!=='off'&&hov&&hov.time&&bars[hov.time];
  const AT=cfg.alOn&&cfg.atOn!==false?ATC.L.filter(x=>x.s===sel):[];
  if(!rl&&!R.length&&!TL.length&&!AT.length&&!(tool==='tl'&&tlPend)&&!snapOn&&!(typeof alRays!=='undefined'&&alRays.length&&cfg.alOn)&&!(typeof denOv!=='undefined'&&denOv.length)&&!(typeof rbMkL!=='undefined'&&rbMkL.length)&&!(cfg.trOn&&MT[sel]&&MT[sel].length)&&!(typeof ghRays!=='undefined'&&ghRays.length)&&!(typeof whRays!=='undefined'&&whRays.length)&&!(typeof whLm!=='undefined'&&whLm.length&&whLmOn())&&!(typeof iceMk!=='undefined'&&iceMk.some(x=>x.s===sel))&&!vpOn()&&!sesOn()&&!(lqmOn()&&LQM.s===sel&&LQM.st)&&!(cfg.ruMk!==false&&typeof RU!=='undefined'&&RU.c[sel])){rTip(null);if(sv._s){sv._s='';sv.innerHTML=''}return}
@@ -101,7 +109,13 @@ function smoothWheel(ch,el,getS){if(!ch||!el)return;el._swCh=ch;if(getS)el._swS=
  // анимируем шаг между свечами (в логарифме) вокруг точки под курсором — точка не уезжает вбок, а у предела масштаба ничего не двигается
  const A={on:0,a:0,f:0,bs:1,bsT:1,x:-1,fr:0};let raf=0;
  // слева догрузилась история — номера свечей сдвинулись, опорную точку зума двигаем вместе с ними. Иначе следующий кадр возвращал график на тысячу свечей назад (5м — 3.5 дня)
- el._swSh=n=>{A.a+=n;el._swNt=0};el._swStop=()=>{A.on=0};
+ el._swSh=n=>{A.a+=n;el._swNt=0};el._swStop=()=>{A.on=0;H.re=1};
+ // кнопка зажата и крутится колесо: перетаскивание библиотеки помнит положение до зума и тянет график обратно, поэтому до отпускания кнопки ведём его сами — свеча под курсором остаётся под курсором
+ const H={on:0,dn:0,re:0},hx=e=>{const W=el._swCh.timeScale().width();return (e.clientX-el.getBoundingClientRect().left)/W};
+ const hOpt=v=>{try{el._swCh.applyOptions({handleScroll:{pressedMouseMove:v}})}catch(e){erq(e)}},hEnd=()=>{H.dn=0;HE.forEach(t=>removeEventListener(t,hEnd,true));if(!H.on)return;H.on=0;removeEventListener('pointermove',hMove,true);hOpt(true)};
+ const hAnch=f=>{const ts=el._swCh.timeScale(),r=ts.getVisibleLogicalRange(),W=ts.width();if(!r||!(W>0))return false;A.a=r.from+f*(r.to-r.from);A.f=f;A.bs=A.bsT=W/Math.max(1e-6,r.to-r.from);H.re=0;return true};
+ const HE=['pointerup','pointercancel','blur'],hBeg=()=>{H.on=1;H.re=0;hOpt(false);addEventListener('pointermove',hMove,true)};
+ const hMove=e=>{if(!(e.buttons&1))return hEnd();try{const f=hx(e);if(H.re){A.x=e.clientX;hAnch(f);return}A.f=f;A.x=e.clientX;A.fr=0;A.on=1;if(!raf)raf=requestAnimationFrame(step)}catch(er){erq(er)}};
  const lim=(c,W)=>{let mn=.5,mx=80;try{const o=c.options().timeScale;if(o.minBarSpacing>0)mn=o.minBarSpacing;if(o.maxBarSpacing>0)mx=Math.min(mx,o.maxBarSpacing)}catch(e){erq(e)}try{/* data() копирует все свечи (до 30 000) — на каждый щелчок колеса это дорого */const s=el._swS&&el._swS(),nw=performance.now();if(s&&(el._swNs!==s||!(nw-el._swNt<1000))){el._swNs=s;el._swNt=nw;el._swN=s.data().length}const N=s?el._swN:0;if(N>0&&W>0)mn=Math.max(mn,W/(N*1.15+12))}catch(e){erq(e)}return [mn,Math.max(mx,mn)]};
  const step=()=>{raf=0;const c=el._swCh;let ts;try{ts=c.timeScale()}catch(e){A.on=0;return}const W=ts.width();if(!A.on||!W){A.on=0;return}
   const l0=Math.log(A.bs),d=Math.log(A.bsT)-l0,done=Math.abs(d)<.004||++A.fr>90;A.bs=done?A.bsT:Math.exp(l0+d*zoomPar().a);
@@ -110,11 +124,12 @@ function smoothWheel(ch,el,getS){if(!ch||!el)return;el._swCh=ch;if(getS)el._swS=
  el.addEventListener('wheel',e=>{if(cfg.zoomSmooth===false)return;if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.shiftKey||!e.deltaY)return;const c=el._swCh;let ts;try{ts=c.timeScale()}catch(er){return}
   const r=ts.getVisibleLogicalRange(),W=ts.width();if(!r||!(W>0))return;e.preventDefault();e.stopPropagation();
   let dy=e.deltaY;if(e.deltaMode===1)dy*=33;else if(e.deltaMode===2)dy*=400;if(e.ctrlKey)dy*=2.5;dy=Math.max(-300,Math.min(300,dy));
-  const f=Math.max(0,Math.min(1,(e.clientX-el.getBoundingClientRect().left)/W)),curBS=W/Math.max(1e-6,r.to-r.from),[mn,mx]=lim(c,W),was=A.on,base=was?A.bsT:curBS;
-  if(!was||Math.abs(e.clientX-A.x)>4){A.a=r.from+f*(r.to-r.from);A.f=f;A.x=e.clientX;A.bs=curBS}
+  const f=Math.max(0,Math.min(1,(e.clientX-el.getBoundingClientRect().left)/W)),curBS=W/Math.max(1e-6,r.to-r.from),[mn,mx]=lim(c,W),was=A.on,base=was||H.on?A.bsT:curBS;
+  if(H.dn&&!H.on){let on=false;try{on=c.options().handleScroll.pressedMouseMove}catch(er){erq(er)}if(on&&hAnch(f))hBeg()}
+  if(H.on)A.x=e.clientX;else if(!was||Math.abs(e.clientX-A.x)>4){A.a=r.from+f*(r.to-r.from);A.f=f;A.x=e.clientX;A.bs=curBS}
   A.bsT=Math.max(mn,Math.min(mx,base*Math.exp(-dy*zoomPar().k)));A.fr=0;
   if(Math.abs(Math.log(A.bsT)-Math.log(A.bs))<.004){A.on=0;return}A.on=1;if(!raf)raf=requestAnimationFrame(step)},{passive:false,capture:true});
- el.addEventListener('pointerdown',()=>{A.on=0})}
+ el.addEventListener('pointerdown',e=>{A.on=0;const rc=el.getBoundingClientRect();let W=0,h=0;try{const ts=el._swCh.timeScale();W=ts.width();h=ts.height()}catch(er){erq(er)}/* только с поля графика: за шкалы цены и времени тянут масштаб */H.dn=e.button===0&&e.pointerType==='mouse'&&e.clientX-rc.left<W&&e.clientY<rc.bottom-h?1:0;if(H.dn)HE.forEach(t=>addEventListener(t,hEnd,true))})}
 function mk(){chart=LightweightCharts.createChart($('chart'),{autoSize:true,timeScale:{timeVisible:true,secondsVisible:false}});smoothWheel(chart,$('chart'),()=>cs);try{new ResizeObserver(()=>{try{cigoPos()}catch(e){erq(e)}}).observe($('chart'))}catch(e){erq(e)}
  cs=chart.addCandlestickSeries({borderVisible:false});try{cs.attachPrimitive(HMP)}catch(e){erq(e)}vs=chart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v',lastValueVisible:false,priceLineVisible:false});
  chart.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});chart.priceScale('right').applyOptions({scaleMargins:{top:.08,bottom:.22}});theme();

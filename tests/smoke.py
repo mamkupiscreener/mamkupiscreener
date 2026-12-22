@@ -211,6 +211,7 @@ CASES = [
  const ds=Object.getOwnPropertyDescriptor(HTMLElement.prototype,'offsetWidth');let reads=0;Object.defineProperty(HTMLElement.prototype,'offsetWidth',{configurable:true,get(){if(this===E)reads++;return ds.get.call(this)}});xhPctShow({point:{x:200,y:140}});Object.defineProperty(HTMLElement.prototype,'offsetWidth',ds);xhPctShow(null);const hid=E.style.display==='none';d.p=p0;
  const k0=Object.keys(oc);let oi=true;if(k0.length>1){const f0=oiFollow,seen={};oiFollow=o=>{seen[k0.find(k=>oc[k]===o)]=1};oiFollowQ();for(let i=0;i<12;i++)await new Promise(r=>requestAnimationFrame(r));oiFollow=f0;const need=k0.filter(k=>!oiShort(oc[k])&&oc[k].el._vis!==false);oi=need.every(k=>seen[k])}
  return (!bad.length&&on&&offv&&pos&&!reads&&hid&&oi)||JSON.stringify({bad,on,offv,pos,reads,hid,oi})})()"""),
+    ('Зажать левую кнопку и крутить колесо: линии там же, где свечи, график не прыгает', lambda pg: drag_wheel(pg)),
     ('Лента: карточки не пересоздаются при обновлении', """(()=>{const now=Date.now(),s=Object.keys(D).find(x=>D[x].p&&x!=='BTCUSDT');ARC.unshift({k:'lc',s,t:now,txt:'Каскад ликвидаций шортов: $1M за 30 с',dir:1,st:1});setView('sig');sgRender();const e1=$('sgv').querySelector('.sgcol[data-col="wh"] .sgc[data-sgs="'+s+'"]');sgRender();sgRender();const e2=$('sgv').querySelector('.sgcol[data-col="wh"] .sgc[data-sgs="'+s+'"]');ARC.shift();setView('chart');return (!!e1&&e1===e2)||JSON.stringify({e1:!!e1,same:e1===e2})})()"""),
     ('Фандинг: та же монета не чаще раза в 4 часа', """(()=>{const now=Date.now(),s='SOLUSDT',o=[D[s].fr,D[s].nf];FRC={};Object.keys(FRAL).forEach(k=>delete FRAL[k]);const n0=ARC.filter(x=>x.k==='fr').length;
  D[s].fr=-.003;D[s].nf=now+5*6e4;frAlChk();const n1=ARC.filter(x=>x.k==='fr').length;D[s].nf=now+5*6e4+36e5;D[s].nf=now+6*6e4;frAlChk();const n2=ARC.filter(x=>x.k==='fr').length;
@@ -327,7 +328,7 @@ CASES = [
         return (mid<=1&&tot<=2&&ok)||JSON.stringify({mid,tot,ok})})()"""),
     ('Ерши: подпись зоны не налезает на метки игл', """(()=>{const W2=900,ty=200;RU.mb=[[880,212,204],[820,212,204],[760,212,204],[700,190,182]];const tw=['🦔 шорт 0.82% · 100.82 · 3/6'].map(t=>[...t].length*6.2+8)[0];
         let tx=W2-8,anc='end';const band=RU.mb.filter(m=>(m[2]!=null&&Math.abs(m[2]-ty)<12)||(m[1]>ty-12&&m[1]<ty+7));for(let g=0;g<40;g++){const hit=band.filter(m=>m[0]>tx-tw-16&&m[0]<tx+16);if(!hit.length)break;tx=Math.min(...hit.map(m=>m[0]))-18;if(tx-tw<4){tx=8;anc='start';break}}
-        const src=draw.toString(),live=src.includes('band.filter(m=>m[0]>tx-tw-16')&&src.includes('RU.mb.push([X,Y,lbl?ty:null])');RU.mb=[];return (live&&tx===682&&anc==='end')||JSON.stringify({live,tx,anc})})()"""),
+        const src=ovDraw.toString(),live=src.includes('band.filter(m=>m[0]>tx-tw-16')&&src.includes('RU.mb.push([X,Y,lbl?ty:null])');RU.mb=[];return (live&&tx===682&&anc==='end')||JSON.stringify({live,tx,anc})})()"""),
     ('Киты: один кит в нескольких монетах сразу — одно сообщение', """(async()=>{const sent=[],tg0=window.tgSend,j0=window.jx,wl0=OC.wl,pos0=OC.pos,wm=cfg.whMin,a='0xtestwhale0000000000000000000000000000001';window.tgSend=(h)=>{sent.push(String(h));return Promise.resolve()};
         OC.wl=[{a,n:'',av:5e6,pm:2e6}];OC.pos={[a]:{t:Date.now()-6e4,p:{BTC:{sz:-1,px:100,v:3e5,liq:0,lev:10,up:0}}}};const P=(coin,sz,v)=>({position:{coin,szi:String(sz),entryPx:'100',positionValue:String(v),liquidationPx:'150',leverage:{value:10},unrealizedPnl:'0'}});
         window.jx=async()=>({assetPositions:[P('BTC',-5,15e5),P('ETH',-3,9e5),P('SOL',-2,6e5)],marginSummary:{accountValue:'5000000'}});cfg.whMin=2e5;['BTCUSDT','ETHUSDT','SOLUSDT'].forEach(s=>delete WHB[s]);let err='';try{await whPoll()}catch(e){err=e.message}
@@ -724,6 +725,36 @@ async def cut_comments():
             if re.search(r';\s*(const|let|if|for|function|return|[A-Za-z_$][\w$]*\()', line[m.end():]):
                 bad.append(line[max(0, m.start() - 40):m.start() + 60])
     return True if not bad else 'отрезано: ' + ' || '.join(bad[:3])
+
+
+async def drag_wheel(pg):
+    """Настоящая мышь: тянем график и крутим колесо. Покадрово сверяем луч с местом, где нарисованы свечи; свеча под курсором должна остаться под ним."""
+    try:
+        await pg.evaluate("""(()=>{setView('chart');document.querySelectorAll('#news').forEach(e=>e.remove());chart.timeScale().resetTimeScale();const T=Object.keys(bars).map(Number).sort((a,b)=>a-b),t=T[T.length-25];window._dw={r:cfg.rays[sel],pt:null,L:[],on:1};cfg.rays[sel]=[{t:t+off(),p:bars[t][3]}];
+          _dw.pr={paneViews:()=>[{zOrder:()=>'bottom',renderer:()=>({draw:()=>{_dw.pt=chart.timeScale().timeToCoordinate(t)}})}],updateAllViews(){}};cs.attachPrimitive(_dw.pr);
+          const ch=new MessageChannel();ch.port1.onmessage=()=>{if(!window._dw)return;const c=[...$('ov').querySelectorAll('circle')].filter(e=>e.getAttribute('r')==='3.5'&&e.getAttribute('fill')===cfg.col.lv).pop();if(c&&_dw.pt>0)_dw.L.push(Math.abs(c.getAttribute('cx')-_dw.pt))};(function f(){if(!window._dw||!_dw.on)return;ch.port2.postMessage(0);requestAnimationFrame(f)})()})()""")
+        await pg.wait_for_timeout(400)
+        b = await pg.evaluate("(()=>{const r=$('chart').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()"); x, y = b[0] + b[2] * .5, b[1] + b[3] * .4
+        und = lambda q: pg.evaluate(f"chart.timeScale().coordinateToLogical({q}-$('chart').getBoundingClientRect().left)")
+        await pg.mouse.move(x, y); await pg.mouse.down()
+        for i in range(6): await pg.mouse.move(x - i * 5, y)
+        await pg.wait_for_timeout(120); l0 = await und(x - 25)
+        for i in range(40):
+            await pg.mouse.move(x - 25 - i * 2, y)
+            if i % 3 == 0: await pg.mouse.wheel(0, 160 if i < 26 else -160)
+        await pg.wait_for_timeout(700); l1 = await und(x - 103); own = await pg.evaluate("chart.options().handleScroll.pressedMouseMove"); await pg.mouse.up(); await pg.wait_for_timeout(100)
+        back = await pg.evaluate("chart.options().handleScroll.pressedMouseMove"); await pg.mouse.move(x, y); await pg.mouse.down()
+        for i in range(1, 4): await pg.mouse.move(x + i * 6, y)
+        await pg.wait_for_timeout(120); l2 = await und(x + 18)
+        for i in range(4, 12): await pg.mouse.move(x + i * 6, y)
+        await pg.wait_for_timeout(150); l3 = await und(x + 66); await pg.mouse.up()
+        loops = await pg.evaluate("(async()=>{const f0=ovDraw;let n=0,fr=0;for(let i=0;i<5;i++)draw();ovDraw=()=>{n++;f0()};for(;fr<20;fr++)await new Promise(r=>requestAnimationFrame(r));ovDraw=f0;return n})()")
+        d = await pg.evaluate("(()=>{_dw.on=0;cs.detachPrimitive(_dw.pr);if(_dw.r)cfg.rays[sel]=_dw.r;else delete cfg.rays[sel];chart.timeScale().resetTimeScale();const L=_dw.L;delete window._dw;return [L.length,L.filter(v=>v>2).length,Math.max(0,...L)]})()")
+        await pg.mouse.move(5, 5)
+        ok = d[0] > 15 and d[1] == 0 and abs(l1 - l0) <= 1.5 and own is False and back is True and abs(l3 - l2) <= 1.5 and loops <= 24
+        return True if ok else f'кадров {d[0]}, мимо {d[1]}, худшее {d[2]:.0f}px; свеча под курсором {l0}→{l1}, после отпускания {l2}→{l3}; сами {own}, вернули {back}; рисований за 20 кадров {loops}'
+    except Exception as e:
+        return str(e).split('\n')[0]
 
 
 async def laptop_clip(pg):
