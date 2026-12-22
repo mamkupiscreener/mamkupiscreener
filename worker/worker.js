@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 73;
+const VERSION = 74;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -911,7 +911,7 @@ function whyText(x,m,pf){const up=x.dir>0,R=[],tp=(x.tape||[]).filter(q=>q[1]&&q
   if(q>=.4)R.push([.3+q*.5,`на ${z[0]} за 10 секунд ${up?'купили':'продали'} $${m(z[1].b10)} по рынку`])}
  if(x.lvl){const w=`пробит ${up?'максимум':'минимум'} за ${x.lvl} ч`;if(x.oi!=null&&x.oi<=-.5)R.push([.62,`похоже на стопы: ${w}, открытый интерес −${Math.abs(x.oi).toFixed(1)}%`]);else R.push([.33,w])}
  if(x.rob)R.push([.35,x.rob]);R.sort((a,b)=>b[0]-a[0]);
- if(!R.some(r=>r[0]>.35)&&sd!=null)R.unshift([0,`крупных заявок не видно — много мелких ${up?'покупок':'продаж'} (${pc(sd)}% ленты)`]);
+ if(!R.some(r=>r[0]>.35)&&sd!=null)R.unshift([0,sd>=.55?`крупных заявок не видно — много мелких ${up?'покупок':'продаж'} (${pc(sd)}% ленты)`:'явной причины не видно: крупных заявок нет, перевеса в ленте тоже']);
  return R.slice(0,R[2]&&R[2][0]>=.6?3:2).map(r=>r[1]).join('; ')}
 const whyM = (v) => v >= 1e6 ? (v / 1e6).toFixed(1).replace('.0', '') + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : String(Math.round(v));
 async function whyTrades(ex, s) {

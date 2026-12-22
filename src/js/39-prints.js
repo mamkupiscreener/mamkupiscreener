@@ -15,6 +15,21 @@ function prList(){if(PR.s!==sel)return [];const f=prF(),from=Date.now()-20*6e4;r
 var PRT=14;
 function prRhy(L){if(L.length<8)return null;const iv=[];for(let i=1;i<L.length;i++)iv.push(L[i].t-L[i-1].t);const a=iv.slice().sort((x,y)=>x-y),m=a[a.length>>1];if(m<200)return null;let g=0;for(const x of iv){const k=Math.max(1,Math.round(x/m));if(k<=3&&Math.abs(x-k*m)<=.12*m)g++}
  const n=iv.length,ok=g/n,sc=ok<=.15?0:n*(ok*Math.log(ok/.15)+(ok<1?(1-ok)*Math.log((1-ok)/.85):0));return {m,ok,sc}}
+// закономерность в заявках одной биржи и стороны: одна и та же секунда минуты либо ровные паузы. null — закономерности нет.
+// Для 5–7 заявок все паузы обязаны совпасть в пределах 8%: на случайных заявках так выходит в 0.014% случаев и реже, от восьми работает prRhy
+function prSc(m){return m<1e4?(m/1e3).toFixed(1).replace('.0',''):String(Math.round(m/1e3))}
+function prPat(L){const n=L.length;if(n<5)return null;const u=L.map(e=>e.u).sort((a,b)=>a-b)[n>>1],last=L[n-1].t;
+ const sc=e=>(e.t%6e4)/1e3,s0=sc(L[n-1]),df=L.map(e=>{const d=((sc(e)-s0)%60+60)%60;return d>30?d-60:d}),md=df.slice().sort((a,b)=>a-b)[n>>1],mins=new Set(L.map(e=>Math.floor((e.t-(s0+md)*1e3+3e4)/6e4)));
+ if(mins.size===n&&df.every(d=>Math.abs(d-md)<=1.5))return {m:6e4,u,n,last,how:`на ${Math.round((s0+md+60)%60)%60}-й секунде минуты`};
+ const r=prRhy(L);let m=r&&r.sc>=PRT&&r.ok>=.5?r.m:0;if(!m&&n<8){const iv=[];for(let i=1;i<n;i++)iv.push(L[i].t-L[i-1].t);const a=iv.slice().sort((x,y)=>x-y)[iv.length>>1];if(a>=200&&iv.every(x=>Math.abs(x-a)<=.08*a))m=a}
+ return m?{m,u,n,last,how:`каждые ${prSc(m)} с`}:null}
+// строка для окна «Принты»: что делает каждая сторона на каждой бирже. Сначала смотрим последние 6 минут, потом все 20
+function prPatT(L){if(!L.length)return '';const G={},now=Date.now();for(const e of L)(G[e.ex+'|'+e.d]||(G[e.ex+'|'+e.d]=[])).push(e);const one=new Set(L.map(e=>e.ex)).size<2,o=[];
+ for(const k in G){const A=G[k],p=prPat(A.filter(e=>e.t>=now-6*6e4))||prPat(A);if(p)o.push({p,ex:A[0].ex,d:A[0].d,on:now-p.last<Math.max(3e4,p.m*4)})}
+ o.sort((a,b)=>b.on-a.on||b.p.n-a.p.n);if(o.length)return o.slice(0,2).map(({p,ex,d,on})=>`<b class="${d>0?'up':'dn'}">${d>0?'▲':'▼'} ${one?'':prEx(ex)+' '}${on?(d>0?'покупает':'продаёт'):(d>0?'покупал':'продавал')} ${p.how} по $${prTxt(p.u,2)}</b>`).join('');
+ const b=L.some(e=>e.d>0),s=L.some(e=>e.d<0);return `<span>${b&&s?'Покупают и продают':b?'Покупает':'Продаёт'} без закономерности</span>`}
+// то же для найденного робота: покупашка и продавашка уже прошли проверку ритма, у потока ритма нет
+function rbPatT(x){const v=x.side==='BUY'?'покупает':'продаёт';if(x.flow)return v+' без закономерности';if(x.type==='clock')return `${v} на ${x.sec}-й секунде минуты`;if(x.type!=='buyer'&&x.type!=='seller')return '';if(x.sc&&x.iv)return `${v} каждые ${prSc(x.iv*1e3)} с`;const p=prPat(x.tr||[]);return v+(p?' '+p.how:' без закономерности')}
 // самый похожий на робота набор заявок: одна биржа, одна сторона, близкий размер (сначала ищем в пределах 1.5%, потом 8%), ровные паузы
 function prFind(L){const G={},from=Date.now()-6*6e4;let best=null;for(const e of L)if(e.t>=from)(G[e.ex+'|'+e.d]||(G[e.ex+'|'+e.d]=[])).push(e);
  for(const k in G){const A=G[k].sort((a,b)=>a.u-b.u);for(const w of [1.015,1.08]){let j=0,j0=0;for(let i=0;i<A.length;i++){while(j<A.length&&A[j].u<=A[i].u*w)j++;const n=j-i;if(j===j0||n<8||n*1.9<Math.max(PRT,best?best.sc:0))continue;j0=j;const W=A.slice(i,j).sort((a,b)=>a.t-b.t),r=prRhy(W);if(!r||r.ok<.5||r.sc<PRT||(best&&r.sc<=best.sc))continue;best={sc:r.sc,n,lo:A[i].u,hi:A[j-1].u,ex:W[0].ex,d:W[0].d,m:r.m,ok:r.ok}}}}
@@ -34,9 +49,9 @@ function prShell(force){const W=$('prw');if(!W)return;const f=prF(),k=sel+JSON.s
  W.innerHTML=`<div class="flh" title="Тяните, чтобы переместить · двойной клик — на место"><b>Принты · ${hx(sel.replace('USDT',''))}</b><button type="button" class="prfind" data-prfind="1" title="Найти повторяющиеся заявки за последние 6 минут и поставить фильтр на них">Найти робота</button><button type="button" data-prx="1" title="Скрыть (вернуть: «Слои» → «Принты»)">✕</button></div>
  <div class="prf"><input data-prl="lo" inputmode="decimal" value="${prTxt(f.lo)}" placeholder="от $" title="Размер заявки от, $ — можно 1.5K" aria-label="Размер от, долларов"><i>–</i><input data-prl="hi" inputmode="decimal" value="${prTxt(f.hi)}" placeholder="до $" title="Размер заявки до, $. Пусто — без верхней границы" aria-label="Размер до, долларов"><button type="button" data-prd="1" class="up${f.d===1?' on':''}" title="Только покупки">▲</button><button type="button" data-prd="-1" class="dn${f.d===-1?' on':''}" title="Только продажи">▼</button><select data-prex="1" aria-label="Биржа"><option value="">Все биржи</option>${E.map(x=>`<option value="${x}"${f.ex===x?' selected':''}>${prEx(x)}</option>`).join('')}</select></div><div class="prl"></div><div class="prs"></div>`;PR.h='';prPos()}
 function prRender(){const W=$('prw');if(!W)return;const b=$('bprt');if(b)b.classList.toggle('on',prOn());const hide=!prOn()||!sel||document.body.classList.contains('nochart');if(W.hidden!==hide){W.hidden=hide;W._k=''}if(hide){if(PR.n>0){PR.n=-1;marks()}return}prShell();
- const L=prList(),R=L.slice(-10).reverse(),r=prRhy(L.filter(e=>e.t>=Date.now()-6*6e4)),sum=L.reduce((a,e)=>a+e.u,0);
+ const L=prList(),R=L.slice(-10).reverse(),pt=prPatT(L),sum=L.reduce((a,e)=>a+e.u,0);
  const ls=R.length?R.map(e=>{const q=PXL[e.ex+'|'+sel],v=q?(q/e.p-1)*100:null;return `<div><time>${new Date(e.t).toTimeString().slice(0,8)}</time><span>${prEx(e.ex)}</span><b class="${e.d>0?'up':'dn'}">$${prTxt(e.u,2)}</b><em>${v==null?'–':`<span class="${v>=0?'up':'dn'}">${v>=0?'+':'−'}${Math.abs(v).toFixed(2)}%</span>`}</em></div>`}).join(''):`<p>${!cfg.rbOn?'Включите поиск роботов: принты берутся из его ленты.':'Пока нет заявок такого размера. Измените границы или нажмите «Найти робота».'}</p>`;
- const ss=L.length?`${L.length} шт. · $${fm(sum)}${r&&r.sc>=PRT&&r.ok>=.5?` · <b>ровно каждые ${r.m<1e4?(r.m/1e3).toFixed(1):Math.round(r.m/1e3)} с</b>`:L.length>=8?' · ровного ритма нет':''}`:'';
+ const ss=L.length?`<div class="prpat">${pt}</div>${L.length} шт. · $${fm(sum)}`:'';
  const h=ls+'|'+ss;if(PR.h!==h){PR.h=h;W.querySelector('.prl').innerHTML=ls;W.querySelector('.prs').innerHTML=ss;prPos()}
  if(L.length!==PR.n&&Date.now()-PR.mt>1500){PR.n=L.length;PR.mt=Date.now();marks()}}
 // стрелки на графике: только когда задан верхний размер — иначе это просто вся лента
