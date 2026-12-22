@@ -80,7 +80,7 @@ function hashPick(){const m=/#s=([A-Z0-9]+)/.exec(location.hash||'');if(!m)retur
 /* ссылка из алерта на монету, которой нет во фьючерсах Binance: сервер берёт цены с OKX или Bybit, когда Binance не отвечает — молча открывать другую монету нельзя */
 function hashMiss(s){const c=String(s||'').replace(/USDT$/,'');if(!c)return;toast(`${c} нет во фьючерсах Binance — алерт пришёл с другой биржи (сервер смотрит OKX и Bybit, когда Binance недоступна). График этой монеты здесь не открыть.`,null,9000)}
 addEventListener('hashchange',hashPick);setTimeout(hashPick,1500);
-function gameOpen(){let O=$('gamev');if(!O){O=document.createElement('div');O.id='gamev';document.body.appendChild(O)}O.innerHTML='<iframe src="game.html" allow="autoplay" title="Последняя свеча"></iframe>';O.hidden=false;setTimeout(()=>{try{O.querySelector('iframe').focus()}catch(e){erq(e)}},300)}
+function gameOpen(){let O=$('gamev');if(!O){O=document.createElement('div');O.id='gamev';document.body.appendChild(O)}O.innerHTML='<iframe src="game.html" allow="autoplay" title="Последняя свеча"></iframe>';O.hidden=false;setTimeout(()=>{try{(O.querySelector('iframe')||O).focus()}catch(e){erq(e)}},300)}
 function gameClose(){const O=$('gamev');if(O){O.hidden=true;O.innerHTML=''}}
 $('bgame').onclick=()=>gameOpen();
 addEventListener('message',e=>{const d=e.data,G=document.querySelector('#gamev iframe');if(!d||typeof d!=='object'||!G||e.source!==G.contentWindow||e.origin!==location.origin)return;/* только из окна игры: чужая страница не должна менять профиль */if(d.mk==='close')gameClose();if(d.mk==='gf'&&Array.isArray(d.gf)){cfg.gf=d.gf;save();meUI();if(cfg.pfOpen)pfRender();pfSync(true)}});
