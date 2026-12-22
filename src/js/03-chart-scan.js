@@ -22,9 +22,10 @@ function cdTick(){let E=$('cdn');const C=$('chart');if(!C)return;if(!E){E=docume
 setInterval(cdTick,1000);
 /* таймер едет вместе с графиком: раньше место пересчитывалось раз в секунду и при прокрутке/масштабе таймер «залипал» на месте (жалоба 14.12).
    Теперь каждый кадр — только координата (без пересчёта текста и размеров), и только пока таймер показан */
-(function cdFollow(){try{const E=$('cdn'),C=$('chart'),d=D[sel];if(E&&C&&E.style.display==='block'&&d&&d.p&&cs&&chart){const y=cs.priceToCoordinate(d.p),psw=chart.priceScale('right').width(),H=C.clientHeight;
- if(y==null||y<8||y>H-40)E.style.display='none';else{const t=Math.round(y-(E._h||16)/2)+'px',l=Math.round(C.clientWidth-psw-(E._w||40))+'px';if(E.style.top!==t)E.style.top=t;if(E.style.left!==l)E.style.left=l}}
- else if(E&&C&&E.style.display==='none'&&cfg.cdOn!==false&&d&&d.p&&cs&&TSEC[tf]>=60&&!document.body.classList.contains('nochart')){const y=cs.priceToCoordinate(d.p);if(y!=null&&y>=8&&y<=C.clientHeight-40&&E.textContent)cdTick()}}catch(e){erq(e)}requestAnimationFrame(cdFollow)})();
+const CDS={w:0,h:0};{const C=$('chart');if(C)try{new ResizeObserver(()=>{CDS.w=C.clientWidth;CDS.h=C.clientHeight}).observe(C)}catch(e){erq(e)}}
+(function cdFollow(){try{const E=$('cdn'),C=$('chart'),d=D[sel];if(E&&C&&E.style.display==='block'&&d&&d.p&&cs&&chart){const y=cs.priceToCoordinate(d.p),psw=chart.priceScale('right').width(),H=CDS.h||C.clientHeight;
+ if(y==null||y<8||y>H-40)E.style.display='none';else{const t=Math.round(y-(E._h||16)/2)+'px',l=Math.round((CDS.w||C.clientWidth)-psw-(E._w||40))+'px';if(E.style.top!==t)E.style.top=t;if(E.style.left!==l)E.style.left=l}}
+ else if(E&&C&&E.style.display==='none'&&cfg.cdOn!==false&&d&&d.p&&cs&&TSEC[tf]>=60&&!document.body.classList.contains('nochart')){const y=cs.priceToCoordinate(d.p);if(y!=null&&y>=8&&y<=(CDS.h||C.clientHeight)-40&&E.textContent)cdTick()}}catch(e){erq(e)}requestAnimationFrame(cdFollow)})();
 function wmApply(force){if(typeof chart==='undefined'||!chart)return;const el=$('chart'),w=(el&&el.clientWidth)||900;if(!force&&Math.abs(w-WMW)<30)return;WMW=w;let t='';try{t=getComputedStyle(document.body).getPropertyValue('--t').trim()}catch(e){erq(e)}t=t||cfg.col.t||'#d9dce3';const fs=Math.round(Math.max(20,Math.min(96,w/13)));
  chart.applyOptions({watermark:{visible:cfg.wmOn!==false,text:'mamkupiscreener',color:wmRgba(t,(cfg.wmOp||5)/100),fontSize:fs,fontFamily:(FF[cfg.ff]||FF.inter||[0,'sans-serif'])[1],fontStyle:'700',horzAlign:'center',vertAlign:'center'}})}
 {const el=$('chart');if(el)try{new ResizeObserver(()=>{try{wmApply()}catch(e){erq(e)}}).observe(el)}catch(e){erq(e)}}

@@ -91,6 +91,8 @@ function abCalcFund(ex,syms){const out=[],now=Date.now(),useSpot=cfg.abFundSpot!
   const d=D[s],vol=d?d.vol:Math.max(...L.map(o=>o.x.v||0)),key='F|'+s+'|'+lo.k+'|'+sh.k,st=ABL[key]||(ABL[key]={t0:now});st.last=now;
   out.push({fund:1,s,key,bu:lo,se:sh,L,vol,day,apr:day*365,basis,fee,cost,be,sp:basis,net:day,age:now-st.t0,wd:[null,null]})});
  AB=out.sort((a,b)=>b.day-a.day)}
+// сколько осталось до выплаты фандинга
+function abCd(t){const m=Math.max(0,Math.round((t-Date.now())/6e4));return m<60?m+' мин':Math.floor(m/60)+' ч'+(m%60?' '+m%60+' мин':'')}
 function abList(){if((cfg.abMode||'all')==='fund'){const q=(cfg.abQ||'').toUpperCase();return AB.filter(o=>o.fund&&o.apr>=(cfg.abApr??20)&&o.vol>=(cfg.abVol||5)*1e6&&(!q||o.s.includes(q))&&(cfg.abFundSpot!==false||!abSp(o.bu.k)))}const q=(cfg.abQ||'').toUpperCase(),mn=cfg.abMin??0.2;return AB.filter(o=>(cfg.abByNet===false?o.sp:o.net)>=mn&&o.vol>=(cfg.abVol||5)*1e6&&o.age>=(cfg.abAge||0)*1000&&(!q||o.s.includes(q))&&(!cfg.abWdOk||!o.wd.some(w=>w&&(!w.d||!w.w)))&&(cfg.abMode==='ff'?!abSp(o.bu.k):cfg.abMode==='sf'?abSp(o.bu.k):true)&&(!cfg.abLiq||((ABL[o.key]||{}).dp||{usd:1e18}).usd>=cfg.abLiq))}
 function abShow(v){cfg.abView=v;$('abv').hidden=!v;clearInterval(abT);if(!v)setTimeout(abLiveSync,0);if(v){abRender(1);abPoll();if(!Object.keys(ABW).length)abWd();abT=setInterval(()=>{if(!document.hidden)abPoll()},8000)}else if(cfg.abAlP>0){abT=setInterval(()=>{if(!document.hidden)abPoll()},20000)}vSync()}
 setInterval(()=>{if(cfg.abView)abWd()},10*6e4);

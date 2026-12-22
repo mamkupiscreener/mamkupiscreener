@@ -14,8 +14,16 @@ function frAlChk(){if(cfg.frAl===false||!mkLead)return;const thr=(cfg.frAlP||.1)
 const arr=r=>{if(!Array.isArray(r))throw new Error(r.msg||'ошибка');return r};
 let oiAcc={};try{oiAcc=JSON.parse(localStorage.getItem('oiacc')||'{}');for(const k in oiAcc)if(k.startsWith('bgx')&&oiAcc[k].some(z=>z[1]>5e6))delete oiAcc[k]}catch(e){erq(e)}let oiAccT=0;
 function oiAccSave(){if(Date.now()-oiAccT<20000)return;oiAccT=Date.now();const lim=Date.now()-24*36e5;for(const k in oiAcc){oiAcc[k]=oiAcc[k].filter(x=>x[0]>lim);if(!oiAcc[k].length)delete oiAcc[k]}try{localStorage.setItem('oiacc',JSON.stringify(oiAcc))}catch(e){erq(e)}}
-async function jx(u,opt){try{const r=await fetch(u,opt);if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){if(!WORKER_URL)throw e;
- const r=await fetch(WORKER_URL+'/px?u='+encodeURIComponent(u),opt&&opt.method==='POST'?{method:'POST',headers:{'Content-Type':'application/json'},body:opt.body}:undefined);if(!r.ok)throw new Error('прокси '+r.status);return r.json()}}
+// запрос к бирже: сначала напрямую, при запрете браузера — через воркер. У воркера дневной лимит запросов общий с ботом, поэтому зря его не тратим:
+// «такой монеты нет» (400/404) — ответ окончательный; биржа, которая трижды подряд не пустила напрямую, 10 минут идёт сразу через воркер; если и он трижды не смог — пауза от 30 с до 5 минут
+const JXH={};
+async function jx(u,opt){let h='';try{h=new URL(u).host}catch(e){}const H=JXH[h]||(JXH[h]={n:0,skip:0,pn:0,wait:0});let er=null;
+ if(H.skip<=Date.now()){let r=null;try{r=await fetch(u,opt)}catch(e){er=e}
+  if(r){H.n=0;if(r.ok)return await r.json();er=new Error('HTTP '+r.status);if(r.status===400||r.status===404)throw er}
+  else if(++H.n>=3&&WORKER_URL){H.n=0;H.skip=Date.now()+6e5}}
+ if(!WORKER_URL)throw er||new Error('нет связи');if(H.wait>Date.now())throw new Error('биржа не отвечает');
+ let r=null;try{r=await fetch(WORKER_URL+'/px?u='+encodeURIComponent(u),opt&&opt.method==='POST'?{method:'POST',headers:{'Content-Type':'application/json'},body:opt.body}:undefined)}catch(e){er=e}
+ if(r&&r.ok){H.pn=0;return r.json()}if(!r||r.status!==400&&r.status!==404){if(++H.pn>=3)H.wait=Date.now()+Math.min(3e5,3e4*2**(H.pn-3))}throw new Error('прокси '+(r?r.status:'недоступен'))}
 const OIC=new Map();let oiLayT=0;
 function oiLay(){if(oiLayT)return;oiLayT=requestAnimationFrame(()=>{oiLayT=0;try{const N=$('oin');if(N&&Object.values(oc).some(o=>o.a))N.textContent='';layoutOI();syncR();oiWaitNote()}catch(e){erq(e)}})}
 function oiGetC(e,s,ttl){const k=e+'|'+s,c=OIC.get(k),now=Date.now();if(c&&c.a&&(c.p||now-c.t<(ttl||25000)))return Promise.resolve(c.a);if(c&&c.p)return c.p;
