@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 74;
+const VERSION = 75;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -554,7 +554,12 @@ async function srvUsers(env, id, on) {
   const s = String(id), has = L.includes(s); if (on && !has) L.push(s); else if (!on && has) L = L.filter((x) => x !== s); else return;
   await env.KV.put('srvU', JSON.stringify(L));
 }
-const SRV = { minVol: 5e6, pump15: 3, pumpRv: 2, imp5: 2.5, impRv: 1.5, imp1: 1.8, imp1Rv: 3, cool: 30 * 60e3 };
+// Пороги объёма (×3, ×3 и ×5 к обычному) подобраны вместе с починкой объёма OKX: август–октябрь и отдельно ноябрь — сообщений столько же, сколько было,
+// а монета в следующий час ходит шире обычного в 92% случаев вместо 87–88%. Сторону сигнал не предсказывает: 45–47% продолжений через 15 минут
+const SRV = { minVol: 5e6, pump15: 3, pumpRv: 3, imp5: 2.5, impRv: 3, imp1: 1.8, imp1Rv: 5, cool: 30 * 60e3 };
+// Сколько наторговали с прошлого снимка a=[цена, объём за сутки], $. OKX отдаёт суточный объём в монетах, и мы умножаем его на цену, поэтому разница самих сумм
+// росла вместе с ценой: INIT 22.12 +3.3% за минуту — «объём ×48» при настоящих ×2.2, а на падении выходил минус, и импульсы вниз почти не приходили (45 из 551)
+const volAdd = (ex, p, v, a) => (ex === 'OKX' ? (v / p - a[1] / a[0]) * p : v - a[1]);
 let TKERR = [];
 // размах цены за сутки, % — мерило «обычной» волатильности монеты
 const rg24 = (h, l) => (h > 0 && l > 0 && h >= l ? (h / l - 1) * 100 : 0);
@@ -1013,9 +1018,9 @@ async function srvScan(env, plan) {
   const sig = [], cand = [];
   for (const s in cur) {
     const [p, v] = cur[s], a5 = snap[5][s], a15 = snap[15][s], a1 = snap[1] && snap[1][s]; if (!a5 || !a15) continue;
-    const c1 = a1 ? (p / a1[0] - 1) * 100 : 0, c5 = (p / a5[0] - 1) * 100, c15 = (p / a15[0] - 1) * 100, avg5 = v / 288, rv = avg5 > 0 ? Math.max(0, (v - a5[1]) / avg5 + 1) : 0;
+    const c1 = a1 ? (p / a1[0] - 1) * 100 : 0, c5 = (p / a5[0] - 1) * 100, c15 = (p / a15[0] - 1) * 100, avg5 = v / 288, rv = avg5 > 0 ? Math.max(0, volAdd(T.ex, p, v, a5) / avg5 + 1) : 0;
     // быстрый импульс за последнюю минуту — чтобы не ждать, пока движение наберётся за 5–15 минут
-    const rv1 = a1 && avg5 > 0 ? Math.max(0, (v - a1[1]) / (v / 1440)) : 0;
+    const rv1 = a1 && avg5 > 0 ? Math.max(0, volAdd(T.ex, p, v, a1) / (v / 1440)) : 0;
     const rg = RG[s] || 0;
     if (cross) { const mg = Math.max(Math.abs(c1) / SRV.imp1, Math.abs(c5) / SRV.imp5, c15 / SRV.pump15); if (mg >= 0.9 && Math.max(Math.abs(c1), Math.abs(c5), Math.abs(c15)) < 60) cand.push([mg, s, v, rg]); continue; }
     const x = srvRule(s, p, c1, c5, c15, a1 ? rv1 : null, rv, rg); if (x) sig.push(x);

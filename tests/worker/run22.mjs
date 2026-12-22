@@ -24,7 +24,7 @@ class St { constructor(q, a = []) { this.sql = q; this.a = a; } bind(...a) { ret
 const DB = { prepare: (s) => new St(s), batch: async () => [] }, V = new Map([['cardTest', '999'], ['srvU', '["1"]']]), KV = { get: async (k) => V.get(k) ?? null, put: async (k, v) => V.set(k, v) };
 const src = fs.readFileSync('w.mjs', 'utf8'), mod = await import('data:text/javascript;base64,' + Buffer.from(src + '\nexport {srvScan,whyText};').toString('base64'));
 const base = { AAAUSDT: [1, 1e8], BBBUSDT: [10, 5e7] }; for (const a of [16, 6, 2]) PX.set(m - a, { m: m - a, ex: 'OKX', data: JSON.stringify(base) });
-P = { AAAUSDT: [1.025, 1e8 + 1e6], BBBUSDT: [10.01, 5e7] };
+P = { AAAUSDT: [1.025, (1e8 + 1e6) * 1.025], BBBUSDT: [10.01, 5e7 * 1.001] };
 await mod.srvScan({ DB, KV, BOT_TOKEN: 'x' });
 if (sent.length !== 1) e.push('отправлено ' + sent.length);
 const t = edits[0] ? edits[0].text || edits[0].caption : '';

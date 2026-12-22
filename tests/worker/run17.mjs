@@ -10,7 +10,7 @@ async function step(mins, from, p, v = 2e6) {
   clock.d += mins * 6e4; const m = Math.floor(Date.now() / 6e4);
   await DB.prepare('DELETE FROM px').run();
   for (const o of [1, 5, 15]) await DB.prepare('INSERT INTO px (m,ex,data) VALUES (?,?,?)').bind(m - o, 'OKX', JSON.stringify({ AAAUSDT: [from, 1e8] })).run();
-  px = { AAAUSDT: [p, 1e8 + v] }; W.sent.length = 0; await mod.srvScan(env);
+  px = { AAAUSDT: [p, (1e8 + v) * p / from] }; W.sent.length = 0; await mod.srvScan(env);
 }
 await step(1, 1, 1.03); eq('первый сигнал — новое сообщение', [cnt('sendMessage'), cnt('editMessageText')], [1, 0]);
 await step(40, 1.03, 1.06); eq('такой же через 40 минут — правка', [cnt('sendMessage'), cnt('editMessageText')], [0, 1]);

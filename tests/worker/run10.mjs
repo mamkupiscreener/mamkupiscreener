@@ -14,7 +14,7 @@ const mod=await import('data:text/javascript;base64,'+Buffer.from(src+'\nexport 
 const m=Math.floor(Date.now()/6e4);
 // история: 16 минут назад и 6 минут назад (5 и 15 пропущены cron'ом), минуту назад нет — есть 2 минуты назад
 // AT 13.12: 15 мин назад 0.1545, 5 мин назад 0.152, минуту назад 0.1277 (пролив), сейчас 0.1364 — +6.8% за минуту на фоне −11.7% за 15 мин
-PX.set(m-16,{m:m-16,ex:'OKX',data:JSON.stringify({AAAUSDT:[0.1545,1e8],BBBUSDT:[10,5e7]})});PX.set(m-6,{m:m-6,ex:'OKX',data:JSON.stringify({AAAUSDT:[0.152,1e8+2e6],BBBUSDT:[10,5e7]})});PX.set(m-2,{m:m-2,ex:'OKX',data:JSON.stringify({AAAUSDT:[0.1277,1e8+4e6],BBBUSDT:[10,5e7]})});
-okxP={AAAUSDT:[0.1364,1e8+6e6],BBBUSDT:[10.01,5e7]};
+PX.set(m-16,{m:m-16,ex:'OKX',data:JSON.stringify({AAAUSDT:[0.1545,1e8],BBBUSDT:[10,5e7]})});PX.set(m-6,{m:m-6,ex:'OKX',data:JSON.stringify({AAAUSDT:[0.152,(1e8+2e6)*0.152/0.1545],BBBUSDT:[10,5e7]})});PX.set(m-2,{m:m-2,ex:'OKX',data:JSON.stringify({AAAUSDT:[0.1277,(1e8+4e6)*0.1277/0.1545],BBBUSDT:[10,5e7]})});
+okxP={AAAUSDT:[0.1364,(1e8+6e6)*0.1364/0.1545],BBBUSDT:[10.01,5e7*1.001]};
 await mod.srvScan({DB,KV,BOT_TOKEN:'x'});
 console.log('отправлено',sent.length);sent.forEach(s=>console.log('---\n'+(s.text||s.caption)));console.log(log.map(x=>x.join(' ')).join('\n'));
