@@ -50,8 +50,8 @@ function tourGo(i){if(i<0)return;if(i>=TOUR.length)return tourEnd();const tdir=i
  cd.style.left=Math.max(10,Math.min(innerWidth-cw-10,x))+'px';cd.style.top=Math.max(10,Math.min(innerHeight-ch-10,y))+'px'}
 addEventListener('keydown',e=>{const T=$('tour');if(!T||T.hidden)return;if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();e.stopPropagation();tourGo(tourI+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();tourGo(tourI-1)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd()}},true);
 addEventListener('resize',()=>{const T=$('tour');if(T&&!T.hidden)tourGo(tourI)});
-const APPV='2026.12.22p';
-const NEWS=[{v:'2026.12.22p',d:'22 декабря',items:[['📗','Новое окно входа','Живые стаканы на весь экран: сделки бьют прямо по спреду, как в настоящем приводе.','']]},
+const APPV='2026.12.22q';
+const NEWS=[{v:'2026.12.22q',d:'22 декабря',items:[['📗','Новое окно входа','Живые стаканы на весь экран: сделки бьют прямо по спреду, как в настоящем приводе.',''],['✈️','Самолётик на экране входа','Ставишь демо-монеты и забираешь, пока он не улетел. Есть автоигра и автовывод.','']]},
  {v:'2026.12.22n',d:'22 декабря',items:[['🔧','Арбитраж → «Фандинг» снова работает','Таблица не открывалась из-за ошибки. Теперь видно и время до выплаты на каждой бирже.',''],['🚀','Легче для телефона и слабого компьютера','Список монет и таймер у цены меньше нагружают процессор. Биржа, которая не отвечает, больше не опрашивается без остановки.','']]},
  {v:'2026.12.22m',d:'22 декабря',items:[['🤖','«Робот остановился» — без спешки','Алерт ждёт от последней заявки робота: проходит его средняя пауза с запасом, но не меньше минуты. Если робот за это время купил или продал, отсчёт начинается заново. Обрыв связи с биржей остановкой не считается. Время меняется в ⚙ → Роботы.','']]},
  {v:'2026.12.22l',d:'22 декабря',items:[['⭐','Ерши, которые торчат из диапазона','Звёздочка в списке: оба ерша в одну сторону, а глубина — от 0.6 ширины диапазона. Для них отдельный алерт и подсчёт: скринер сам проверяет, чем закончился бы вход на уровне кончиков. Это отметка, а не сигнал на вход: на 60 днях истории вышло около нуля.','']]},
@@ -161,7 +161,7 @@ function lgAnim(){const cv=$('lgcv'),x=cv.getContext('2d'),K=.5,RH=15,LT=9000,rn
 // вернулись кнопкой «назад» со страницы Telegram — браузер показывает старую страницу, и кнопка оставалась бы выключенной
 addEventListener('pageshow',e=>{if(e.persisted){$('tgbtn').classList.remove('wait');$('lgmsg').textContent=''}});
 function tgLib(){return new Promise(res=>{if(window.Telegram&&Telegram.Login)return res(true);const s=document.createElement('script');s.src='https://telegram.org/js/telegram-widget.js?22';s.onload=()=>res(!!(window.Telegram&&Telegram.Login));s.onerror=()=>res(false);document.head.appendChild(s)})}
-async function loginGate(){if(tgReturn())return;if(cfg.user){meUI();return}$('login').hidden=false;lgAnim();botName();tgLib()}
+async function loginGate(){if(tgReturn())return;if(cfg.user){meUI();return}$('login').hidden=false;lgAnim();avPlay();botName();tgLib()}
 $('tgbtn').onclick=()=>{const id=botId();if(!id){$('lgmsg').textContent='Вход ещё не настроен: не указан бот.';return}
  $('tgbtn').classList.add('wait');$('lgmsg').textContent='Открываем Telegram…';
  const back=location.origin+location.pathname;location.href=`https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(id)}&origin=${encodeURIComponent(location.origin)}&request_access=write&return_to=${encodeURIComponent(back)}`};
