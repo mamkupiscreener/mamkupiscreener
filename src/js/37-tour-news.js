@@ -50,8 +50,9 @@ function tourGo(i){if(i<0)return;if(i>=TOUR.length)return tourEnd();const tdir=i
  cd.style.left=Math.max(10,Math.min(innerWidth-cw-10,x))+'px';cd.style.top=Math.max(10,Math.min(innerHeight-ch-10,y))+'px'}
 addEventListener('keydown',e=>{const T=$('tour');if(!T||T.hidden)return;if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();e.stopPropagation();tourGo(tourI+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();tourGo(tourI-1)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd()}},true);
 addEventListener('resize',()=>{const T=$('tour');if(T&&!T.hidden)tourGo(tourI)});
-const APPV='2026.12.22b';
-const NEWS=[{v:'2026.12.22b',d:'22 декабря',items:[
+const APPV='2026.12.22c';
+const NEWS=[{v:'2026.12.22c',d:'22 декабря',items:[
+ ['🤖','Продавашка и покупашка потоком','Скринер видит робота, который бьёт по рынку мелкими заявками разного размера почти без пауз. Раньше такие не ловились: искались только похожие заявки от $1K через равные паузы.','Роботы. Выключить: ⚙ → роботы → «Поток мелких заявок».'],
  ['📊','ОИ: без пустых окон','KuCoin и Bitget сразу показывают историю открытого интереса. У бирж, которые истории не отдают (MEXC, BingX и другие), окно появляется, когда накопился хотя бы час.','Панель ОИ под графиком.'],
  ['🏔','Хаи запампленной монеты','Если монета выросла на 20% и больше за сутки, на графике всегда видны вершина пампа и следующие хаи, которые цена не перебила, — даже если она ушла далеко вниз.','Кнопка «Уровни». Выключить: ⚙ → уровни → «Хаи пампа».'],
  ['📐','Наклонки без лишних линий','Не показываются автонаклонки, от которых цена между касаниями уходила слишком далеко, — например, линия от дна до пампа.',''],

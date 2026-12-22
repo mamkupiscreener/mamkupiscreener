@@ -7,7 +7,7 @@ function dosSig(x){const ub=Math.round(Math.log(Math.max(10,x.usd||10))/Math.log
 function dosName(sig){let h=0;for(const c of sig)h=(h*31+c.charCodeAt(0))>>>0;const base=DOSN[h%DOSN.length],used=new Set(Object.values(DOS).map(d=>d.n));if(!used.has(base))return base;for(let i=2;i<99;i++)if(!used.has(base+'-'+i))return base+'-'+i;return base+'-'+(h%1000)}
 let dosT=0;
 function dosScan(){const now=Date.now();let ch=0;
- for(const x of RB.values()){if(now-x.last>90000||(x.conf||0)<35)continue;const sig=dosSig(x);let d=DOS[sig];
+ for(const x of RB.values()){if(now-x.last>90000||(x.conf||0)<35||x.flow)continue;/* у потока нет «почерка»: размеры разные */const sig=dosSig(x);let d=DOS[sig];
   if(!d){d=DOS[sig]={n:dosName(sig),ty:x.type,sd:x.side,ex:x.ex,usd:x.usd,iv:x.iv||0,first:now,last:now,hits:[],act:{}};ch=1}
   d.usd=d.usd*.8+(x.usd||0)*.2;if(x.iv)d.iv=d.iv?d.iv*.8+x.iv*.2:x.iv;
   const was=d.act[x.s];if(!was||now-was>30*6e4){const p0=D[x.s]&&D[x.s].p||x.p||null;d.hits.unshift({s:x.s,t:now,p0,ex:x.ex});if(d.hits.length>60)d.hits.pop();ch=1;if(DOSSUB().includes(sig)&&d.hits.length>0)dosAlert(d,x)}

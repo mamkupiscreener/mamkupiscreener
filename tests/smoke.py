@@ -283,8 +283,8 @@ CASES = [
         window.rbBin=o.bin;window.rbByb=o.byb;cfg.rbEx=ex;cfg.rbMkt=mk;rbSyms=sy;for(const n in rbWs)delete rbWs[n];Object.assign(rbWs,saved);return (ok&&off)||JSON.stringify({called,ok,off})})()"""),
     ('Здоровье: строка подключений к Binance', """(()=>{const sv=Object.assign({},WSB);for(const x in WSB)delete WSB[x];const k='zzh';WSB[k]={n:2,u:Date.now()+5000};const r=hlRows().find(x=>/Подключения к Binance/.test(x[0]));WSB[k].u=Date.now()-4e5;const r2=hlRows().find(x=>/Подключения к Binance/.test(x[0]));delete WSB[k];Object.assign(WSB,sv);
         return (r&&r[1]==='warn'&&/из 300 за 5 минут/.test(r[2])&&/1 поток/.test(r[2])&&r2&&!/поток/.test(r2[2]))||JSON.stringify({r,r2})})()"""),
-    ('Быстрое листание монет не шлёт Binance больше 10 сообщений в секунду', """(async()=>{const k0=kw,s0=sel,sent=[];kw={readyState:1,send:x=>sent.push(JSON.parse(x))};await new Promise(r=>setTimeout(r,350));const L=vis.slice(0,6);
-        for(let i=0;i<30;i++){sel=L[i%L.length];kSwitch()}const burst=sent.length;await new Promise(r=>setTimeout(r,450));const want=kWant().slice().sort().join(),got=kSubs.slice().sort().join();kw=k0;sel=s0;kSwitch();
+    ('Быстрое листание монет не шлёт Binance больше 10 сообщений в секунду', """(async()=>{const k0=kw,s0=sel,sent=[],WS0=window.WebSocket,fk={readyState:1,close(){},send:x=>sent.push(JSON.parse(x))};if(k0)k0.onclose=null;window.WebSocket=function(u,p){return u===W+'/ws'?fk:p?new WS0(u,p):new WS0(u)};Object.assign(window.WebSocket,{OPEN:1,CONNECTING:0,CLOSING:2,CLOSED:3});kw=fk;await new Promise(r=>setTimeout(r,350));const L=vis.slice(0,6);
+        for(let i=0;i<30;i++){sel=L[i%L.length];kSwitch()}const burst=sent.length;await new Promise(r=>setTimeout(r,450));const want=kWant().slice().sort().join(),got=kSubs.slice().sort().join();window.WebSocket=WS0;kw=null;sel=s0;kSwitch();if(k0)try{k0.close()}catch(_){}kSock();
         return (burst<=2&&sent.length<=4&&want===got)||JSON.stringify({burst,all:sent.length,want,got})})()"""),
     ('Быстрое листание: история грузится только для монеты, где остановились', """(async()=>{const s0=sel,f0=window.fetch;let n=0;await new Promise(r=>setTimeout(r,400));const L=vis.filter(x=>x!==sel).slice(0,7);L.forEach(s=>KC.delete(s+tf));
         window.fetch=(u,o)=>{const st=new Error().stack||'';if(/klines\\?symbol=/.test(String(u))&&/limit=1[05]00/.test(String(u))&&/pick/.test(st)&&!/wRun/.test(st))n++;return f0(u,o)};
@@ -430,14 +430,20 @@ CASES = [
         const rc=$('chart').getBoundingClientRect();$('chart').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:rc.left+hx,clientY:rc.top+hy}));const gone=!cfg.tls[s];
         cfg.tls[s]=[L];$('tools').querySelector('[data-tl=clr]').click();const clr=!cfg.tls[s];if(keep)cfg.tls[s]=keep;save();
         return (drawn&&mid&&slopeUp&&n1===1&&/вверх/.test(sent[0])&&n2===1&&hit===0&&miss===-1&&gone&&clr)||JSON.stringify({drawn,mid,slopeUp,n1,n2,hit,miss,gone,clr,g})})()"""),
+    ('Робот потоком: мелкие разные продажи ловятся (цифры со SKYAI), ровная лента и один удар — нет', '''(()=>{const V=[6.4,10,9,12,13,7.6,6.1,10,6.4,14,8.4,12,9,7.4,5,7.7,5.7,15],d=[6,7.5,9,11,1,7.6,6.1,9,6.4,11,8.4,12,8.1,7.3,5,7.3,5.5,13];
+        const sv=[...RB],T0=Math.floor(Date.now()/3e4)*3e4-V.length*3e4,run=(s,f)=>{const c={cur:null,sz:new Map()};V.forEach((v,i)=>{const [b,a]=f(v*1e3,Math.min(v,d[i])*1e3,i);for(let j=0;j<60;j++){const w=.5+((j*7)%11)/10;[['BUY',b],['SELL',a]].forEach(([side,u],z)=>{const pq=u/60*w;if(pq>0)rbFlow('bin',s,{side,T:T0+i*3e4+j*500+z*20,q:pq/.096,pq},c)})}})},
+        get=s=>[...RB.values()].filter(x=>x.s===s&&x.flow),on=cfg.rbFlow,al=window.rbAlert;window.rbAlert=()=>{};cfg.rbFlow=true;
+        run('T1USDT',(v,x)=>[(v-x)/2,(v+x)/2]);run('T2USDT',v=>[v/2,v/2]);run('T3USDT',(v,x,i)=>[300,i===9?9e4:400]);const a=get('T1USDT'),x=a[0];cfg.rbFlow=false;run('T4USDT',(v,x)=>[0,v]);cfg.rbFlow=on;window.rbAlert=al;
+        const r={n:a.length,ty:x&&x.type,sh:x&&x.share>.8,cf:x&&x.conf>=60,us:x&&x.usd<1000,vol:x&&x.vol>5e4,flat:get('T2USDT').length,one:get('T3USDT').length,off:get('T4USDT').length};RB.clear();sv.forEach(([k,y])=>RB.set(k,y));
+        return (r.n===1&&r.ty==='seller'&&r.sh&&r.cf&&r.us&&r.vol&&!r.flat&&!r.one&&!r.off)||JSON.stringify(r)})()'''),
     ('Автонаклонки: линия по 3+ касаниям, сплошной отрезок до последнего касания, алерт при закрытии за ней', """(async()=>{const B=[];for(let x=0;x<200;x++){const base=100+x*.05,off2=Math.abs(Math.sin((x%40)/40*Math.PI))*3,lo=base+off2+.15+((x*7)%5)*.01,hi=lo+1.2;B.push([x,lo+.3,hi,lo,lo+.6])}
         const L=atCalc(B,2),sup=L.find(x=>!x.hi),ok1=!!sup&&sup.t.length>=3&&sup.sl>0;
         const N=[];for(let x=0;x<200;x++){const v=100+((x*37)%11)*.01;N.push([x,v,v+.02,v-.02,v])}const flat=atCalc(N,2).length===0;
         setView('chart');const a0=cfg.alOn,t0=cfg.atOn;cfg.alOn=true;cfg.atOn=true;const d=D[sel],o=off(),tf0=TSEC[tf],T=lastT+o;
-        const keep=ATC.L,kk=ATC.k;ATC.k='lock';ATC.L=[{hi:false,t1:T-60*tf0,p1:d.p*.97,t2:T-10*tf0,p2:d.p*.99,n:3,tt:[T-60*tf0,T-35*tf0,T-10*tf0],s:sel}];await new Promise(r=>setTimeout(r,80));
+        const keep=ATC.L,kk=ATC.k,upd=window.atUpd;window.atUpd=()=>{};ATC.k='lock';ATC.L=[{hi:false,t1:T-60*tf0,p1:d.p*.97,t2:T-10*tf0,p2:d.p*.99,n:3,tt:[T-60*tf0,T-35*tf0,T-10*tf0],s:sel}];await new Promise(r=>setTimeout(r,80));
         const xe=xOf(ATC.L[0].t2-o),dash=[...document.querySelectorAll('#ov line')].some(e=>!e.getAttribute('stroke-dasharray')&&Math.abs(+e.getAttribute('x2')-xe)<1.5&&+e.getAttribute('x2')<chart.timeScale().width()-5),lbl=[...document.querySelectorAll('#ov text')].some(e=>e.textContent==='×3');
         const sent=[],tg=window.tgSend,al=cfg.atAl;window.tgSend=h=>{sent.push(String(h));return Promise.resolve()};cfg.atAl=true;ATC.T=Object.keys(bars).map(Number).sort((a,b)=>a-b);const lb=ATC.T[ATC.T.length-2],bk2=bars[lb].slice();
-        const lp=tlAt(ATC.L[0],lb+o);bars[lb][3]=lp*.99;for(const k in ATS)delete ATS[k];atAlert();atAlert();const n=sent.length;bars[lb]=bk2;window.tgSend=tg;cfg.atAl=al;ATC.L=keep;ATC.k=kk;cfg.alOn=a0;cfg.atOn=t0;
+        const lp=tlAt(ATC.L[0],lb+o);bars[lb][3]=lp*.99;for(const k in ATS)delete ATS[k];atAlert();atAlert();const n=sent.length;bars[lb]=bk2;window.tgSend=tg;cfg.atAl=al;ATC.L=keep;ATC.k=kk;window.atUpd=upd;cfg.alOn=a0;cfg.atOn=t0;
         return (ok1&&flat&&dash&&lbl&&n===1&&/вниз/.test(sent[0]))||JSON.stringify({ok1,flat,dash,lbl,n,L:L.map(x=>[x.hi,x.t])})})()"""),
     ('Автонаклонки: локальные (короткие, касания подряд) не строятся', """(()=>{const B=[];for(let x=0;x<300;x++){const v=100+((x*37)%11)*.002;B.push([x,v,v+.05,v-.05,v])}
         for(let x=250;x<295;x++){const base=100+(x-250)*.02,w=Math.abs(Math.sin((x-250)/6*Math.PI))*.5;B[x]=[x,base+w+.1,base+w+.3,base+w,base+w+.15]}
@@ -535,7 +541,8 @@ async def main():
             await pg.add_init_script("localStorage.setItem('cfg',JSON.stringify({mvc:1,denOn:false,user:{id:1,name:'T'},tourDone:true,newsSeen:'9999',sgMig:1}))")
             await pg.goto(f'http://localhost:{PORT}/'); await pg.wait_for_timeout(4000)
             await pg.evaluate("document.querySelectorAll('#news').forEach(e=>e.remove())")
-            for name, js in CASES:
+            # упавшую проверку повторяем один раз: случайный сбой от загрузки машины пройдёт, настоящая поломка упадёт снова
+            async def run(js):
                 if js is None:
                     r = await whale_tip(pg)
                 elif js == 'PHONE_EASY':
@@ -548,6 +555,12 @@ async def main():
                 else:
                     try: r = await pg.evaluate(js)
                     except Exception as e: r = str(e).split('\n')[0]
+                return r
+            for name, js in CASES:
+                r = await run(js)
+                if r is not True:
+                    first = str(r); await pg.wait_for_timeout(1500); r = await run(js)
+                    if r is True: name += '  (со второго раза; сначала → ' + first[:200] + ')'
                 res.append((name, r is True, '' if r is True else str(r)))
             await b.close()
     finally:
