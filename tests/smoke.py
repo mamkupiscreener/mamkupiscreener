@@ -730,7 +730,7 @@ async def cut_comments():
 async def drag_wheel(pg):
     """Настоящая мышь: тянем график и крутим колесо. Покадрово сверяем луч с местом, где нарисованы свечи; свеча под курсором должна остаться под ним."""
     try:
-        await pg.evaluate("""(()=>{setView('chart');document.querySelectorAll('#news').forEach(e=>e.remove());chart.timeScale().resetTimeScale();const T=Object.keys(bars).map(Number).sort((a,b)=>a-b),t=T[T.length-25];window._dw={r:cfg.rays[sel],pt:null,L:[],on:1};cfg.rays[sel]=[{t:t+off(),p:bars[t][3]}];
+        await pg.evaluate("""(()=>{setView('chart');document.querySelectorAll('#news').forEach(e=>e.remove());$('ctoasts').innerHTML='';/* уведомление прошлого теста висит над графиком и ловит мышь */chart.timeScale().resetTimeScale();const T=Object.keys(bars).map(Number).sort((a,b)=>a-b),t=T[T.length-25];window._dw={r:cfg.rays[sel],pt:null,L:[],on:1};cfg.rays[sel]=[{t:t+off(),p:bars[t][3]}];
           _dw.pr={paneViews:()=>[{zOrder:()=>'bottom',renderer:()=>({draw:()=>{_dw.pt=chart.timeScale().timeToCoordinate(t)}})}],updateAllViews(){}};cs.attachPrimitive(_dw.pr);
           const ch=new MessageChannel();ch.port1.onmessage=()=>{if(!window._dw)return;const c=[...$('ov').querySelectorAll('circle')].filter(e=>e.getAttribute('r')==='3.5'&&e.getAttribute('fill')===cfg.col.lv).pop();if(c&&_dw.pt>0)_dw.L.push(Math.abs(c.getAttribute('cx')-_dw.pt))};(function f(){if(!window._dw||!_dw.on)return;ch.port2.postMessage(0);requestAnimationFrame(f)})()})()""")
         await pg.wait_for_timeout(400)
