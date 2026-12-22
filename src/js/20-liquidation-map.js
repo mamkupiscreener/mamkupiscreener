@@ -39,7 +39,7 @@ setInterval(()=>{if(lqmOn()&&!document.hidden&&!document.body.classList.contains
 // ===== СВЕРКА КАРТЫ С РЕАЛЬНЫМИ ЛИКВИДАЦИЯМИ: цена прошла крупный кластер — были ли в эту минуту настоящие ликвидации этой стороны на Binance.
 // На графике у уровня — «✓ выбило $X» или «✗ пусто» (10 минут), в подсказке — сколько раз карта попала (копится по всем монетам).
 LQM.rl=[];LQM.chk=[];LQM.mk=[];
-let LQACC={n:0,w:0};try{LQACC=Object.assign(LQACC,JSON.parse(localStorage.getItem('lqmAcc')||'{}'))}catch(e){erq(e)}
+let LQACC=lsGet('lqmAcc',{n:0,w:0});
 function lqmLiq(s,side,usd,t){if(s!==LQM.s)return;LQM.rl.push([t||Date.now(),side,usd,s]);const lim=Date.now()-6e5;while(LQM.rl.length&&LQM.rl[0][0]<lim)LQM.rl.shift()}
 function lqmTick(){if(!lqmOn()||!LQM.st||LQM.s!==sel||!D[sel]||!D[sel].p)return;const p=D[sel].p,pp=LQM.pp,now=Date.now();LQM.pp=p;
  if(pp&&pp!==p&&LQM.s===sel){let mx=0;for(const M of [LQM.L,LQM.S])for(const u of M.values())if(u>mx)mx=u;const lo=Math.min(p,pp),hi=Math.max(p,pp);

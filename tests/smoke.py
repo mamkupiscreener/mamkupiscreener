@@ -26,6 +26,26 @@ def kl(n, iv, seed):
     return out
 
 
+async def broken_store(pg):
+    """Испорченная память браузера (сбой записи, чужой файл) не должна мешать скринеру открыться."""
+    b = pg.context.browser; bad = []
+    KEYS = ['arc', 'tgl', 'onch', 'esno', 'lsts', 'lstf', 'dage', 'frc', 'oiacc', 'lqmAcc', 'pms3', 'rbStat', 'alOut', 'keep', 'dos', 'ghost', 'ghL', 'gtEvo', 'ghT', 'ruC', 'ruR', 'pf', 'avg', 'alx', 'fav', 'ct_okx']
+    async def one(v, cfgx):
+        c = await b.new_context(viewport={'width': 1300, 'height': 800}); q = await c.new_page(); er = []
+        q.on('pageerror', lambda e: er.append(str(e)[:160]))
+        await q.route('**/*', lambda r: r.continue_() if 'localhost' in r.request.url else r.abort())
+        cf = dict({'mvc': 1, 'user': {'id': 1, 'name': 'T'}, 'tourDone': True, 'newsSeen': '9999', 'sgMig': 1}, **cfgx)
+        st = {k: v for k in KEYS} if v is not None else {}
+        await q.add_init_script("if(!window.name){window.name='x';const s=%s;for(const k in s)localStorage.setItem(k,s[k])}" % json.dumps(dict(st, cfg=json.dumps(cf))))
+        await q.goto(f'http://localhost:{PORT}/', wait_until='domcontentloaded'); await q.wait_for_timeout(900)
+        r = await q.evaluate("(()=>{try{setView('ghost');setView('archive');setView('dos');setView('chart');return [typeof APPV,...erqTx().map(String)]}catch(e){return ['не запустился: '+e.message]}})()")
+        if r[:1] != ['string'] or len(r) > 1 or er: bad.append(f'{v or cfgx}: {(er + r[1:] + r[:1])[:2]}')
+        await c.close()
+    junk = dict(gs='x', rOff='x', fs=None, oh=[], tabs=[None], rays=None, ex='bin', al=[None], col=[], lqMin={}, mtf=0, rbEx={}, vol='громко')
+    await asyncio.gather(*[one(v, {}) for v in ('true', '[null]', '{"a":null}', '{bad')], one(None, junk))
+    return not bad or ' | '.join(bad)
+
+
 # --- сценарии: имя → JS, который возвращает true или строку с описанием проблемы
 CASES = [
     ('Список монет заполнен', "document.querySelectorAll('#tb tr[data-s]').length>=5||'строк: '+document.querySelectorAll('#tb tr[data-s]').length"),
@@ -731,6 +751,8 @@ CASES = [
     ('Листинг звенит один раз, даже если память браузера заполнена', """(async()=>{const F0=window.fetch,S0=Storage.prototype.setItem,o=lstAlert,l0=localStorage.getItem('lsts'),m0=LSM.a,on=cfg.lstOn,ld=mkLead;let n=0;window.lstAlert=()=>{n++};cfg.lstOn=true;mkLead=true;LSM.a={};localStorage.setItem('lsts',JSON.stringify({old:Date.now()}));
         Storage.prototype.setItem=function(k,v){if(k==='lsts')throw new DOMException('quota','QuotaExceededError');return S0.call(this,k,v)};window.fetch=(u,x)=>String(u).includes('/lst')?Promise.resolve(new Response(JSON.stringify({items:[{id:'x1',ex:'Binance',kind:'new',coins:['ABC'],title:'ABC',t:Date.now()-6e4}]}))):F0(u,x);
         try{for(let i=0;i<4;i++)await lstPoll()}finally{Storage.prototype.setItem=S0;window.fetch=F0;window.lstAlert=o;LSM.a=m0;cfg.lstOn=on;mkLead=ld;l0?localStorage.setItem('lsts',l0):localStorage.removeItem('lsts')}return n===1||'алертов: '+n})()"""),
+    ('Испорченная память браузера: скринер всё равно открывается', broken_store),
+    ('Перенос настроек текстом: без входа, токена и ключей бирж, чужой вход не подставить', """(()=>{const K=['auth','user','tgT','bk','bs','esKey'],o={};K.forEach(k=>o[k]=cfg[k]);const e=[],fs=cfg.fs,fv=fav;try{Object.assign(cfg,{auth:{id:7,hash:'СЕКРЕТ1'},tgT:'СЕКРЕТ2',bk:'СЕКРЕТ3',bs:'СЕКРЕТ4',esKey:'СЕКРЕТ5'});openCfg('main');let t=$('io');if(!t)return 'поля переноса нет';if(/СЕКРЕТ/.test(t.value))e.push('в тексте секреты: '+t.value.match(/СЕКРЕТ./g));const x=JSON.parse(t.value);if(x.cfg.fs!==fs)e.push('настройки не выгрузились');cfg.auth={id:1,hash:'мой'};t.value=JSON.stringify({cfg:{auth:{id:7,hash:'чужой'},bk:'чужой',fs:15,oh:[],gs:'x'},fav:['SOLUSDT',5]});document.querySelector('#cfg [data-imp]').click();if(cfg.auth.id!==1||cfg.bk==='чужой')e.push('чужой вход принят');if(cfg.fs!==15)e.push('настройка не загрузилась');if(cfg.gs==='x'||Array.isArray(cfg.oh))e.push('мусор принят');if(fav.join()!=='SOLUSDT')e.push('избранное '+fav)}finally{fav=fv;cfg.fs=fs;closeCfg();save();K.forEach(k=>{if(o[k]===undefined)delete cfg[k];else cfg[k]=o[k]})}return !e.length||e.join(' | ')})()"""),
     ('Роботы: одна незнакомая монета не глушит биржу (Bybit, Gate — подписка по одной, Hyperliquid — только свои)', """(async()=>{const W0=window.WebSocket,S0=rbSyms,on=cfg.rbOn,ex=cfg.rbEx,mk=cfg.rbMkt,keep=Object.assign({},rbWs),L=[],e=[],g0=Object.assign({},gtCt),h0=[...hlSy];window.WebSocket=function(u){this.u=u;this.tx=[];this.send=x=>this.tx.push(JSON.parse(x));this.close=()=>{};this.readyState=1;L.push(this)};
         try{for(const k in rbWs)delete rbWs[k];cfg.rbOn=true;rbSyms=['SOLUSDT','NOSUCHUSDT','1000SHIBUSDT'];gtCt.SOL_USDT=1;gtCt.SHIB_USDT=10;gtCt.NOSUCH_USDT=1;hlSy.clear();hlSy.add('SOL');hlSy.add('kSHIB');rbByb();await rbGat();await rbHl();rbSpot('byb');rbSpot('gat');rbBgt();L.forEach(w=>w.onopen&&w.onopen());
           const by=u=>(L.find(w=>w.u.includes(u))||{tx:[]}).tx,coin=a=>new Set(a.map(x=>x.split('.').pop())).size;

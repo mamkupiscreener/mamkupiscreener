@@ -11,7 +11,7 @@ const GTD=[
 // эволюция турнира: раз в неделю худший призрак (в минусе за 30 дней) заменяется «потомком» лучшего —
 // берёт настройки лучшего (стоп, тейк, безубыток, трейлинг, время, порог уверенности) с небольшими случайными изменениями.
 // Свои источники сигналов он сохраняет (Пампер остаётся на пампах). «Против толпы» в эволюции не участвует — он контроль
-let GTE={t:0,ov:{},log:[]};try{GTE=Object.assign(GTE,JSON.parse(localStorage.getItem('gtEvo')||'{}'))}catch(e){erq(e)}
+let GTE=lsGet('gtEvo',{t:0,ov:{},log:[]});
 const GTP=['slK','rr','be','tr','tm','minConf'];GTD.forEach(g=>{g.base=g.base||{n:g.n,d:g.d};if(g.fixed){delete GTE.ov[g.id];return}const o=GTE.ov[g.id];if(o)Object.assign(g,o)});
 function gtDesc(g){return `Стоп ${(+g.slK).toFixed(2)} волатильности, ${g.rr?`тейк 1:${(+g.rr).toFixed(1)}`:'без тейка'}${g.be?`, безубыток на +${(+g.be).toFixed(1)} стопа`:''}${g.tr?`, трейлинг с +${(+g.tr[0]).toFixed(1)} стопа`:''}${g.minConf?`, только уверенность от ${g.minConf}%`:''}${g.tm?`, держит до ${g.tm} мин`:', без ограничения по времени'}`}
 function gtEvolve(force){const now=Date.now();if(!force&&now-(GTE.t||0)<7*864e5)return;const from=now-30*864e5;
@@ -25,7 +25,7 @@ function gtEvolve(force){const now=Date.now();if(!force&&now-(GTE.t||0)<7*864e5)
  GTP.forEach(k=>{delete W[k]});Object.assign(W,ov);GTE.ov[W.id]=ov;GTE.t=now;GTS[W.id]={pos:[],hist:[]};gtDirty=1;localStorage.setItem('gtEvo',JSON.stringify(GTE));
  toast(`🧬 Эволюция турнира: «${GTE.log[0].w}» (${GTE.log[0].ws}% за 30 дней) заменён на «${ov.n}» — потомка «${B.n}»`,null,12000)}
 setInterval(()=>{try{gtEvolve()}catch(e){erq(e)}},36e5);setTimeout(()=>{try{gtEvolve()}catch(e){erq(e)}},90000);
-let GTS={};try{GTS=JSON.parse(localStorage.getItem('ghT')||'{}')}catch(e){erq(e)}GTD.forEach(g=>{if(!GTS[g.id])GTS[g.id]={pos:[],hist:[]}});
+let GTS=lsGet('ghT',Object.fromEntries(GTD.map(g=>[g.id,{pos:[],hist:[]}])));for(const k in GTS){const o=GTS[k];if(typeof o!=='object'){delete GTS[k];continue}for(const q of ['pos','hist'])o[q]=Array.isArray(o[q])?o[q].filter(x=>x&&x.s):[]}
 let gtDirty=0;const gtSave=()=>{for(const k in GTS){const H=GTS[k].hist=GTS[k].hist.slice(0,1500);for(let i=60;i<H.length;i++)delete H[i].ev}   // журнал событий храним у последних 60 сделок каждого призрака — у старых он восстанавливается из входа и выхода
  lsPut('ghT',GTS,i=>{const n=[1000,600,350,200,100][i];for(const k in GTS)GTS[k].hist=GTS[k].hist.slice(0,n);return true})};setInterval(()=>{if(gtDirty){gtDirty=0;gtSave()}},5000);
 /* ===== разбор «где теряем» (жалоба 21.12: почти все призраки в минусе).

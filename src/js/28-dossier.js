@@ -1,6 +1,6 @@
 // ===== ДОСЬЕ НА АЛГОРИТМЫ: узнаём одного и того же робота по почерку на разных монетах
 const DOSN=['Пила','Метроном','Кукушка','Дятел','Маятник','Кран','Пылесос','Насос','Часовщик','Сверло','Метла','Капля','Ткач','Паук','Сова','Ворон','Лис','Бобр','Крот','Шмель','Удав','Акула','Волк','Барсук','Ёж','Носорог','Сокол','Призрак','Тень','Зеркало','Эхо','Молот','Гвоздь','Кирка','Пружина','Шестерня','Компас','Якорь','Маяк','Колокол','Барабан','Свисток','Гонг','Кочегар','Мельник','Скрипач','Сапёр','Лоцман'];
-let DOS={};try{DOS=JSON.parse(localStorage.getItem('dos')||'{}')}catch(e){erq(e)}
+let DOS=lsGet('dos',{});for(const k in DOS)if(typeof DOS[k]!=='object')delete DOS[k];
 const DOSSUB=()=>cfg.dosSub||(cfg.dosSub=[]);
 const dosSave=()=>{const K=Object.keys(DOS);if(K.length>400)K.sort((a,b)=>DOS[a].last-DOS[b].last).slice(0,K.length-400).forEach(k=>delete DOS[k]);try{localStorage.setItem('dos',JSON.stringify(DOS))}catch(e){erq(e)}};
 function dosSig(x){const ub=Math.round(Math.log(Math.max(10,x.usd||10))/Math.log(1.6)),iv=x.iv>0?Math.round(Math.log2(x.iv)*2):'-';return [x.type,x.side,String(x.ex),ub,iv].join('|')}

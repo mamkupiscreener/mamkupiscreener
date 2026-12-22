@@ -4,9 +4,9 @@ const LSTK={new:['🆕','Листинг'],del:['⛔','Делистинг'],warn:
 function lstAlert(a){const K=LSTK[a.kind]||LSTK.new,cs=a.coins||[],c=cs[0]||'',s=c&&D[c+'USDT']?c+'USDT':'',txt=`${K[1]} на ${a.ex}${cs.length?': '+cs.join(', '):''}`;
  try{arch('lst',s,txt+' — '+a.title,a.kind==='del'||a.kind==='warn'?-1:1)}catch(e){erq(e)}toast(`${K[0]} ${txt}${a.kind==='fut'?' · '+a.title:''}`,s||undefined,20000);try{sfx(cfg.sAl)}catch(e){erq(e)}if(cfg.lstVoice!==false)try{say(K[1]+' на '+a.ex.replace(' Futures','')+(c?', '+c:''))}catch(e){erq(e)}}
 const LSM={a:{},b:{}};   // запас в памяти: если память браузера заполнена, один листинг не должен звенеть каждую минуту
-async function lstPoll(){if(!WORKER_URL||cfg.lstOn===false||!mkLead)return;try{const r=await(await fetch(WORKER_URL+'/lst',{cache:'no-store'})).json();HLT.srv=Date.now();const L=(r&&r.items)||[];let S=null;try{S=JSON.parse(localStorage.getItem('lsts')||'null')}catch(e){erq(e)}S=Object.assign(S||{},LSM.a);const first=!Object.keys(S).length;const now=Date.now();
+async function lstPoll(){if(!WORKER_URL||cfg.lstOn===false||!mkLead)return;try{const r=await(await fetch(WORKER_URL+'/lst',{cache:'no-store'})).json();HLT.srv=Date.now();const L=(r&&r.items)||[];const S=Object.assign(lsGet('lsts',{}),LSM.a);const first=!Object.keys(S).length;const now=Date.now();
  for(const a of L.slice().reverse()){if(S[a.id])continue;S[a.id]=now;if(!first&&+a.t>0&&now-a.t<3*3600e3&&(a.coins||[]).length)lstAlert(a)}for(const k in S)if(now-S[k]>40*864e5)delete S[k];LSM.a=S;localStorage.setItem('lsts',JSON.stringify(S))}catch(e){erq(e)}}
-async function lstFut(){if(cfg.lstOn===false||!mkLead||window.bnBan&&bnBan())return;try{const r=await j(F+'/fapi/v1/exchangeInfo'),now=Date.now();if(!r||!Array.isArray(r.symbols)||r.symbols.length<100)return;let S=null;try{S=JSON.parse(localStorage.getItem('lstf')||'null')}catch(e){erq(e)}S=Object.assign(S||{},LSM.b);const first=!Object.keys(S).length;
+async function lstFut(){if(cfg.lstOn===false||!mkLead||window.bnBan&&bnBan())return;try{const r=await j(F+'/fapi/v1/exchangeInfo'),now=Date.now();if(!r||!Array.isArray(r.symbols)||r.symbols.length<100)return;const S=Object.assign(lsGet('lstf',{}),LSM.b);const first=!Object.keys(S).length;
  for(const x of r.symbols){if(x.quoteAsset!=='USDT'||x.contractType!=='PERPETUAL'||S[x.symbol])continue;const ob=+x.onboardDate||0,pend=x.status==='PENDING_TRADING',fresh=x.status==='TRADING'&&now-ob<24*3600e3;S[x.symbol]=1;
   if(!first&&(pend||fresh))lstAlert({ex:'Binance Futures',kind:'fut',coins:[x.baseAsset],title:pend?(ob>now?'торги с '+new Date(ob).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'скоро начнутся торги'):'уже торгуется'})}
  LSM.b=S;localStorage.setItem('lstf',JSON.stringify(S))}catch(e){erq(e)}}
@@ -42,6 +42,8 @@ let swMin=300,swMT=0;
 function swNeed(){const L=$('list'),S=$('side'),T=L.querySelector('table');if(!T||!S.offsetWidth||!L.clientWidth||L.style.display==='none')return swMin;/* список скрыт (режим «Ерши») — мерить нечего, иначе панель раздувалась бы с каждым замером */const w0=T.style.width;T.style.width='max-content';const tw=T.offsetWidth;T.style.width=w0;const cs=getComputedStyle(L),pd=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight);const z=+L.style.zoom||1;swMin=Math.max(300,Math.min(innerWidth-300,Math.ceil((tw+pd)*z+(S.offsetWidth-L.clientWidth*z)+4)));return swMin}
 // файлом с настройками часто делятся, поэтому вход в аккаунт, ключи бирж и токен бота в него не попадают
 const BAKK=['cfg','fav','pf','arc','bgimg','oiacc'],BAKNO=SYKEEP.concat('esKey'),BAKIMG=/^data:image\/(png|jpe?g|webp|gif|avif);base64,[\w+/=]+$/;
+// настройки наружу — всегда без входа в Telegram, токена бота и ключей бирж
+const cfgOut=()=>{const c=Object.assign({},cfg);BAKNO.forEach(k=>delete c[k]);return c};
 function bakObj(){try{save()}catch(e){erq(e)}const o={app:'mamkupiscreener',v:1,t:Date.now(),ls:{}};BAKK.forEach(k=>{let v=localStorage.getItem(k);if(v==null)return;if(k==='cfg'){const c=JSON.parse(v);BAKNO.forEach(x=>delete c[x]);v=JSON.stringify(c)}o.ls[k]=v});return o}
 async function b64z(s){const st=new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'));const b=new Uint8Array(await new Response(st).arrayBuffer());let r='';for(let i=0;i<b.length;i+=8192)r+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(r).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 async function unb64z(t){const s=atob(t.replace(/-/g,'+').replace(/_/g,'/')),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
@@ -54,7 +56,7 @@ function bakExport(){const o=bakObj();const b=new Blob([JSON.stringify(o)],{type
 function bakImport(f){if(!f)return;const rd=new FileReader();rd.onload=()=>{try{bakApply(JSON.parse(rd.result))}catch(e){toast('Это не файл настроек скринера')}};rd.readAsText(f)}
 // файл мог быть подделан: знаки разметки в текстах заменяем похожими, фон берём, только если это правда картинка, вход и ключи всегда остаются свои
 const bakTxt=v=>typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”'):Array.isArray(v)?v.map(bakTxt):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[bakTxt(k),bakTxt(x)])):v;
-function bakPick(o){if(!o||o.app!=='mamkupiscreener'||!o.ls||!o.ls.cfg)throw new Error('не файл настроек');const put={};let cur={};try{cur=JSON.parse(localStorage.getItem('pf')||'{}')}catch(e){erq(e)}
+function bakPick(o){if(!o||o.app!=='mamkupiscreener'||!o.ls||!o.ls.cfg)throw new Error('не файл настроек');const put={};const cur=lsGet('pf',{});
  for(const k of BAKK){const v=o.ls[k];if(typeof v!=='string')continue;if(k==='bgimg'){if(BAKIMG.test(v))put[k]=v;continue}
   let x=null;try{x=bakTxt(JSON.parse(v))}catch(e){erq(e)}if(!x||typeof x!=='object'||Array.isArray(x)!==(k==='fav'||k==='arc')){if(k==='cfg')throw new Error('не файл настроек');continue}
   if(k==='cfg'){BAKNO.forEach(n=>{if(cfg[n]!=null)x[n]=cfg[n];else delete x[n]});x.seenV=APPV}if(k==='pf'&&(cur.sec||0)>(x.sec||0))continue;put[k]=JSON.stringify(x)}
@@ -120,7 +122,7 @@ function findDenP(bk,price,mn,mu){const lv=[...bk.bids.map(x=>[+x[0],+x[1],1]),.
 function findDen(bk,price){const lv=[...bk.bids.map(x=>[+x[0],+x[1],1]),...bk.asks.map(x=>[+x[0],+x[1],-1])].map(x=>({p:x[0],usd:x[0]*x[1],side:x[2],dist:Math.abs(x[0]/price-1)*100}));
  if(!lv.length)return [];const s=lv.map(x=>x.usd).sort((x,y)=>x-y),med=s[Math.floor(s.length/2)]||1;
  return lv.filter(x=>x.usd>=cfg.denMin&&x.usd>=cfg.denMult*med).sort((x,y)=>y.usd-x.usd)}
-const DAG=(()=>{try{return JSON.parse(localStorage.getItem('dage')||'{}')}catch(e){return {}}})();let dagT=0;
+const DAG=lsGet('dage',{});let dagT=0;
 function dagGet(s,key,now){const k=s+'|'+key,v=DAG[k];let t0;if(v&&now-v[1]<180000)t0=v[0];else t0=now;DAG[k]=[t0,now];if(now-dagT>30000){dagT=now;for(const q in DAG)if(now-DAG[q][1]>180000)delete DAG[q];try{localStorage.setItem('dage',JSON.stringify(DAG))}catch(e){erq(e)}}return t0}
 addEventListener('pagehide',()=>{try{localStorage.setItem('dage',JSON.stringify(DAG))}catch(e){erq(e)}});
 // плотности открытой монеты рисуются на графике: если графика не видно (вкладка скрыта, открыта «Лента», карта плотностей, сетка) — стакан на 1000 уровней (вес 20, раз в 3 с ≈ 400 из 2400 в минуту) не качаем

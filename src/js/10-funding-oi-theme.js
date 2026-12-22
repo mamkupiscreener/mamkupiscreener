@@ -1,6 +1,6 @@
 // ===== ПЕРЕКОС ФАНДИНГА ПЕРЕД ВЫПЛАТОЙ: большой фандинг и до выплаты меньше 10 минут — перед выплатой цену часто двигают против переплачивающей стороны
 const FRAL={};
-let FRC={};try{FRC=JSON.parse(localStorage.getItem('frc')||'{}')}catch(e){erq(e)}
+let FRC=lsGet('frc',{});
 function frAlChk(){if(cfg.frAl===false||!mkLead)return;const thr=(cfg.frAlP||.1)/100,now=Date.now();
  // за один проход — не больше трёх самых перекошенных, остальные помечаем, чтобы не капали по одному
  const L=Object.values(D).filter(d=>d.fr!=null&&d.nf&&Math.abs(d.fr)>=thr&&okS(d)&&d.nf-now>0&&d.nf-now<=10*6e4&&!FRAL[d.s+d.nf]).sort((a,b)=>Math.abs(b.fr)-Math.abs(a.fr));L.forEach(d=>FRAL[d.s+d.nf]=now);
@@ -12,7 +12,7 @@ function frAlChk(){if(cfg.frAl===false||!mkLead)return;const thr=(cfg.frAlP||.1)
   if(cfg.frTg===true){try{const cc=tgCard(d,`💸 <b>Перекос фандинга</b> <code>${hx(c)}</code> ${(d.fr*100).toFixed(3)}% — выплата через ${m} мин\n${neg?'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх':'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив'}`);tgSend(cc.text,0,cc.kb,'fr')}catch(e){erq(e)}}}
  for(const k in FRAL)if(now-FRAL[k]>12*36e5)delete FRAL[k]}
 const arr=r=>{if(!Array.isArray(r))throw new Error(r.msg||'ошибка');return r};
-let oiAcc={};try{oiAcc=JSON.parse(localStorage.getItem('oiacc')||'{}');for(const k in oiAcc)if(k.startsWith('bgx')&&oiAcc[k].some(z=>z[1]>5e6))delete oiAcc[k]}catch(e){erq(e)}let oiAccT=0;
+let oiAcc=lsGet('oiacc',{});for(const k in oiAcc)if(!k.startsWith('astnh')&&!Array.isArray(oiAcc[k])||k.startsWith('bgx')&&oiAcc[k].some(z=>!z||z[1]>5e6))delete oiAcc[k];let oiAccT=0;
 function oiAccSave(){if(Date.now()-oiAccT<20000)return;oiAccT=Date.now();const lim=Date.now()-24*36e5;for(const k in oiAcc){oiAcc[k]=oiAcc[k].filter(x=>x[0]>lim);if(!oiAcc[k].length)delete oiAcc[k]}try{localStorage.setItem('oiacc',JSON.stringify(oiAcc))}catch(e){erq(e)}}
 // запрос к бирже: сначала напрямую, при запрете браузера — через воркер. У воркера дневной лимит запросов общий с ботом, поэтому зря его не тратим:
 // «такой монеты нет» (400/404) — ответ окончательный; раздел биржи, который трижды подряд не пустил напрямую, а через воркер ответил, 10 минут идёт сразу через воркер.

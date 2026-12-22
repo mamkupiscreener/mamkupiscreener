@@ -1,5 +1,5 @@
 // ===== ПРИЗРАК: невидимый трейдер торгует на бумаге по сигналам скринера и сам ведёт сделку
-let GH={pos:[],hist:[]};try{GH=Object.assign(GH,JSON.parse(localStorage.getItem('ghost')||'{}'))}catch(e){erq(e)}
+let GH=lsGet('ghost',{pos:[],hist:[]});for(const k of ['pos','hist'])GH[k]=GH[k].filter(x=>x&&x.s);
 // запись в память браузера с защитой от переполнения (лимит ~5 МБ на сайт): если не влезло — урезаем старое и пробуем снова, а не теряем всё молча
 function lsPut(key,obj,shrink){for(let i=0;i<5;i++){try{localStorage.setItem(key,JSON.stringify(obj));return true}catch(e){if(!shrink||!shrink(i))break}}
  if(!lsPut.w){lsPut.w=1;try{toast('⚠ Память браузера переполнена — часть старой истории призраков не сохранилась. Освободить: ⚙ → Перенос настроек.')}catch(e){erq(e)}}return false}
@@ -15,7 +15,7 @@ const ghP=v=>+(+v).toPrecision(6);
 // объём по статистике: какие сигналы у призрака реально зарабатывают
 const GHAN=(src,dir)=>(GHK[src]||src)+(dir>0?' · лонг':' · шорт');
 // ===== обучение призрака =====
-let GHL={cnt:{},skip:[]};try{GHL=Object.assign(GHL,JSON.parse(localStorage.getItem('ghL')||'{}'))}catch(e){erq(e)}
+let GHL=lsGet('ghL',{cnt:{},skip:[]});
 const ghLSave=()=>{try{localStorage.setItem('ghL',JSON.stringify(GHL))}catch(e){erq(e)}};
 const GHSS=[[0,7,'Азия'],[7,13,'Европа'],[13,21,'США'],[21,24,'ночь']];
 function ghSess(t){const h=new Date(t).getUTCHours();return GHSS.find(x=>h>=x[0]&&h<x[1])[2]}

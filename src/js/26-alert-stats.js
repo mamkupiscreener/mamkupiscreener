@@ -7,7 +7,7 @@ var ALS={st:{},cs:{}};
 // строка результата: [время, тип, монета, направление, ход за 5, 15, 60 минут, дальше всего в сторону сигнала, дальше всего против] — всё в %
 var AO={R:[],K:new Map(),srv:[],bad:{},Q:new Map(),qT:0,busy:false};
 const aoK=(t,k,s)=>t+k+s,AODAY=7,AOCAP=600;
-try{AO.R=(JSON.parse(localStorage.getItem('alOut')||'[]')||[]).filter(r=>Array.isArray(r)&&r.length===9)}catch(e){erq(e)}
+AO.R=lsGet('alOut',[]).filter(r=>Array.isArray(r)&&r.length===9);
 AO.R.forEach(r=>AO.K.set(aoK(r[0],r[1],r[2]),r));
 try{localStorage.removeItem('alStat')}catch(e){erq(e)}
 function aoEval(K,i,dir){const p=+K[i][1];if(!(p>0)||!K[i+59])return null;const mv=x=>(x/p-1)*100,r2=v=>Math.round(v*1000)/1000;let up=0,dn=0;for(let n=i;n<i+60;n++){up=Math.max(up,mv(+K[n][2]));dn=Math.min(dn,mv(+K[n][3]))}
@@ -129,7 +129,7 @@ function keepSave(){try{const n=Date.now(),bt={};
  const rbo=rb.slice(0,250).map(([k,x])=>{const o={};for(const f in x){const v=x[f];if(v==null||typeof v!=='object')o[f]=v}o.tr=(x.tr||[]).slice(-20);return [k,o]});
  const pm=Object.values(PM).filter(o=>n-o.seen<30*6e4).map(o=>Object.assign({},o,{spark:(o.spark||[]).slice(-36)}));
  localStorage.setItem('keep',JSON.stringify({t:n,bt,rb:rbo,pm,al:PMAL,ra:rbAlT}))}catch(e){try{localStorage.removeItem('keep')}catch(_){erq(_)}}}
-(function keepLoad(){try{const K=JSON.parse(localStorage.getItem('keep')||'null');if(!K)return;const n=Date.now();
+(function keepLoad(){try{const K=lsGet('keep',{bt:{},rb:[],pm:[],al:{},ra:{}});const n=Date.now();
  for(const s in K.bt||{}){const a=K.bt[s].filter(x=>n-x[0]<24*3600e3).map(x=>({t:x[0],side:x[1]?'BUY':'SELL',p:x[2],usd:x[3]}));if(a.length)BT[s]=a.concat(BT[s]||[]).slice(-400)}
  (K.rb||[]).forEach(([k,x])=>{if(n-x.last<15*6e4&&!RB.has(k))RB.set(k,x)});
  (K.pm||[]).forEach(o=>{if(n-o.seen<30*6e4&&!PM[o.s])PM[o.s]=o});

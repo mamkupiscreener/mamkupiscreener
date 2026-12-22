@@ -1,6 +1,6 @@
 // ===== профиль: уровни, рамки, награды =====
 const PF={sec:0,srv:null,unsent:0,lastIn:Date.now(),day:'',daySec:0};
-try{Object.assign(PF,JSON.parse(localStorage.getItem('pf')||'{}'))}catch(e){erq(e)}
+Object.assign(PF,lsGet('pf',{sec:0,unsent:0,day:'',daySec:0}));
 const pfSave=()=>{try{localStorage.setItem('pf',JSON.stringify({sec:PF.sec,day:PF.day,daySec:PF.daySec,days:PF.days||[],st:PF.st||{},ach:PF.ach||{},coins:PF.coins||[],maxL:PF.maxL||1}))}catch(e){erq(e)}};
 const LV_H=n=>n<=1?0:0.15*Math.pow(n-1,1.75);   // часов нужно до уровня n (уровень 100 ≈ 466 ч)
 const pfTot=()=>Math.max(PF.sec,PF.srv||0);

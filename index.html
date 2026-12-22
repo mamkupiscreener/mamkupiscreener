@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-DBRrm/vG5fGdoaDeh22uQwI8My1RV9gvdXX5t2U+5Rk=' 'sha256-xlr1LOxCorakZLRKcIB74GqeWL7Qz2i/nWFIo6Eg2cA=' https://telegram.org/js/; worker-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https: wss: data: blob: ws://127.0.0.1:* ws://localhost:*; frame-src 'self' https://oauth.telegram.org https://*.instagram.com https://*.facebook.com https://*.tiktok.com"><meta name="viewport" content="width=device-width,initial-scale=1"><title>mamkupiscreener</title><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0c0d10"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&family=Jura:wght@500;700&family=Play:wght@400;700&family=Comfortaa:wght@500;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Golos+Text:wght@400;500;600;700&display=swap">
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-DBRrm/vG5fGdoaDeh22uQwI8My1RV9gvdXX5t2U+5Rk=' 'sha256-nMWFVcxRqTRpbww0pKWXk1I5/Cv+40MztreM7SKquzU=' https://telegram.org/js/; worker-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https: wss: data: blob: ws://127.0.0.1:* ws://localhost:*; frame-src 'self' https://oauth.telegram.org https://*.instagram.com https://*.facebook.com https://*.tiktok.com"><meta name="viewport" content="width=device-width,initial-scale=1"><title>mamkupiscreener</title><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0c0d10"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&family=Jura:wght@500;700&family=Play:wght@400;700&family=Comfortaa:wght@500;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Golos+Text:wght@400;500;600;700&display=swap">
 <script>/*!
  * @license
  * TradingView Lightweight Charts™ v4.1.3
@@ -1035,18 +1035,26 @@ let ALC={},ALV=5,alLines=[],MT={},trErr='',trBusy=0,srvOff=null,mgCh=[],mgWs=nul
 const $=id=>document.getElementById(id),D={},RW={},oc={},EQ=new Set(),acc={};
 let sel='BTCUSDT',tf='5m',sk='ch',sd=-1,q='',dirty=1,kw,chart,cs,vs,vis=[],ord='',hh='',fav=[],oiErr='',sec='main',bind=null,lastOI='',ac,tool=null,pend=null,hov=null,rl=null,bars={},pl=[],dragged=0;
 let cfg={cols:['ch','natr','n','vol'],hb:['ch','natr','vol','fr'],pin:false,tz:'local',fs:13,ff:'sys',sw:480,gv:true,gh:true,gs:0,oi:true,moi:true,snd:true,vol:.4,tick:false,al:[],ex:['bin','byb','okx','gat','bgt','mexc','kuc','htx','bgx','hl','ast','krk'],ost:'line',oh:34,oc:0,ofs:11,cfs:12,mag:'off',xs:2,lv:{},bl:[],showC:true,showS:true,rays:{},tls:{},scOn:true,scP:3,scK:1.5,scW:5,scV:0,scD:'both',iToast:true,iSys:false,iSnd:true,iHl:true,aToast:true,aSys:false,aSnd:true,tgOn:false,tgT:'',tgC:'',tgAl:true,tgSc:true,tt:false,tp:'7819',te:'BINANCE',tgr:'7',tauto:false,dnOn:false,dnN:0.5,dmOn:false,dmV:5,dHide:false,nhOn:true,nhV:3,lqOn:false,tImp:false,impOn:true,mgOn:false,mgN:4,mgSrc:'imp',mgMode:'coins',rOff:12,rulM:'drag',frame:0,title:0,wbW:600,bgOn:false,bgDim:55,bgBlur:0,bgOi:true,bgMg:true,tCombo:false,tCL:[{on:true,e:'BYBIT',m:'FUTURES',g:'8'},{on:true,e:'OKX',m:'FUTURES',g:'9'},{on:false,e:'BITGET',m:'FUTURES',g:'10'},{on:false,e:'GATE',m:'FUTURES',g:'11'},{on:false,e:'BINANCE',m:'SPOT',g:'6'}],tgMode:'bot',tabs:['sig','chart','dmap','robots','archive'],tpH:true,pdP:10,sImp:'chime',psOn:true,psFlat:true,psFlatW:10,psFlatR:2,psP:1.5,psR:60,psTf:'1m',psD:'both',psEx:['bin'],psN:100,psToast:true,psSnd:true,psVoice:true,psTg:false,sPs:'pluck',rbOn:true,rbEx:['bin','byb','okx','bgt','gat','mexc','bgx','hl','ast'],rbMkt:['fut','spot'],rbN:30,rbT:['buyer','seller','clock','mover','uptick','ice'],rbMin:1000,rbRep:8,rbw:[],rbUpP:0,rbUpV:0,rbUpPu:0.3,rbMvPu:0.3,hvVol:200,rbLay:'cards',hideHv:false,rbConf:60,rbMk:true,rbMute:[],denNoHv:true,rbNoHv:true,rbHeavy:'BTC ETH SOL BNB XRP',rbTol:10,rbMv:3,rbIce:20000,rbToast:false,rbSnd:true,rbVoice:true,rbTg:false,sRb:'sonar',pcol:{},btOn:false,btMin:0,btMerge:true,btMk:true,sBt:'none',alOn:true,alBrk:'hide',alBrkH:72,alMode:'strong',alRange:10,alDay:true,alWeek:true,alSwing:true,alRound:false,alLbl:true,dmOn2:false,dmMin:500000,dmMult:5,dmR:3,dmK:2,dmSide:'both',dmAge:0,dmN:80,dmSort:'usd',dmEq:false,dmFav:false,dmAl:false,dmAlD:0.3,dmTg:false,dmBub:true,mtf:['1m','5m','15m','1h'],trOn:false,bk:'',bs:'',trDays:3,denOn:true,denSt:'thin',denLbl:true,denK:3,denR:3,denList:true,sAl:'bell',sUp:'coin',sDn:'drop',sLq:'none',sTick:'none',sRep:1,voice:false,denMin:250000,denMult:5,denDist:1,lqMin:10000,lqSel:false,lqMk:true};
-// испорченная настройка (сбой записи, чужой файл) не должна ломать запуск: где нужен список или набор, другое не берём
-const CFGK=Object.fromEntries(Object.entries(cfg).filter(([,v])=>v&&typeof v==='object').map(([k,v])=>[k,Array.isArray(v)]));
-function cfgFit(o){if(!o||typeof o!=='object'||Array.isArray(o))return {};for(const k in o)if(k in CFGK&&(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k])!==CFGK[k]))delete o[k];return o}
+// испорченная настройка (сбой записи, чужой файл) не должна ломать запуск: берём только то, что той же формы, что и настройка по умолчанию.
+// Проверка раньше смотрела лишь на списки и наборы: слово вместо числа в одной настройке — и график не открывался вовсе
+let CFGT=null;
+function cfgFit(o){if(!o||typeof o!=='object'||Array.isArray(o))return {};for(const k in o){const v=o[k],d=CFGT[k];if(!(k in CFGT)||d==null)continue;
+ if(typeof d==='object'){if(!v||typeof v!=='object'||Array.isArray(v)!==Array.isArray(d))delete o[k];else if(Array.isArray(v)&&v.some(x=>x==null))o[k]=v.filter(x=>x!=null)}
+ else if(v==null||typeof v==='object'||typeof d==='number'&&(v===''||typeof v==='boolean'||!Number.isFinite(+v)))delete o[k]}return o}
+// то же для остального, что скринер хранит в браузере (архив, досье, сделки призраков…): не та форма — берём образец def, пустые записи выбрасываем
+function lsGet(k,def){let v;try{v=JSON.parse(localStorage.getItem(k))}catch(e){return def}
+ if(!v||typeof v!=='object'||Array.isArray(v)!==Array.isArray(def))return def;if(Array.isArray(v))return v.filter(x=>x!=null);
+ for(const q in v)if(v[q]==null)delete v[q];for(const q in def){const a=v[q],b=def[q];if(a==null||typeof a!==typeof b||Array.isArray(a)!==Array.isArray(b))v[q]=b}return v}
 function norm(){if(Array.isArray(cfg.tabs))cfg.tabs=cfg.tabs.filter(t=>t!=='grid'&&t!=='mtf');   // вкладок «Сетка» и «Мульти-ТФ» в меню больше нет
  if(!(cfg.rbRep>=8))cfg.rbRep=8;if(!(cfg.cv>=2)){cfg.cv=2;cfg.scOn=true;cfg.impOn=true;if(cfg.scD==='up')cfg.scD='both';if(cfg.scP>=5)cfg.scP=3}if(cfg.tick&&cfg.sTick==='none')cfg.sTick='click';cfg.tick=false;cfg.col=Object.assign({},COL0,cfg.col);if(!cfg.astOn){cfg.astOn=1;if(cfg.rbEx&&!cfg.rbEx.includes('ast'))cfg.rbEx.push('ast')}
 if(!cfg.whChM){cfg.whChM=1;cfg.whChart=false}   // линии китов на графике по умолчанию выключены (просьба 22.12), включаются в «Ончейн» → «Киты»
-cfg.hk=Object.assign({next:'Space',prev:'Shift+Space',cfg:'Shift+KeyC',alert:'Shift+KeyD',ruler:'Shift',level:'Shift+KeyL',ray:'Shift+KeyH',altool:'Shift+KeyA',clr:'Shift+KeyX',mag:'Shift+KeyM',full:'Shift+KeyF',grid:'Shift+KeyG',mtfk:'Shift+KeyT',dmk:'Shift+KeyK',srch:'Shift+KeyS',sigk:'Shift+KeyQ',favk:'Shift+KeyW',ttk:'Shift+KeyE',tfn:'ArrowRight',tfp:'ArrowLeft'},cfg.hk);if(!(cfg.cv>=4)){if(cfg.ff==='sys'||!cfg.ff)cfg.ff='inter';}if(!(cfg.cv>=3)){cfg.cv=3;if(cfg.hk.ruler==='Shift+KeyR')cfg.hk.ruler='Shift'}if(!(cfg.cv>=5)){cfg.ex=Object.keys(EXS);cfg.cv=5}if(!(cfg.cv>=14)){cfg.cv=14;if(!cfg.alBrkH||cfg.alBrkH<72)cfg.alBrkH=72}if(!(cfg.cv>=13)){cfg.cv=13;if(!cfg.tabs.includes('reels'))cfg.tabs.push('reels')}if(!(cfg.cv>=12)){cfg.cv=12;if(!cfg.tabs.includes('archive'))cfg.tabs.push('archive')}if(!(cfg.cv>=11)){cfg.cv=11;['bgt','gat','mexc','bgx','hl'].forEach(k=>{if(!cfg.rbEx.includes(k))cfg.rbEx.push(k)})}if(!(cfg.cv>=10)){cfg.cv=10;if(!cfg.rbT.includes('clock'))cfg.rbT.push('clock')}if(!(cfg.cv>=9)){cfg.cv=9;if(cfg.rbRep===6)cfg.rbRep=4;if(cfg.rbMv===4)cfg.rbMv=3}if(!(cfg.cv>=8)){cfg.cv=8;cfg.tgMode='bot';if(cfg.auth)cfg.tgOn=true}if(!(cfg.cv>=7)){cfg.cv=7;if(!cfg.tabs.includes('robots'))cfg.tabs.push('robots')}cfg.rbView=false;if(!(cfg.cv>=6)){cfg.cv=6;cfg.alOn=true;if(!cfg.alRange||cfg.alRange<10)cfg.alRange=10}cfg.cv=Math.max(cfg.cv||0,14);cfg.arView=false;cfg.wbView='';cfg.ex=(cfg.ex||[]).filter(k=>EXS[k]);if(!FF[cfg.ff])cfg.ff='inter';if(cfg.rayMag==null)cfg.rayMag=true;if(cfg.mvc==null)cfg.mvc=cfg.mv||90;if(cfg.mvs==null)cfg.mvs=500}
+cfg.hk=Object.assign({next:'Space',prev:'Shift+Space',cfg:'Shift+KeyC',alert:'Shift+KeyD',ruler:'Shift',level:'Shift+KeyL',ray:'Shift+KeyH',altool:'Shift+KeyA',clr:'Shift+KeyX',mag:'Shift+KeyM',full:'Shift+KeyF',grid:'Shift+KeyG',mtfk:'Shift+KeyT',dmk:'Shift+KeyK',srch:'Shift+KeyS',sigk:'Shift+KeyQ',favk:'Shift+KeyW',ttk:'Shift+KeyE',tfn:'ArrowRight',tfp:'ArrowLeft'},cfg.hk);if(!(cfg.cv>=4)){if(cfg.ff==='sys'||!cfg.ff)cfg.ff='inter';}if(!(cfg.cv>=3)){cfg.cv=3;if(cfg.hk.ruler==='Shift+KeyR')cfg.hk.ruler='Shift'}if(!(cfg.cv>=5)){cfg.ex=Object.keys(EXS);cfg.cv=5}if(!(cfg.cv>=14)){cfg.cv=14;if(!cfg.alBrkH||cfg.alBrkH<72)cfg.alBrkH=72}if(!(cfg.cv>=13)){cfg.cv=13;if(!cfg.tabs.includes('reels'))cfg.tabs.push('reels')}if(!(cfg.cv>=12)){cfg.cv=12;if(!cfg.tabs.includes('archive'))cfg.tabs.push('archive')}if(!(cfg.cv>=11)){cfg.cv=11;['bgt','gat','mexc','bgx','hl'].forEach(k=>{if(!cfg.rbEx.includes(k))cfg.rbEx.push(k)})}if(!(cfg.cv>=10)){cfg.cv=10;if(!cfg.rbT.includes('clock'))cfg.rbT.push('clock')}if(!(cfg.cv>=9)){cfg.cv=9;if(cfg.rbRep===6)cfg.rbRep=4;if(cfg.rbMv===4)cfg.rbMv=3}if(!(cfg.cv>=8)){cfg.cv=8;cfg.tgMode='bot';if(cfg.auth)cfg.tgOn=true}if(!(cfg.cv>=7)){cfg.cv=7;if(!cfg.tabs.includes('robots'))cfg.tabs.push('robots')}cfg.rbView=false;if(!(cfg.cv>=6)){cfg.cv=6;cfg.alOn=true;if(!cfg.alRange||cfg.alRange<10)cfg.alRange=10}cfg.cv=Math.max(cfg.cv||0,14);cfg.arView=false;cfg.wbView='';cfg.ex=(cfg.ex||[]).filter(k=>EXS[k]);if(!FF[cfg.ff])cfg.ff='inter';if(cfg.rayMag==null)cfg.rayMag=true;if(cfg.mvc==null)cfg.mvc=cfg.mv||90;if(cfg.mvs==null)cfg.mvs=500;if(!(cfg.gs>=0&&cfg.gs<=4))cfg.gs=0}
 // ЧИСТЫЙ СТАРТ: у нового человека на графике только свечи, ничего не всплывает и не звучит — нужное он включает сам. Поиск роботов, импульсов и ершей работает: вкладки и список наполняются.
 // Отдельно выключены только сами слои и оповещения; ценовые алерты, которые человек ставит руками, звучат и всплывают как обычно
 function cfgClean(){for(const k of ['denOn','alOn','atOn','btOn','flowOn','lqmOn','whLm','vwOn','vpOn','sesOn','hmOn','iceOn','rbMk','ruMk','pmMk','impOn','lqOn','oi','sgStrip','lsStrip','hrOn','prOn','trOn','cvdOn',
   'iToast','iSnd','iSys','iHl','psToast','psSnd','psVoice','psTg','rbAl','rbToast','rbSnd','rbVoice','rbTg','voice','mgAl','frAl','bzAl','lstOn','lcOn','anOn','ruAl','ruAlS','pmAl','whLmAl','ocPop','ocTg','tgSc','tsOn'])cfg[k]=false;cfg.ocMute={wh:true,cex:true,dex:true,sm:true};cfg.ruAlM=cfg.ruAlSM=1;cfg.clean0=1}
-try{const f=JSON.parse(localStorage.getItem('fav')||'[]');fav=Array.isArray(f)?f.filter(x=>typeof x==='string'):[]}catch(e){erq(e)}try{Object.assign(cfg,cfgFit(JSON.parse(localStorage.getItem('cfg')||'{}')))}catch(e){erq(e)}norm();
+{const d0=JSON.stringify(cfg);norm();CFGT=cfg;cfg=JSON.parse(d0)}
+fav=lsGet('fav',[]).filter(x=>typeof x==='string');try{Object.assign(cfg,cfgFit(JSON.parse(localStorage.getItem('cfg')||'{}')))}catch(e){erq(e)}norm();
 // новый — ещё не входил, не проходил обучение и не видел «Что нового». После выхода из аккаунта cfg.auth остаётся, поэтому настройки не сбрасываются
 if(!cfg.clean0&&!cfg.user&&!cfg.auth&&!cfg.tourDone&&!cfg.seenV)cfgClean();
 if(!cfg.ui2){cfg.ui2=1;cfg.col=Object.assign({},COL0,PRE['Графит и золото']);if(FF.inter)cfg.ff='inter';try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch(e){erq(e)}}
@@ -1155,7 +1163,7 @@ let tgErr='';
 const tgTok=()=>String(cfg.tgT||'').replace(/\s+/g,'').replace(/^bot/i,''),tgChat=()=>String(cfg.tgC||'').replace(/\s+/g,'');
 function sysN(title,body,s){if(!('Notification'in window)||Notification.permission!=='granted')return;try{const n=new Notification(title,{body,icon:'favicon.png',tag:s||title});n.onclick=()=>{window.focus();if(s)openImp(s);n.close()}}catch(e){erq(e)}}
 // ===== archive of all alerts
-let ARC=[];try{ARC=JSON.parse(localStorage.getItem('arc')||'[]')}catch(e){erq(e)}
+let ARC=lsGet('arc',[]).filter(x=>typeof x==='object');
 const ARK={arb:['Арбитраж','#2dd4bf'],ru:['Ерши','#fb923c'],ca:['Свои условия','#c084fc'],mg:['Магнит','#f43f5e'],fr:['Фандинг','#e879f9'],bz:['Фьючерс/спот','#2dd4bf'],ice:['Айсберг','#38bdf8'],lst:['Листинги','#14b8a6'],lc:['Каскад ликвидаций','#ef4444'],flow:['Поток','#22c55e'],wh:['Кит Hyperliquid','#38bdf8'],dex:['DEX','#a78bfa'],cex:['Завод/вывод','#f59e0b'],sm:['Умный кошелёк','#e7b84a'],imp:['Импульс','#f0b90b'],pd:['Памп / дамп','#f97316'],ps:['Прострел','#a78bfa'],rb:['Робот','#22d3ee'],al:['Ценовой алерт','#60a5fa'],den:['Плотность','#2ebd85'],sx:['Спред BingX','#14b8a6']};
 let arSave=null;
 // автоотсев: тип алертов, который через 15 минут угадывает реже порога (от 30 случаев), не звенит, не всплывает и не идёт в Telegram — но в архив пишется и статистика считается дальше
@@ -1272,7 +1280,7 @@ setTimeout(()=>{if(cfg.auth&&!cfg.syncOff)syPull()},4000);setInterval(()=>{if(!d
 
 // ===================== ОНЧЕЙН: киты Hyperliquid, деньги на DEX, заводы на биржи, умные кошельки =====================
 let OC={wl:[],wlT:0,pos:{},ev:[],dm:{},dex:{},dexEv:[],sw:[],cex:[],cseen:{},cfirst:{},sm:{},smo:[],smEv:[]};
-try{Object.assign(OC,JSON.parse(localStorage.getItem('onch')||'{}'))}catch(e){erq(e)}
+OC=lsGet('onch',OC);
 let ocDirty=0;const ocSave=()=>{try{OC.ev=OC.ev.slice(0,400);OC.dexEv=OC.dexEv.slice(0,300);OC.sw=OC.sw.slice(0,400);OC.cex=OC.cex.slice(0,400);OC.smo=OC.smo.slice(-3000);OC.smEv=OC.smEv.slice(0,300);
  const ks=Object.keys(OC.cseen);if(ks.length>6000){const keep=ks.sort((a,b)=>OC.cseen[b]-OC.cseen[a]).slice(0,4000),n={};keep.forEach(k=>n[k]=OC.cseen[k]);OC.cseen=n}
  const ws=Object.keys(OC.sm);if(ws.length>4000){ws.sort((a,b)=>(OC.sm[b].sc*10+OC.sm[b].tot)-(OC.sm[a].sc*10+OC.sm[a].tot)).slice(3000).forEach(k=>delete OC.sm[k])}
@@ -1382,7 +1390,7 @@ const EXA0={'0x28c6c06298d514db089934071355e5743bf21d60':'Binance','0x21a31ee1af
 function exa(){const o=Object.assign({},EXA0);String(cfg.exaX||'').split(/\n/).forEach(l=>{const m=l.match(/(0x[0-9a-fA-F]{40})\s*[=:\s]\s*(.+)/);if(m)o[m[1].toLowerCase()]=m[2].trim().slice(0,20)});return o}
 let cexI=0;
 // сети, которых нет на бесплатном плане Etherscan (BSC, Base, Optimism, Avalanche…): запоминаем и пропускаем, а не останавливаем всю слежку
-const ESNO=new Set((()=>{try{return JSON.parse(localStorage.getItem('esno')||'[]')}catch(e){return []}})());
+const ESNO=new Set(lsGet('esno',[]));
 function cexList(){const L=new Set();(fav||[]).forEach(s=>L.add(s));if(sel)L.add(sel);OC.dexEv.slice(0,20).forEach(e=>L.add(e.s));Object.keys(OC.dm).filter(s=>D[s]).sort((a,b)=>Math.abs(D[b].ch||0)-Math.abs(D[a].ch||0)).slice(0,15).forEach(s=>L.add(s));return [...L].filter(s=>{const m=OC.dm[s];return m&&!m.none&&ESC[m.ch]&&!ESNO.has(m.ch)&&/^0x/.test(m.ta||'')})}
 async function cexStep(){if(!ocOn()||!cfg.esKey)return;const L=cexList();if(!L.length)return;const s=L[cexI++%L.length],m=OC.dm[s],d=D[s];if(!d)return;
  try{const r=await jx(`https://api.etherscan.io/v2/api?chainid=${ESC[m.ch]}&module=account&action=tokentx&contractaddress=${m.ta}&page=1&offset=100&sort=desc&apikey=${encodeURIComponent(cfg.esKey)}`);if(r.status!=='1'){const msg=String(typeof r.result==='string'?r.result:r.message||'');if(/not supported for this chain|upgrade your api plan/i.test(msg)){ESNO.add(m.ch);try{localStorage.setItem('esno',JSON.stringify([...ESNO]))}catch(e){erq(e)}ocErr.cex='';ocDirty=1;return}if(!/No transactions/i.test(r.message||'')&&typeof r.result==='string')ocErr.cex='Etherscan: '+r.result;return}ocErr.cex='';
@@ -1569,7 +1577,7 @@ async function tgImg(t,s,kind){const K0=await j(`${F}/fapi/v1/klines?symbol=${s}
  const W=640,c0=document.createElement('canvas');c0.width=W;c0.height=1400;const H=Math.ceil(mkCardDraw(c0.getContext('2d'),W,1400,data)+36);
  const c=document.createElement('canvas');c.width=W*2;c.height=H*2;const g=c.getContext('2d');g.scale(2,2);mkCardDraw(g,W,H,data);return c.toDataURL('image/jpeg',.9)}
 // журнал доставки в Telegram: что отправилось, что нет и почему (последние 60, хранится в этом браузере)
-let TGL=[];try{TGL=JSON.parse(localStorage.getItem('tgl')||'[]')}catch(e){erq(e)}
+let TGL=lsGet('tgl',[]).filter(x=>typeof x==='object');
 async function tgSend(t,force,kb,kind,gh){const t0=Date.now();let ok=false,why='';if(!cfg.tgOn&&!force)why='«Отправлять в Telegram» выключено';
  else if(!force&&gh&&cfg.strong&&!sigStrong(gh))why='не сильный сигнал — включено «Только сильные»';
  else if(!force&&kind&&alMuted(kind==='pm'?'pd':kind))why='этот тип выключен в «Насколько работают алерты»';
@@ -1661,9 +1669,9 @@ const LSTK={new:['🆕','Листинг'],del:['⛔','Делистинг'],warn:
 function lstAlert(a){const K=LSTK[a.kind]||LSTK.new,cs=a.coins||[],c=cs[0]||'',s=c&&D[c+'USDT']?c+'USDT':'',txt=`${K[1]} на ${a.ex}${cs.length?': '+cs.join(', '):''}`;
  try{arch('lst',s,txt+' — '+a.title,a.kind==='del'||a.kind==='warn'?-1:1)}catch(e){erq(e)}toast(`${K[0]} ${txt}${a.kind==='fut'?' · '+a.title:''}`,s||undefined,20000);try{sfx(cfg.sAl)}catch(e){erq(e)}if(cfg.lstVoice!==false)try{say(K[1]+' на '+a.ex.replace(' Futures','')+(c?', '+c:''))}catch(e){erq(e)}}
 const LSM={a:{},b:{}};   // запас в памяти: если память браузера заполнена, один листинг не должен звенеть каждую минуту
-async function lstPoll(){if(!WORKER_URL||cfg.lstOn===false||!mkLead)return;try{const r=await(await fetch(WORKER_URL+'/lst',{cache:'no-store'})).json();HLT.srv=Date.now();const L=(r&&r.items)||[];let S=null;try{S=JSON.parse(localStorage.getItem('lsts')||'null')}catch(e){erq(e)}S=Object.assign(S||{},LSM.a);const first=!Object.keys(S).length;const now=Date.now();
+async function lstPoll(){if(!WORKER_URL||cfg.lstOn===false||!mkLead)return;try{const r=await(await fetch(WORKER_URL+'/lst',{cache:'no-store'})).json();HLT.srv=Date.now();const L=(r&&r.items)||[];const S=Object.assign(lsGet('lsts',{}),LSM.a);const first=!Object.keys(S).length;const now=Date.now();
  for(const a of L.slice().reverse()){if(S[a.id])continue;S[a.id]=now;if(!first&&+a.t>0&&now-a.t<3*3600e3&&(a.coins||[]).length)lstAlert(a)}for(const k in S)if(now-S[k]>40*864e5)delete S[k];LSM.a=S;localStorage.setItem('lsts',JSON.stringify(S))}catch(e){erq(e)}}
-async function lstFut(){if(cfg.lstOn===false||!mkLead||window.bnBan&&bnBan())return;try{const r=await j(F+'/fapi/v1/exchangeInfo'),now=Date.now();if(!r||!Array.isArray(r.symbols)||r.symbols.length<100)return;let S=null;try{S=JSON.parse(localStorage.getItem('lstf')||'null')}catch(e){erq(e)}S=Object.assign(S||{},LSM.b);const first=!Object.keys(S).length;
+async function lstFut(){if(cfg.lstOn===false||!mkLead||window.bnBan&&bnBan())return;try{const r=await j(F+'/fapi/v1/exchangeInfo'),now=Date.now();if(!r||!Array.isArray(r.symbols)||r.symbols.length<100)return;const S=Object.assign(lsGet('lstf',{}),LSM.b);const first=!Object.keys(S).length;
  for(const x of r.symbols){if(x.quoteAsset!=='USDT'||x.contractType!=='PERPETUAL'||S[x.symbol])continue;const ob=+x.onboardDate||0,pend=x.status==='PENDING_TRADING',fresh=x.status==='TRADING'&&now-ob<24*3600e3;S[x.symbol]=1;
   if(!first&&(pend||fresh))lstAlert({ex:'Binance Futures',kind:'fut',coins:[x.baseAsset],title:pend?(ob>now?'торги с '+new Date(ob).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'скоро начнутся торги'):'уже торгуется'})}
  LSM.b=S;localStorage.setItem('lstf',JSON.stringify(S))}catch(e){erq(e)}}
@@ -1699,6 +1707,8 @@ let swMin=300,swMT=0;
 function swNeed(){const L=$('list'),S=$('side'),T=L.querySelector('table');if(!T||!S.offsetWidth||!L.clientWidth||L.style.display==='none')return swMin;/* список скрыт (режим «Ерши») — мерить нечего, иначе панель раздувалась бы с каждым замером */const w0=T.style.width;T.style.width='max-content';const tw=T.offsetWidth;T.style.width=w0;const cs=getComputedStyle(L),pd=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight);const z=+L.style.zoom||1;swMin=Math.max(300,Math.min(innerWidth-300,Math.ceil((tw+pd)*z+(S.offsetWidth-L.clientWidth*z)+4)));return swMin}
 // файлом с настройками часто делятся, поэтому вход в аккаунт, ключи бирж и токен бота в него не попадают
 const BAKK=['cfg','fav','pf','arc','bgimg','oiacc'],BAKNO=SYKEEP.concat('esKey'),BAKIMG=/^data:image\/(png|jpe?g|webp|gif|avif);base64,[\w+/=]+$/;
+// настройки наружу — всегда без входа в Telegram, токена бота и ключей бирж
+const cfgOut=()=>{const c=Object.assign({},cfg);BAKNO.forEach(k=>delete c[k]);return c};
 function bakObj(){try{save()}catch(e){erq(e)}const o={app:'mamkupiscreener',v:1,t:Date.now(),ls:{}};BAKK.forEach(k=>{let v=localStorage.getItem(k);if(v==null)return;if(k==='cfg'){const c=JSON.parse(v);BAKNO.forEach(x=>delete c[x]);v=JSON.stringify(c)}o.ls[k]=v});return o}
 async function b64z(s){const st=new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'));const b=new Uint8Array(await new Response(st).arrayBuffer());let r='';for(let i=0;i<b.length;i+=8192)r+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(r).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 async function unb64z(t){const s=atob(t.replace(/-/g,'+').replace(/_/g,'/')),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
@@ -1711,7 +1721,7 @@ function bakExport(){const o=bakObj();const b=new Blob([JSON.stringify(o)],{type
 function bakImport(f){if(!f)return;const rd=new FileReader();rd.onload=()=>{try{bakApply(JSON.parse(rd.result))}catch(e){toast('Это не файл настроек скринера')}};rd.readAsText(f)}
 // файл мог быть подделан: знаки разметки в текстах заменяем похожими, фон берём, только если это правда картинка, вход и ключи всегда остаются свои
 const bakTxt=v=>typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”'):Array.isArray(v)?v.map(bakTxt):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[bakTxt(k),bakTxt(x)])):v;
-function bakPick(o){if(!o||o.app!=='mamkupiscreener'||!o.ls||!o.ls.cfg)throw new Error('не файл настроек');const put={};let cur={};try{cur=JSON.parse(localStorage.getItem('pf')||'{}')}catch(e){erq(e)}
+function bakPick(o){if(!o||o.app!=='mamkupiscreener'||!o.ls||!o.ls.cfg)throw new Error('не файл настроек');const put={};const cur=lsGet('pf',{});
  for(const k of BAKK){const v=o.ls[k];if(typeof v!=='string')continue;if(k==='bgimg'){if(BAKIMG.test(v))put[k]=v;continue}
   let x=null;try{x=bakTxt(JSON.parse(v))}catch(e){erq(e)}if(!x||typeof x!=='object'||Array.isArray(x)!==(k==='fav'||k==='arc')){if(k==='cfg')throw new Error('не файл настроек');continue}
   if(k==='cfg'){BAKNO.forEach(n=>{if(cfg[n]!=null)x[n]=cfg[n];else delete x[n]});x.seenV=APPV}if(k==='pf'&&(cur.sec||0)>(x.sec||0))continue;put[k]=JSON.stringify(x)}
@@ -1777,7 +1787,7 @@ function findDenP(bk,price,mn,mu){const lv=[...bk.bids.map(x=>[+x[0],+x[1],1]),.
 function findDen(bk,price){const lv=[...bk.bids.map(x=>[+x[0],+x[1],1]),...bk.asks.map(x=>[+x[0],+x[1],-1])].map(x=>({p:x[0],usd:x[0]*x[1],side:x[2],dist:Math.abs(x[0]/price-1)*100}));
  if(!lv.length)return [];const s=lv.map(x=>x.usd).sort((x,y)=>x-y),med=s[Math.floor(s.length/2)]||1;
  return lv.filter(x=>x.usd>=cfg.denMin&&x.usd>=cfg.denMult*med).sort((x,y)=>y.usd-x.usd)}
-const DAG=(()=>{try{return JSON.parse(localStorage.getItem('dage')||'{}')}catch(e){return {}}})();let dagT=0;
+const DAG=lsGet('dage',{});let dagT=0;
 function dagGet(s,key,now){const k=s+'|'+key,v=DAG[k];let t0;if(v&&now-v[1]<180000)t0=v[0];else t0=now;DAG[k]=[t0,now];if(now-dagT>30000){dagT=now;for(const q in DAG)if(now-DAG[q][1]>180000)delete DAG[q];try{localStorage.setItem('dage',JSON.stringify(DAG))}catch(e){erq(e)}}return t0}
 addEventListener('pagehide',()=>{try{localStorage.setItem('dage',JSON.stringify(DAG))}catch(e){erq(e)}});
 // плотности открытой монеты рисуются на графике: если графика не видно (вкладка скрыта, открыта «Лента», карта плотностей, сетка) — стакан на 1000 уровней (вес 20, раз в 3 с ≈ 400 из 2400 в минуту) не качаем
@@ -1950,7 +1960,7 @@ async function oiLoop(){if(cfg.cols.includes('oi'))for(const d of top60()){try{a
 async function frLoop(){try{const PI=await j(F+'/fapi/v1/premiumIndex');try{bzFeed(PI)}catch(e){erq(e)}PI.forEach(x=>{const d=D[x.symbol];if(d){d.fr=+x.lastFundingRate;d.nf=+x.nextFundingTime;dirty=1}})}catch(e){erq(e)}try{frAlChk()}catch(e){erq(e)}setTimeout(frLoop,20000)}
 // ===== ПЕРЕКОС ФАНДИНГА ПЕРЕД ВЫПЛАТОЙ: большой фандинг и до выплаты меньше 10 минут — перед выплатой цену часто двигают против переплачивающей стороны
 const FRAL={};
-let FRC={};try{FRC=JSON.parse(localStorage.getItem('frc')||'{}')}catch(e){erq(e)}
+let FRC=lsGet('frc',{});
 function frAlChk(){if(cfg.frAl===false||!mkLead)return;const thr=(cfg.frAlP||.1)/100,now=Date.now();
  // за один проход — не больше трёх самых перекошенных, остальные помечаем, чтобы не капали по одному
  const L=Object.values(D).filter(d=>d.fr!=null&&d.nf&&Math.abs(d.fr)>=thr&&okS(d)&&d.nf-now>0&&d.nf-now<=10*6e4&&!FRAL[d.s+d.nf]).sort((a,b)=>Math.abs(b.fr)-Math.abs(a.fr));L.forEach(d=>FRAL[d.s+d.nf]=now);
@@ -1962,7 +1972,7 @@ function frAlChk(){if(cfg.frAl===false||!mkLead)return;const thr=(cfg.frAlP||.1)
   if(cfg.frTg===true){try{const cc=tgCard(d,`💸 <b>Перекос фандинга</b> <code>${hx(c)}</code> ${(d.fr*100).toFixed(3)}% — выплата через ${m} мин\n${neg?'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх':'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив'}`);tgSend(cc.text,0,cc.kb,'fr')}catch(e){erq(e)}}}
  for(const k in FRAL)if(now-FRAL[k]>12*36e5)delete FRAL[k]}
 const arr=r=>{if(!Array.isArray(r))throw new Error(r.msg||'ошибка');return r};
-let oiAcc={};try{oiAcc=JSON.parse(localStorage.getItem('oiacc')||'{}');for(const k in oiAcc)if(k.startsWith('bgx')&&oiAcc[k].some(z=>z[1]>5e6))delete oiAcc[k]}catch(e){erq(e)}let oiAccT=0;
+let oiAcc=lsGet('oiacc',{});for(const k in oiAcc)if(!k.startsWith('astnh')&&!Array.isArray(oiAcc[k])||k.startsWith('bgx')&&oiAcc[k].some(z=>!z||z[1]>5e6))delete oiAcc[k];let oiAccT=0;
 function oiAccSave(){if(Date.now()-oiAccT<20000)return;oiAccT=Date.now();const lim=Date.now()-24*36e5;for(const k in oiAcc){oiAcc[k]=oiAcc[k].filter(x=>x[0]>lim);if(!oiAcc[k].length)delete oiAcc[k]}try{localStorage.setItem('oiacc',JSON.stringify(oiAcc))}catch(e){erq(e)}}
 // запрос к бирже: сначала напрямую, при запрете браузера — через воркер. У воркера дневной лимит запросов общий с ботом, поэтому зря его не тратим:
 // «такой монеты нет» (400/404) — ответ окончательный; раздел биржи, который трижды подряд не пустил напрямую, а через воркер ответил, 10 минут идёт сразу через воркер.
@@ -2833,7 +2843,7 @@ setInterval(()=>{if(lqmOn()&&!document.hidden&&!document.body.classList.contains
 // ===== СВЕРКА КАРТЫ С РЕАЛЬНЫМИ ЛИКВИДАЦИЯМИ: цена прошла крупный кластер — были ли в эту минуту настоящие ликвидации этой стороны на Binance.
 // На графике у уровня — «✓ выбило $X» или «✗ пусто» (10 минут), в подсказке — сколько раз карта попала (копится по всем монетам).
 LQM.rl=[];LQM.chk=[];LQM.mk=[];
-let LQACC={n:0,w:0};try{LQACC=Object.assign(LQACC,JSON.parse(localStorage.getItem('lqmAcc')||'{}'))}catch(e){erq(e)}
+let LQACC=lsGet('lqmAcc',{n:0,w:0});
 function lqmLiq(s,side,usd,t){if(s!==LQM.s)return;LQM.rl.push([t||Date.now(),side,usd,s]);const lim=Date.now()-6e5;while(LQM.rl.length&&LQM.rl[0][0]<lim)LQM.rl.shift()}
 function lqmTick(){if(!lqmOn()||!LQM.st||LQM.s!==sel||!D[sel]||!D[sel].p)return;const p=D[sel].p,pp=LQM.pp,now=Date.now();LQM.pp=p;
  if(pp&&pp!==p&&LQM.s===sel){let mx=0;for(const M of [LQM.L,LQM.S])for(const u of M.values())if(u>mx)mx=u;const lo=Math.min(p,pp),hi=Math.max(p,pp);
@@ -2945,7 +2955,7 @@ function cfgUI(only){
   +sh('Время')+ro('Часовой пояс','Время на графиках и в лентах.',sg('tz',[['local','Локальное'],['utc','UTC']],cfg.tz))
   +sh('Чистый график')+ro('Чистый график','Выключает все слои на графике, панели под ним, всплывашки, звуки и Telegram-алерты скринера. Рисунки, ценовые алерты и история сделок остаются. Нужное потом включается в «Слоях» и настройках.','<button class="btn" data-cfgclean="1">Выключить всё</button>')
   +sh('Синхронизация')+ro('☁ Сохранять на сервер','Сделки призрака и турнира, досье, архив алертов, избранное и настройки сохраняются в базу на сервере раз в 3 минуты. Откроете скринер на другом компьютере или почистите браузер — войдите через Telegram, и всё загрузится само. Токен Telegram-бота не отправляется. Статус: <b id="systat">…</b>',sw('data-syon="1"',!cfg.syncOff))+ro('Вручную','',`<button class="btn" data-sypush="1">Сохранить сейчас</button> <button class="btn" data-sypull="1">Загрузить с сервера</button>`)
-  +sh('Перенос настроек')+rw('Экспорт и импорт','Скопируйте текст, чтобы перенести настройки в другой файл или браузер. Чтобы загрузить, вставьте текст и нажмите «Применить». Токен Telegram тоже попадает сюда.',`<textarea id="io" rows="3">${JSON.stringify({cfg,fav}).replace(/</g,'\\u003c')}</textarea><button class="btn" data-imp="1">Применить</button>`),
+  +sh('Перенос настроек')+rw('Экспорт и импорт','Скопируйте текст, чтобы перенести настройки в другой браузер. Чтобы загрузить, вставьте текст и нажмите «Применить». Вход, токен Telegram и ключи бирж сюда не попадают — текст можно показать другому.',`<textarea id="io" rows="3">${JSON.stringify({cfg:cfgOut(),fav}).replace(/</g,'\\u003c')}</textarea><button class="btn" data-imp="1">Применить</button>`),
  look:sh('Стиль интерфейса')+rw('Стиль','Меняет разом форму панелей, шрифт и цвета. Цвета потом можно подправить ниже в «Свои цвета».',`<div class="row">${SKSET()}</div>`)+sh('Масштаб')+ro('Плавный зум колесом','Приближение и отдаление графика колесом мыши или тачпадом — плавно, относительно точки под курсором.',sw('data-zsm="1"',cfg.zoomSmooth!==false))+ro('Скорость зума','Насколько сильно меняется масштаб за один щелчок колеса.',sg('zsp',[[1,'Медленно'],[2,'Средне'],[3,'Быстро']],cfg.zoomSp||1))+sh('Фон графика')+ro('Своя картинка на фоне','Любое фото с компьютера. Хранится только в этом браузере.',`${BGI?`<span class="bgpv" style="background-image:url(${BGI})"></span>`:''}<label class="btn">${BGI?'Заменить':'Загрузить фото'}<input type="file" accept="image/*" data-bgf="1" hidden></label>${BGI?'<button class="btn" data-bgdel="1">Убрать</button>':''}`)+(BGI?ro('Показывать картинку','',sw('data-bgon="1"',cfg.bgOn))+ro('Затемнение','Чтобы свечи хорошо читались поверх фото.',rng('bgDim',0,95,5,'%'))+ro('Размытие','',rng('bgBlur',0,20,1,'px'))+ro('Фон на графиках ОИ и мульти-ОИ','',sw('data-bgoi="1"',cfg.bgOi))+ro('Фон в сетке и мульти-ТФ','',sw('data-bgmg="1"',cfg.bgMg!==false)):'')+sh('Тема')+rw('Готовые темы','Меняют цвета интерфейса, свечей, сетки и ползунков.',`<div class="row">${PSET()}</div>`)
   +sh('Текст')+ro('Шрифт','',sg('ff',Object.keys(FF).map(k=>[k,FF[k][0]]),cfg.ff))+ro('Размер шрифта','Список монет и меню.',sg('fs',[11,12,13,14,15,16].map(n=>[n,n]),cfg.fs))
   +sh('Панель')+ro('Ширина списка','Также можно тянуть мышью за границу списка.',sg('sw',[380,440,520,600,700].map(n=>[n,n]),cfg.sw))
@@ -3089,7 +3099,7 @@ $('ct').onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;
  else if(x.rbupl){cfg.rbUpLead=!cfg.rbUpLead}else if(x.rbstop){cfg.rbStopAl=!cfg.rbStopAl}else if(x.scq){cfg.scQ=cfg.scQ===false}else if(x.scstr){cfg.scStrong=!cfg.scStrong}else if(x.oionly){cfg.oiOnly=!cfg.oiOnly}else if(x.btcf){cfg.btcF=x.btcf}else if(x.btcfp){cfg.btcFP=+x.btcfp}else if(x.vtest){vDiag();return}else if(x.vrate){cfg.vRate=+x.vrate;TTSC.clear();save();cfgUI(1);vDiag();return}else if(x.vsrc){cfg.vSrc=x.vsrc;ttsFail=0;save();cfgUI(1);vDiag();return}
  else if(x.bladd){let s=$('bl').value.trim().toUpperCase();if(!s)return;if(!s.endsWith('USDT'))s+='USDT';if(!cfg.bl.includes(s))cfg.bl.push(s)}
  else if(x.bd)cfg.bl=cfg.bl.filter(s=>s!==x.bd);
- else if(x.imp){try{const o=JSON.parse($('io').value);Object.assign(cfg,o.cfg);if(o.fav)fav=o.fav;norm();volUI();oiBuild(1);lines()}catch(err){return toast('Неверный формат настроек')}}
+ else if(x.imp){try{const o=JSON.parse($('io').value);if(!o||!o.cfg||typeof o.cfg!=='object')throw 0;BAKNO.forEach(k=>delete o.cfg[k]);Object.assign(cfg,cfgFit(o.cfg));if(Array.isArray(o.fav))fav=o.fav.filter(x=>typeof x==='string');norm();volUI();oiBuild(1);lines()}catch(err){return toast('Неверный формат настроек')}}
  else if(x.nh)cfg.nhOn=!cfg.nhOn;else if(x.dn)cfg.dnOn=!cfg.dnOn;else if(x.dnv)cfg.dnN=+x.dnv;else if(x.dm)cfg.dmOn=!cfg.dmOn;else if(x.dmv)cfg.dmV=+x.dmv;else if(x.dh)cfg.dHide=!cfg.dHide;
  else if(x.scn){cfg.scOn=!cfg.scOn;impRender()}else if(x.scka!=null&&x.scka!=='')cfg.scK=+x.scka;else if(x.scp)cfg.scP=+x.scp;else if(x.scw)cfg.scW=+x.scw;else if(x.scd)cfg.scD=x.scd;else if(x.scv)cfg.scV=+x.scv;
  else if(x.tgon)cfg.tgOn=!cfg.tgOn;else if(x.tgal)cfg.tgAl=!cfg.tgAl;else if(x.tgimg)cfg.tgImg=cfg.tgImg===false;else if(x.syon){cfg.syncOff=!cfg.syncOff;setTimeout(syUI,50)}else if(x.sypush){if(!cfg.auth)return toast('Сначала войдите через Telegram');syPush(1).then(()=>toast(syErr?'☁ '+syErr:'☁ Сохранено на сервер'));return}else if(x.sypull){if(!cfg.auth)return toast('Сначала войдите через Telegram');syPull(1);return}else if(x.ghverd)cfg.ghVerd=cfg.ghVerd===false;else if(x.tgsc)cfg.tgSc=!cfg.tgSc;
@@ -3417,7 +3427,7 @@ if(cfg.abAlP>0)setTimeout(()=>{if(!cfg.abView)abT=setInterval(abTick,20000)},500
 if(cfg.abView)setTimeout(()=>abShow(true),1500);
 if(!cfg.abTab){cfg.abTab=1;if(cfg.tabs&&!cfg.tabs.includes('arb'))cfg.tabs.splice(Math.max(0,cfg.tabs.indexOf('robots')+1),0,'arb')}
 // ===== ПАМПЫ: монеты, в которые заходит объём и которые двигает крупный участник
-let PMS={};try{PMS=JSON.parse(localStorage.getItem('pms3')||'{}')}catch(e){erq(e)}
+let PMS=lsGet('pms3',{});for(const k in PMS)if(typeof PMS[k]!=='object')delete PMS[k];
 const pmsSave=()=>{const n=Date.now();for(const k in PMS)if(n-PMS[k].t>24*3600e3)delete PMS[k];try{localStorage.setItem('pms3',JSON.stringify(PMS))}catch(e){erq(e)}};
 const PM={};let pmWq=0,pmT=0,pmBusy=0,pmLast=0,pmOpen='';
 const pmP=()=>cfg.pmP||3;
@@ -3560,7 +3570,7 @@ $('rdv').addEventListener('click',e=>{const t=e.target,fb=t.closest('[data-rdf]'
 if(cfg.rdView||(cfg.tabs&&cfg.tabs.includes('radar'))){cfg.rdView=false;if(cfg.tabs)cfg.tabs=cfg.tabs.filter(t=>t!=='radar');try{save()}catch(e){erq(e)}}
 // ---- насколько хорошо работают роботы: после появления робота смотрим, куда пошла цена через 5/15/60 мин
 const RBH=[5,15,60],RBD={buyer:'Много раз подряд покупает одинаковым объёмом по рынку — кто-то набирает позицию.',seller:'То же, но продаёт — кто-то разгружается.',clock:'Покупает/продаёт строго в одну секунду каждой минуты (TWAP — алгоритм крупного игрока).',mm:'Стоит заявками с обеих сторон и зарабатывает на спреде — направления не даёт.',mover:'Держит крупную заявку и переставляет её за ценой — двигает/держит цену.',uptick:'Добивает по рынку сразу после каждого движения цены — подталкивает её.',ice:'Айсберг: показывает маленькую заявку, а исполняет крупный объём частями.'};
-let RBS=(()=>{try{return JSON.parse(localStorage.getItem('rbStat')||'null')||{q:[],st:{},last:{}}}catch(e){return{q:[],st:{},last:{}}}})();
+let RBS=lsGet('rbStat',{q:[],st:{},last:{}});
 function rbsAdd(x){try{const d=D[x.s];if(!d||!d.p||!RBT[x.type])return;const k=x.s+x.type+x.side,now=Date.now();if(now-(RBS.last[k]||0)<15*6e4)return;RBS.last[k]=now;RBS.q.push({s:x.s,ty:x.type,dir:x.side==='BUY'?1:-1,p:d.p,t:now,h:0});if(RBS.q.length>600)RBS.q.splice(0,RBS.q.length-600)}catch(e){erq(e)}}
 function rbsTick(){const now=Date.now();let ch=0;for(const o of RBS.q){while(o.h<RBH.length&&now-o.t>=RBH[o.h]*6e4){if(now-o.t>RBH[o.h]*6e4+9e4){o.h++;ch=1;continue}const d=D[o.s];if(!d||!d.p){o.h=9;break}const r=(d.p/o.p-1)*100*o.dir,S=RBS.st[o.ty]||(RBS.st[o.ty]={}),c=S[RBH[o.h]]||(S[RBH[o.h]]={n:0,w:0,sum:0});c.n++;if(r>0)c.w++;c.sum+=r;
   const cs=(RBS.cs||(RBS.cs={}))[o.s+'|'+o.ty]||(RBS.cs[o.s+'|'+o.ty]={n:0,w:0,sum:0});if(RBH[o.h]===15){cs.n++;if(r>0)cs.w++;cs.sum+=r}o.h++;ch=1}}
@@ -3580,7 +3590,7 @@ var ALS={st:{},cs:{}};
 // строка результата: [время, тип, монета, направление, ход за 5, 15, 60 минут, дальше всего в сторону сигнала, дальше всего против] — всё в %
 var AO={R:[],K:new Map(),srv:[],bad:{},Q:new Map(),qT:0,busy:false};
 const aoK=(t,k,s)=>t+k+s,AODAY=7,AOCAP=600;
-try{AO.R=(JSON.parse(localStorage.getItem('alOut')||'[]')||[]).filter(r=>Array.isArray(r)&&r.length===9)}catch(e){erq(e)}
+AO.R=lsGet('alOut',[]).filter(r=>Array.isArray(r)&&r.length===9);
 AO.R.forEach(r=>AO.K.set(aoK(r[0],r[1],r[2]),r));
 try{localStorage.removeItem('alStat')}catch(e){erq(e)}
 function aoEval(K,i,dir){const p=+K[i][1];if(!(p>0)||!K[i+59])return null;const mv=x=>(x/p-1)*100,r2=v=>Math.round(v*1000)/1000;let up=0,dn=0;for(let n=i;n<i+60;n++){up=Math.max(up,mv(+K[n][2]));dn=Math.min(dn,mv(+K[n][3]))}
@@ -3702,7 +3712,7 @@ function keepSave(){try{const n=Date.now(),bt={};
  const rbo=rb.slice(0,250).map(([k,x])=>{const o={};for(const f in x){const v=x[f];if(v==null||typeof v!=='object')o[f]=v}o.tr=(x.tr||[]).slice(-20);return [k,o]});
  const pm=Object.values(PM).filter(o=>n-o.seen<30*6e4).map(o=>Object.assign({},o,{spark:(o.spark||[]).slice(-36)}));
  localStorage.setItem('keep',JSON.stringify({t:n,bt,rb:rbo,pm,al:PMAL,ra:rbAlT}))}catch(e){try{localStorage.removeItem('keep')}catch(_){erq(_)}}}
-(function keepLoad(){try{const K=JSON.parse(localStorage.getItem('keep')||'null');if(!K)return;const n=Date.now();
+(function keepLoad(){try{const K=lsGet('keep',{bt:{},rb:[],pm:[],al:{},ra:{}});const n=Date.now();
  for(const s in K.bt||{}){const a=K.bt[s].filter(x=>n-x[0]<24*3600e3).map(x=>({t:x[0],side:x[1]?'BUY':'SELL',p:x[2],usd:x[3]}));if(a.length)BT[s]=a.concat(BT[s]||[]).slice(-400)}
  (K.rb||[]).forEach(([k,x])=>{if(n-x.last<15*6e4&&!RB.has(k))RB.set(k,x)});
  (K.pm||[]).forEach(o=>{if(n-o.seen<30*6e4&&!PM[o.s])PM[o.s]=o});
@@ -3848,7 +3858,7 @@ function spxShow(v){cfg.spxView=false;const e=$('spv');if(e)e.hidden=true}functi
 if(cfg.spxView||cfg.spxAl||(cfg.tabs&&cfg.tabs.includes('spread'))){cfg.spxView=false;cfg.spxAl=0;cfg.spxTg=false;if(cfg.tabs)cfg.tabs=cfg.tabs.filter(t=>t!=='spread');try{save()}catch(e){erq(e)}}
 // ===== ДОСЬЕ НА АЛГОРИТМЫ: узнаём одного и того же робота по почерку на разных монетах
 const DOSN=['Пила','Метроном','Кукушка','Дятел','Маятник','Кран','Пылесос','Насос','Часовщик','Сверло','Метла','Капля','Ткач','Паук','Сова','Ворон','Лис','Бобр','Крот','Шмель','Удав','Акула','Волк','Барсук','Ёж','Носорог','Сокол','Призрак','Тень','Зеркало','Эхо','Молот','Гвоздь','Кирка','Пружина','Шестерня','Компас','Якорь','Маяк','Колокол','Барабан','Свисток','Гонг','Кочегар','Мельник','Скрипач','Сапёр','Лоцман'];
-let DOS={};try{DOS=JSON.parse(localStorage.getItem('dos')||'{}')}catch(e){erq(e)}
+let DOS=lsGet('dos',{});for(const k in DOS)if(typeof DOS[k]!=='object')delete DOS[k];
 const DOSSUB=()=>cfg.dosSub||(cfg.dosSub=[]);
 const dosSave=()=>{const K=Object.keys(DOS);if(K.length>400)K.sort((a,b)=>DOS[a].last-DOS[b].last).slice(0,K.length-400).forEach(k=>delete DOS[k]);try{localStorage.setItem('dos',JSON.stringify(DOS))}catch(e){erq(e)}};
 function dosSig(x){const ub=Math.round(Math.log(Math.max(10,x.usd||10))/Math.log(1.6)),iv=x.iv>0?Math.round(Math.log2(x.iv)*2):'-';return [x.type,x.side,String(x.ex),ub,iv].join('|')}
@@ -3895,7 +3905,7 @@ function dosRender(full){const V=$('dosv');if(!V||!cfg.dosView)return;const f=cf
   (op?`<tr class="pmd"><td colspan="11"><b>${hx(d.n)}</b> — ${RBT[d.ty][0].toLowerCase()}, ${d.sd==='BUY'?'покупает':'продаёт'} на ${rbExN(d.ex)} (${rbIsSp(d.ex)?'спот':'фьючерсы'}), заявка ~$${fm(d.usd)}${d.iv?`, ритм — раз в ${d.iv<10?d.iv.toFixed(1):Math.round(d.iv)} с`:''}. Впервые замечен ${new Date(d.first).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}.<br>
    <div class="doshl">${d.hits.slice(0,30).map(h=>`<span class="doshi" data-dosgo="${h.s}" title="Открыть график"><b>${h.s.replace('USDT','')}</b> ${new Date(h.t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})} ${h.r15!=null?`<i class="${h.r15>=0?'up':'dn'}">${h.r15>=0?'+':''}${h.r15.toFixed(2)}%</i>`:h.r5!=null?`<i class="${h.r5>=0?'up':'dn'}">${h.r5>=0?'+':''}${h.r5.toFixed(2)}% (5м)</i>`:'<i class="mut">ждём</i>'}</span>`).join('')}</div></td></tr>`:'')}).join('')}</tbody></table>`}
 // ===== ПРИЗРАК: невидимый трейдер торгует на бумаге по сигналам скринера и сам ведёт сделку
-let GH={pos:[],hist:[]};try{GH=Object.assign(GH,JSON.parse(localStorage.getItem('ghost')||'{}'))}catch(e){erq(e)}
+let GH=lsGet('ghost',{pos:[],hist:[]});for(const k of ['pos','hist'])GH[k]=GH[k].filter(x=>x&&x.s);
 // запись в память браузера с защитой от переполнения (лимит ~5 МБ на сайт): если не влезло — урезаем старое и пробуем снова, а не теряем всё молча
 function lsPut(key,obj,shrink){for(let i=0;i<5;i++){try{localStorage.setItem(key,JSON.stringify(obj));return true}catch(e){if(!shrink||!shrink(i))break}}
  if(!lsPut.w){lsPut.w=1;try{toast('⚠ Память браузера переполнена — часть старой истории призраков не сохранилась. Освободить: ⚙ → Перенос настроек.')}catch(e){erq(e)}}return false}
@@ -3911,7 +3921,7 @@ const ghP=v=>+(+v).toPrecision(6);
 // объём по статистике: какие сигналы у призрака реально зарабатывают
 const GHAN=(src,dir)=>(GHK[src]||src)+(dir>0?' · лонг':' · шорт');
 // ===== обучение призрака =====
-let GHL={cnt:{},skip:[]};try{GHL=Object.assign(GHL,JSON.parse(localStorage.getItem('ghL')||'{}'))}catch(e){erq(e)}
+let GHL=lsGet('ghL',{cnt:{},skip:[]});
 const ghLSave=()=>{try{localStorage.setItem('ghL',JSON.stringify(GHL))}catch(e){erq(e)}};
 const GHSS=[[0,7,'Азия'],[7,13,'Европа'],[13,21,'США'],[21,24,'ночь']];
 function ghSess(t){const h=new Date(t).getUTCHours();return GHSS.find(x=>h>=x[0]&&h<x[1])[2]}
@@ -4200,7 +4210,7 @@ const GTD=[
 // эволюция турнира: раз в неделю худший призрак (в минусе за 30 дней) заменяется «потомком» лучшего —
 // берёт настройки лучшего (стоп, тейк, безубыток, трейлинг, время, порог уверенности) с небольшими случайными изменениями.
 // Свои источники сигналов он сохраняет (Пампер остаётся на пампах). «Против толпы» в эволюции не участвует — он контроль
-let GTE={t:0,ov:{},log:[]};try{GTE=Object.assign(GTE,JSON.parse(localStorage.getItem('gtEvo')||'{}'))}catch(e){erq(e)}
+let GTE=lsGet('gtEvo',{t:0,ov:{},log:[]});
 const GTP=['slK','rr','be','tr','tm','minConf'];GTD.forEach(g=>{g.base=g.base||{n:g.n,d:g.d};if(g.fixed){delete GTE.ov[g.id];return}const o=GTE.ov[g.id];if(o)Object.assign(g,o)});
 function gtDesc(g){return `Стоп ${(+g.slK).toFixed(2)} волатильности, ${g.rr?`тейк 1:${(+g.rr).toFixed(1)}`:'без тейка'}${g.be?`, безубыток на +${(+g.be).toFixed(1)} стопа`:''}${g.tr?`, трейлинг с +${(+g.tr[0]).toFixed(1)} стопа`:''}${g.minConf?`, только уверенность от ${g.minConf}%`:''}${g.tm?`, держит до ${g.tm} мин`:', без ограничения по времени'}`}
 function gtEvolve(force){const now=Date.now();if(!force&&now-(GTE.t||0)<7*864e5)return;const from=now-30*864e5;
@@ -4214,7 +4224,7 @@ function gtEvolve(force){const now=Date.now();if(!force&&now-(GTE.t||0)<7*864e5)
  GTP.forEach(k=>{delete W[k]});Object.assign(W,ov);GTE.ov[W.id]=ov;GTE.t=now;GTS[W.id]={pos:[],hist:[]};gtDirty=1;localStorage.setItem('gtEvo',JSON.stringify(GTE));
  toast(`🧬 Эволюция турнира: «${GTE.log[0].w}» (${GTE.log[0].ws}% за 30 дней) заменён на «${ov.n}» — потомка «${B.n}»`,null,12000)}
 setInterval(()=>{try{gtEvolve()}catch(e){erq(e)}},36e5);setTimeout(()=>{try{gtEvolve()}catch(e){erq(e)}},90000);
-let GTS={};try{GTS=JSON.parse(localStorage.getItem('ghT')||'{}')}catch(e){erq(e)}GTD.forEach(g=>{if(!GTS[g.id])GTS[g.id]={pos:[],hist:[]}});
+let GTS=lsGet('ghT',Object.fromEntries(GTD.map(g=>[g.id,{pos:[],hist:[]}])));for(const k in GTS){const o=GTS[k];if(typeof o!=='object'){delete GTS[k];continue}for(const q of ['pos','hist'])o[q]=Array.isArray(o[q])?o[q].filter(x=>x&&x.s):[]}
 let gtDirty=0;const gtSave=()=>{for(const k in GTS){const H=GTS[k].hist=GTS[k].hist.slice(0,1500);for(let i=60;i<H.length;i++)delete H[i].ev}   // журнал событий храним у последних 60 сделок каждого призрака — у старых он восстанавливается из входа и выхода
  lsPut('ghT',GTS,i=>{const n=[1000,600,350,200,100][i];for(const k in GTS)GTS[k].hist=GTS[k].hist.slice(0,n);return true})};setInterval(()=>{if(gtDirty){gtDirty=0;gtSave()}},5000);
 /* ===== разбор «где теряем» (жалоба 21.12: почти все призраки в минусе).
@@ -4772,7 +4782,7 @@ window.onTelegramAuth=async u=>{if(!(await tgCheck(u))){$('lgmsg').textContent='
 function meUI(){const u=cfg.user,b=$('me');if(!u){b.hidden=true;return}b.hidden=false;const L=pfLevel();b.innerHTML=frameHTML(frSel(L),avHTML(36),36)+`<span class="melv">${L}</span>`;b.title=u.name+(u.un?' (@'+u.un+')':'')+' · уровень '+L+' — нажмите, чтобы открыть профиль'}
 // ===== профиль: уровни, рамки, награды =====
 const PF={sec:0,srv:null,unsent:0,lastIn:Date.now(),day:'',daySec:0};
-try{Object.assign(PF,JSON.parse(localStorage.getItem('pf')||'{}'))}catch(e){erq(e)}
+Object.assign(PF,lsGet('pf',{sec:0,unsent:0,day:'',daySec:0}));
 const pfSave=()=>{try{localStorage.setItem('pf',JSON.stringify({sec:PF.sec,day:PF.day,daySec:PF.daySec,days:PF.days||[],st:PF.st||{},ach:PF.ach||{},coins:PF.coins||[],maxL:PF.maxL||1}))}catch(e){erq(e)}};
 const LV_H=n=>n<=1?0:0.15*Math.pow(n-1,1.75);   // часов нужно до уровня n (уровень 100 ≈ 466 ч)
 const pfTot=()=>Math.max(PF.sec,PF.srv||0);
@@ -4919,8 +4929,9 @@ function tourGo(i){if(i<0)return;if(i>=TOUR.length)return tourEnd();const tdir=i
  cd.style.left=Math.max(10,Math.min(innerWidth-cw-10,x))+'px';cd.style.top=Math.max(10,Math.min(innerHeight-ch-10,y))+'px'}
 addEventListener('keydown',e=>{const T=$('tour');if(!T||T.hidden)return;if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();e.stopPropagation();tourGo(tourI+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();tourGo(tourI-1)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd()}},true);
 addEventListener('resize',()=>{const T=$('tour');if(T&&!T.hidden)tourGo(tourI)});
-const APPV='2026.12.23a';
-const NEWS=[{v:'2026.12.23a',d:'23 декабря',items:[['🤖','Роботы видны на всех биржах','Спот Bybit и Gate и фьючерсы Hyperliquid молчали, если хотя бы одной монеты на бирже не было. Теперь слушаются все, и роботов находится больше.','Вкладка «Роботы»'],['🐸','PEPE, SHIB, BONK, SATS на всех биржах','На разных биржах эти монеты называются по-разному (1000PEPE, PEPE, SHIB1000). Роботы, арбитраж, лента и ОИ теперь понимают, что это одна монета.',''],['💸','Честный фандинг в арбитраже','У MEXC, OKX и Aster учитывается настоящий период выплат (1, 4 или 8 часов). Раньше часовой фандинг считался восьмичасовым и рисовал прибыль, которой нет.','Вкладка «Арбитраж» → «Фандинг»']]},
+const APPV='2026.12.23b';
+const NEWS=[{v:'2026.12.23b',d:'23 декабря',items:[['🔐','Ключи не уходят с настройками','В тексте «Экспорт и импорт» раньше были вход в Telegram, токен бота и ключи Binance: кто получил этот текст, получал и доступ. Теперь их там нет, а чужой вход из вставленного текста не принимается.','⚙ → Основное → «Перенос настроек»'],['🩹','Скринер всегда открывается','Если в браузере испортилась одна настройка или запись истории, скринер возьмёт для неё обычное значение. Раньше из-за этого он мог не открыться совсем.','']]},
+ {v:'2026.12.23a',d:'23 декабря',items:[['🤖','Роботы видны на всех биржах','Спот Bybit и Gate и фьючерсы Hyperliquid молчали, если хотя бы одной монеты на бирже не было. Теперь слушаются все, и роботов находится больше.','Вкладка «Роботы»'],['🐸','PEPE, SHIB, BONK, SATS на всех биржах','На разных биржах эти монеты называются по-разному (1000PEPE, PEPE, SHIB1000). Роботы, арбитраж, лента и ОИ теперь понимают, что это одна монета.',''],['💸','Честный фандинг в арбитраже','У MEXC, OKX и Aster учитывается настоящий период выплат (1, 4 или 8 часов). Раньше часовой фандинг считался восьмичасовым и рисовал прибыль, которой нет.','Вкладка «Арбитраж» → «Фандинг»']]},
  {v:'2026.12.22z',d:'22 декабря',items:[['📏','Линейка на колёсике мыши','Зажмите колёсико на графике и тяните: проценты, число свечей и время. Отпустили — исчезла. Shift + левая кнопка тоже работает.','Все графики: основной, ОИ, арбитраж, окна роботов, сделки призрака']]},
  {v:'2026.12.22x',d:'22 декабря',items:[['⚖️','«Лонги и шорты» считают честно','Окошко у пампящейся монеты считает монеты в открытых позициях, а не доллары: раньше сам рост цены выглядел как набор лонгов. Теперь видно обе стороны — кто набирает и кто закрывает.','Слева на графике монеты, которая пампится'],['🧲','«Магнит» снова работает','Алерт о подходе цены к сильному уровню не приходил с 12 декабря из-за ошибки. Звук и Telegram для него выключены, чтобы не шумел.','⚙ → Ликвидации → «Алерт «магнит»»'],['🔔','Ценовой алерт не теряется','Цена прошла ваш уровень, пока скринер был закрыт, — он скажет об этом при открытии.',''],['🛡','Защита','Чужая ссылка не подменит ваши настройки и вход. В файле настроек больше нет входа и ключей бирж — после переноса войдите заново.',''],['🏎','Меньше нагрузка','Поиск роботов стал легче для процессора, а свежие свечи не пропадают, когда листаете историю назад.','']]},
  {v:'2026.12.22w',d:'22 декабря',items:[['📐','Линии не слетают с графика','Можно зажать левую кнопку и одновременно крутить колесо: наклонки, уровни и рисунки едут вместе со свечами, график не прыгает.','']]},

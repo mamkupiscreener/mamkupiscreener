@@ -1,5 +1,5 @@
 // ===== ПАМПЫ: монеты, в которые заходит объём и которые двигает крупный участник
-let PMS={};try{PMS=JSON.parse(localStorage.getItem('pms3')||'{}')}catch(e){erq(e)}
+let PMS=lsGet('pms3',{});for(const k in PMS)if(typeof PMS[k]!=='object')delete PMS[k];
 const pmsSave=()=>{const n=Date.now();for(const k in PMS)if(n-PMS[k].t>24*3600e3)delete PMS[k];try{localStorage.setItem('pms3',JSON.stringify(PMS))}catch(e){erq(e)}};
 const PM={};let pmWq=0,pmT=0,pmBusy=0,pmLast=0,pmOpen='';
 const pmP=()=>cfg.pmP||3;
@@ -142,7 +142,7 @@ $('rdv').addEventListener('click',e=>{const t=e.target,fb=t.closest('[data-rdf]'
 if(cfg.rdView||(cfg.tabs&&cfg.tabs.includes('radar'))){cfg.rdView=false;if(cfg.tabs)cfg.tabs=cfg.tabs.filter(t=>t!=='radar');try{save()}catch(e){erq(e)}}
 // ---- насколько хорошо работают роботы: после появления робота смотрим, куда пошла цена через 5/15/60 мин
 const RBH=[5,15,60],RBD={buyer:'Много раз подряд покупает одинаковым объёмом по рынку — кто-то набирает позицию.',seller:'То же, но продаёт — кто-то разгружается.',clock:'Покупает/продаёт строго в одну секунду каждой минуты (TWAP — алгоритм крупного игрока).',mm:'Стоит заявками с обеих сторон и зарабатывает на спреде — направления не даёт.',mover:'Держит крупную заявку и переставляет её за ценой — двигает/держит цену.',uptick:'Добивает по рынку сразу после каждого движения цены — подталкивает её.',ice:'Айсберг: показывает маленькую заявку, а исполняет крупный объём частями.'};
-let RBS=(()=>{try{return JSON.parse(localStorage.getItem('rbStat')||'null')||{q:[],st:{},last:{}}}catch(e){return{q:[],st:{},last:{}}}})();
+let RBS=lsGet('rbStat',{q:[],st:{},last:{}});
 function rbsAdd(x){try{const d=D[x.s];if(!d||!d.p||!RBT[x.type])return;const k=x.s+x.type+x.side,now=Date.now();if(now-(RBS.last[k]||0)<15*6e4)return;RBS.last[k]=now;RBS.q.push({s:x.s,ty:x.type,dir:x.side==='BUY'?1:-1,p:d.p,t:now,h:0});if(RBS.q.length>600)RBS.q.splice(0,RBS.q.length-600)}catch(e){erq(e)}}
 function rbsTick(){const now=Date.now();let ch=0;for(const o of RBS.q){while(o.h<RBH.length&&now-o.t>=RBH[o.h]*6e4){if(now-o.t>RBH[o.h]*6e4+9e4){o.h++;ch=1;continue}const d=D[o.s];if(!d||!d.p){o.h=9;break}const r=(d.p/o.p-1)*100*o.dir,S=RBS.st[o.ty]||(RBS.st[o.ty]={}),c=S[RBH[o.h]]||(S[RBH[o.h]]={n:0,w:0,sum:0});c.n++;if(r>0)c.w++;c.sum+=r;
   const cs=(RBS.cs||(RBS.cs={}))[o.s+'|'+o.ty]||(RBS.cs[o.s+'|'+o.ty]={n:0,w:0,sum:0});if(RBH[o.h]===15){cs.n++;if(r>0)cs.w++;cs.sum+=r}o.h++;ch=1}}

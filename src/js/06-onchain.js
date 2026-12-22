@@ -1,6 +1,6 @@
 // ===================== ОНЧЕЙН: киты Hyperliquid, деньги на DEX, заводы на биржи, умные кошельки =====================
 let OC={wl:[],wlT:0,pos:{},ev:[],dm:{},dex:{},dexEv:[],sw:[],cex:[],cseen:{},cfirst:{},sm:{},smo:[],smEv:[]};
-try{Object.assign(OC,JSON.parse(localStorage.getItem('onch')||'{}'))}catch(e){erq(e)}
+OC=lsGet('onch',OC);
 let ocDirty=0;const ocSave=()=>{try{OC.ev=OC.ev.slice(0,400);OC.dexEv=OC.dexEv.slice(0,300);OC.sw=OC.sw.slice(0,400);OC.cex=OC.cex.slice(0,400);OC.smo=OC.smo.slice(-3000);OC.smEv=OC.smEv.slice(0,300);
  const ks=Object.keys(OC.cseen);if(ks.length>6000){const keep=ks.sort((a,b)=>OC.cseen[b]-OC.cseen[a]).slice(0,4000),n={};keep.forEach(k=>n[k]=OC.cseen[k]);OC.cseen=n}
  const ws=Object.keys(OC.sm);if(ws.length>4000){ws.sort((a,b)=>(OC.sm[b].sc*10+OC.sm[b].tot)-(OC.sm[a].sc*10+OC.sm[a].tot)).slice(3000).forEach(k=>delete OC.sm[k])}
@@ -110,7 +110,7 @@ const EXA0={'0x28c6c06298d514db089934071355e5743bf21d60':'Binance','0x21a31ee1af
 function exa(){const o=Object.assign({},EXA0);String(cfg.exaX||'').split(/\n/).forEach(l=>{const m=l.match(/(0x[0-9a-fA-F]{40})\s*[=:\s]\s*(.+)/);if(m)o[m[1].toLowerCase()]=m[2].trim().slice(0,20)});return o}
 let cexI=0;
 // сети, которых нет на бесплатном плане Etherscan (BSC, Base, Optimism, Avalanche…): запоминаем и пропускаем, а не останавливаем всю слежку
-const ESNO=new Set((()=>{try{return JSON.parse(localStorage.getItem('esno')||'[]')}catch(e){return []}})());
+const ESNO=new Set(lsGet('esno',[]));
 function cexList(){const L=new Set();(fav||[]).forEach(s=>L.add(s));if(sel)L.add(sel);OC.dexEv.slice(0,20).forEach(e=>L.add(e.s));Object.keys(OC.dm).filter(s=>D[s]).sort((a,b)=>Math.abs(D[b].ch||0)-Math.abs(D[a].ch||0)).slice(0,15).forEach(s=>L.add(s));return [...L].filter(s=>{const m=OC.dm[s];return m&&!m.none&&ESC[m.ch]&&!ESNO.has(m.ch)&&/^0x/.test(m.ta||'')})}
 async function cexStep(){if(!ocOn()||!cfg.esKey)return;const L=cexList();if(!L.length)return;const s=L[cexI++%L.length],m=OC.dm[s],d=D[s];if(!d)return;
  try{const r=await jx(`https://api.etherscan.io/v2/api?chainid=${ESC[m.ch]}&module=account&action=tokentx&contractaddress=${m.ta}&page=1&offset=100&sort=desc&apikey=${encodeURIComponent(cfg.esKey)}`);if(r.status!=='1'){const msg=String(typeof r.result==='string'?r.result:r.message||'');if(/not supported for this chain|upgrade your api plan/i.test(msg)){ESNO.add(m.ch);try{localStorage.setItem('esno',JSON.stringify([...ESNO]))}catch(e){erq(e)}ocErr.cex='';ocDirty=1;return}if(!/No transactions/i.test(r.message||'')&&typeof r.result==='string')ocErr.cex='Etherscan: '+r.result;return}ocErr.cex='';

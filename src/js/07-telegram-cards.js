@@ -93,7 +93,7 @@ async function tgImg(t,s,kind){const K0=await j(`${F}/fapi/v1/klines?symbol=${s}
  const W=640,c0=document.createElement('canvas');c0.width=W;c0.height=1400;const H=Math.ceil(mkCardDraw(c0.getContext('2d'),W,1400,data)+36);
  const c=document.createElement('canvas');c.width=W*2;c.height=H*2;const g=c.getContext('2d');g.scale(2,2);mkCardDraw(g,W,H,data);return c.toDataURL('image/jpeg',.9)}
 // журнал доставки в Telegram: что отправилось, что нет и почему (последние 60, хранится в этом браузере)
-let TGL=[];try{TGL=JSON.parse(localStorage.getItem('tgl')||'[]')}catch(e){erq(e)}
+let TGL=lsGet('tgl',[]).filter(x=>typeof x==='object');
 async function tgSend(t,force,kb,kind,gh){const t0=Date.now();let ok=false,why='';if(!cfg.tgOn&&!force)why='«Отправлять в Telegram» выключено';
  else if(!force&&gh&&cfg.strong&&!sigStrong(gh))why='не сильный сигнал — включено «Только сильные»';
  else if(!force&&kind&&alMuted(kind==='pm'?'pd':kind))why='этот тип выключен в «Насколько работают алерты»';
