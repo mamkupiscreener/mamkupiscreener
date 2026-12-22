@@ -1,5 +1,5 @@
 // ===== СИНХРОНИЗАЦИЯ через сервер: призрак, турнир, досье, архив, избранное и настройки — сжатым снимком в базу
-const SYK=['cfg','fav','ghost','ghT','dos','arc','pf'],SYKEEP=['auth','tgT','user','bk','bs'];   // ключи Binance (bk, bs) и токен бота живут только в этом браузере
+const SYK=['cfg','fav','ghost','ghT','dos','arc','pf','ruR'],SYKEEP=['auth','tgT','user','bk','bs'];   // ключи Binance (bk, bs) и токен бота живут только в этом браузере
 let syLast='',syBusy=0,syErr='',syT=+(localStorage.getItem('syncT')||0);
 async function syZip(str){const cs=new CompressionStream('gzip'),b=await new Response(new Blob([str]).stream().pipeThrough(cs)).arrayBuffer();let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
 async function syUnzip(b64){const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),ds=new DecompressionStream('gzip');return await new Response(new Blob([bin]).stream().pipeThrough(ds)).text()}
