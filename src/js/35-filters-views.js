@@ -56,6 +56,14 @@ addEventListener('mousemove',e=>{const hh=oiAt(e);oHov=hh;if(!orl)return;if(orl.
 addEventListener('mouseup',e=>{if(orl&&orl.b&&rulUp(e,orl.b))oiRulEnd()},true);
 addEventListener('keydown',e=>{if(e.key==='Shift'&&!e.repeat&&cfg.hk.ruler==='Shift'&&cfg.rulM==='hold'&&oHov&&!orl)oiRulStart(oHov)});
 addEventListener('keyup',e=>{if(e.key==='Shift'&&cfg.rulM==='hold')oiRulEnd()});addEventListener('blur',oiRulEnd);
+// та же линейка на маленьких графиках — окна роботов и сделка призрака: зажал колёсико, повёл, отпустил. get() отдаёт [график, свечи]
+function whRul(el,get){if(el._whr)return;el._whr=1;let a=null;const sv=document.createElementNS('http://www.w3.org/2000/svg','svg');sv.setAttribute('class','abrul');
+ const at=e=>{const [c,s]=get(),r=el.getBoundingClientRect(),ts=c.timeScale(),W=ts.width(),H=r.height-ts.height(),x=Math.max(0,Math.min(W,e.clientX-r.left)),y=Math.max(0,Math.min(H,e.clientY-r.top));return {x,y,W,H,p:s.coordinateToPrice(y),l:ts.coordinateToLogical(x)}};
+ const show=e=>{const [c,s]=get(),b=at(e),x1=c.timeScale().logicalToCoordinate(a.l),y1=s.priceToCoordinate(a.p);sv.innerHTML=[x1,y1,b.p].some(v=>v==null)?'':rulSvg(x1,y1,b.x,b.y,b.p>=a.p?cfg.col.g:cfg.col.r,rulTx(a.p,b.p,b.l-a.l,a.st,dp(a.p)),b.W,b.H)};
+ const mv=e=>{if(!(e.buttons&4)||!el.isConnected)return end();try{show(e)}catch(_){end()}},up=e=>{if(e.button===1)end()};
+ const end=()=>{a=null;sv.innerHTML='';removeEventListener('mousemove',mv,true);removeEventListener('mouseup',up,true);removeEventListener('blur',end);removeEventListener('wheel',whHeld,{capture:true})};
+ el.addEventListener('mousedown',e=>{if(e.button!==1)return;e.preventDefault();e.stopPropagation();end();try{const b=at(e),K=get()[1].data(),n=K.length;if(b.p==null||b.l==null||n<2)return;b.st=1/0;/* длина свечи — наименьший шаг: перед живой свечой бывает пропуск */for(let i=Math.max(1,n-20);i<n;i++)b.st=Math.min(b.st,K[i].time-K[i-1].time);a=b;el.appendChild(sv);show(e)}catch(_){return end()}
+  addEventListener('mousemove',mv,true);addEventListener('mouseup',up,true);addEventListener('blur',end);addEventListener('wheel',whHeld,{passive:false,capture:true})},true)}
 let rDrag=0,rulArm=false;const cEl=$('chart');function rulSet(v){rulArm=v;const b=$('tools').querySelector('[data-tl="ruler"]');if(b)b.classList.toggle('on',v);cEl.classList.toggle('arm',v)}
 function rawHov(e){const rc=cEl.getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top,pr=cs.coordinateToPrice(y);if(pr==null)return;const ts=chart.timeScale(),l=ts.coordinateToLogical(x);
  hov=Object.assign(hov||{},{x,y,raw:pr,p:snapM(hov&&hov.time,y,pr,cfg.mag),l})}

@@ -403,7 +403,7 @@ CASES = [
         const b={key:'sp2',s:'ETHUSDT',side:-1,p:d.p*1.003,u0:2e6,usd:2e6,k:30,t0:now-2e3,seen:now,st:'stand',al:{},dist:.3,pv:2,eat:0};anAl(b,'near',d);
         const c={key:'sp3',s:'ETHUSDT',side:1,p:d.p*.997,u0:2e6,usd:2e6,k:30,t0:now-2e3,seen:now,st:'stand',al:{},dist:.3,pv:2,eat:0};anAl(c,'near',d);await new Promise(r=>setTimeout(r,60));anTgD=6000;window.tgSend=tg0;
         const near=sent.filter(h=>/подходит/.test(h));return (near.length===2&&/уже снимали/.test(near[0])&&!/уже снимали/.test(near[1]))||JSON.stringify(sent.map(h=>h.slice(0,90)))})()"""),
-    ('Линейка: зажатое колёсико, Shift + левая и кнопка слева — на графике, в окне ОИ и в арбитраже', lambda pg: mouse_ruler(pg)),
+    ('Линейка: зажатое колёсико, Shift + левая и кнопка слева — на графике, в ОИ, арбитраже, у роботов и в сделке призрака', lambda pg: mouse_ruler(pg)),
     ('Версия сайта совпадает с первой записью «Что нового»', """NEWS[0].v===APPV||('APPV '+APPV+' ≠ NEWS '+NEWS[0].v)"""),
     ('Киты: докупки того же кита не спамят', """(async()=>{const sent=[],tg0=window.tgSend,j0=window.jx,wl0=OC.wl,pos0=OC.pos,wm=cfg.whMin,a='0xtestwhale0000000000000000000000000000002';window.tgSend=(h)=>{sent.push(String(h));return Promise.resolve()};
         OC.wl=[{a,n:'NMTD',av:1e7,pm:3e6}];OC.pos={[a]:{t:Date.now()-6e4,p:{}}};cfg.whMin=2e5;delete WHB.BTCUSDT;for(const k in WHL)delete WHL[k];const P=(sz,v)=>({assetPositions:[{position:{coin:'BTC',szi:String(sz),entryPx:'47700',positionValue:String(v),liquidationPx:'0',leverage:{value:10},unrealizedPnl:'0'}}],marginSummary:{accountValue:'1e7'}});
@@ -894,10 +894,22 @@ async def mouse_ruler(pg):
             a = await box(f'#abc{i}')
             if not a: bad.append('нет графиков арбитража'); break
             await pull(a[0] + a[2] * .4, a[1] + a[3] * .5, 'middle', f"/(%|спреда)/.test(($('abc{i}').querySelector('.abrul')||{{}}).innerHTML||'')", f'арбитраж, график {i}')
+        # маленькие графики: окно робота и сделка призрака
+        await pg.evaluate("""(()=>{abChartsClose();setView('chart');const G=document.createElement('div');G.id='zzr';G.style.cssText='position:fixed;left:300px;top:150px;width:420px;z-index:99999';document.body.appendChild(G);const c=rsNew(G);RSC=RSC.filter(x=>x!==c);_mr.rs=c;
+            const T=Math.floor(Date.now()/6e4)*60;c.se.setData(Array.from({length:150},(_,i)=>{const v=100+Math.sin(i/9);return {time:T-(149-i)*60+(i===149?86400:0),open:v,high:v+.3,low:v-.3,close:v+.1}}))})()"""); await pg.wait_for_timeout(300)
+        S = lambda q: f"/свеч\\. ·/.test((document.querySelector('{q} .abrul')||{{}}).innerHTML||'')"
+        a = await box('#zzr .rsmh')
+        # свечи минутные, а перед последней — пропуск в сутки: сколько свечей, столько и минут
+        if await pull(a[0] + a[2] * .3, a[1] + a[3] * .6, 'middle', "(()=>{const m=/(\\d+) свеч\\. · (\\d+)м/.exec((document.querySelector('#zzr .abrul')||{}).innerHTML||'');return !!m&&+m[1]>0&&m[1]===m[2]})()", 'окно робота', True): bad.append('окно робота: линейка осталась')
+        await pg.evaluate("""(async()=>{_mr.rs.ch.remove();$('zzr').remove();_mr.gt=[GTS.pump.pos.slice(),GTS.pump.hist.slice()];GTS.pump.pos=[];GTS.pump.hist=[];delete PMGT.LINKUSDT;/* на монету — одна сделка в полчаса, а её уже брал тест телефона */pmGt({s:'LINKUSDT',st:'run',sc:66,c15:3,rv:2.2},D.LINKUSDT);const d=D.LINKUSDT,p0=d.p;d.p=p0*.85;gtTick();d.p=p0;
+            cfg.ghTab='gt';ghShow(true);gtOpenRow='pump';ghRender();document.querySelector('[data-gtj] [data-ghm]').click();for(let i=0;i<20&&!(ghLW&&ghLW.cs.data().length>5);i++)await new Promise(r=>setTimeout(r,100))})()"""); await pg.wait_for_timeout(300)
+        a = await box('#ghm .ghlw')
+        if not a: bad.append('нет графика сделки призрака')
+        elif await pull(a[0] + a[2] * .4, a[1] + a[3] * .6, 'middle', S('#ghm'), 'сделка призрака', True): bad.append('сделка призрака: линейка осталась')
     except Exception as e:
         bad.append(str(e).split('\n')[0])
     try:
-        await pg.keyboard.up('Shift'); await pg.evaluate("(()=>{const m=window._mr;if(!m)return;try{abChartsClose()}catch(e){}setView('chart');setTool(null);rulSet(false);window.fetch=m.F;abK=m.K;cfg.hk.ruler=m.hk;cfg.rulM=m.m;cfg.oi=m.oi;cfg.moi=m.moi;cfg.ex=m.ex;oiBuild(1);chart.timeScale().resetTimeScale();delete window._mr})()"); await pg.mouse.move(5, 5); await pg.wait_for_timeout(200)
+        await pg.keyboard.up('Shift'); await pg.evaluate("(()=>{const m=window._mr;if(!m)return;try{abChartsClose()}catch(e){}const z=$('zzr');if(z)z.remove();if(m.gt){try{ghMClose()}catch(e){}ghShow(false);GTS.pump.pos=m.gt[0];GTS.pump.hist=m.gt[1];delete PMGT.LINKUSDT}setView('chart');setTool(null);rulSet(false);window.fetch=m.F;abK=m.K;cfg.hk.ruler=m.hk;cfg.rulM=m.m;cfg.oi=m.oi;cfg.moi=m.moi;cfg.ex=m.ex;oiBuild(1);chart.timeScale().resetTimeScale();delete window._mr})()"); await pg.mouse.move(5, 5); await pg.wait_for_timeout(200)
     except Exception as e:
         bad.append('уборка: ' + str(e).split('\n')[0])
     return True if not bad else '; '.join(bad)
