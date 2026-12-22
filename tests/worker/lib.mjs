@@ -20,7 +20,10 @@ class St { constructor(q, a = []) { this.q = q; this.a = a; } bind(...a) { retur
   async first() { return sq.prepare(this.q).get(...this.a) || null; }
   async all() { return { results: sq.prepare(this.q).all(...this.a) }; } }
 export const DB = { prepare: (q) => new St(q), batch: async (L) => { const o = []; for (const s of L) o.push(await s.run()); return o; } };
-export const KVs = new Map(), KV = { get: async (k) => KVs.get(k) ?? null, put: async (k, v) => void KVs.set(k, v) };
+export const KVm = new Map(), KVn = { put: 0, list: 0 };
+export const KVs = new Map(), KV = { get: async (k) => KVs.get(k) ?? null, put: async (k, v, o) => { KVs.set(k, v); KVm.set(k, (o && o.metadata) || null); KVn.put++; }, delete: async (k) => void KVs.delete(k),
+  getWithMetadata: async (k) => ({ value: KVs.get(k) ?? null, metadata: KVm.get(k) || null }),
+  list: async ({ prefix }) => { KVn.list++; return { list_complete: true, keys: [...KVs.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name, metadata: KVm.get(name) || undefined })) }; } };
 export const env = { DB, KV, BOT_TOKEN: '1:x', OWNER_ID: '1' };
 export async function load(names) { const src = fs.readFileSync(new URL('../../worker/worker.js', import.meta.url), 'utf8');
   const v = /const VERSION = (\d+)/.exec(src)[1]; KVs.set('cardTest', v); KVs.set('srvU', '["1"]');

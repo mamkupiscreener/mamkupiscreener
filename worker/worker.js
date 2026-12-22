@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 75;
+const VERSION = 76;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -45,7 +45,12 @@ function cors(req) {
   };
 }
 const json = (req, data, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...cors(req) } });
+  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', ...cors(req) } });
+// сравнение подписей за одинаковое время: по скорости ответа нельзя подбирать подпись посимвольно
+const same = (a, b) => { a = String(a); b = String(b); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+// тело запроса не больше max знаков: чужой огромный запрос не должен есть память и процессор
+async function body(req, max) { if (Number(req.headers.get('Content-Length') || 0) > max) return null; const t = await req.text(); return t.length > max ? null : t; }
+const BODY = { '/sync/put': 2_000_000, '/notify': 2_600_000, '/game/wave': 400_000 };
 
 // ---------- защита открытых адресов (/px, /tts): только с сайта скринера и не чаще лимита с одного IP ----------
 // Основной счётчик — привязка Cloudflare Rate Limiting (RL_PX, RL_TTS); если её нет, считаем в памяти. Заголовок Origin можно подделать,
@@ -53,7 +58,10 @@ const json = (req, data, status = 200) =>
 const RLM = new Map();
 async function guard(req, env, name, limit) {
   if (!ORIGINS.includes(req.headers.get('Origin') || '')) return json(req, { ok: false, error: 'только для скринера' }, 403);
-  const key = name + ':' + (req.headers.get('CF-Connecting-IP') || '?'), b = env['RL_' + name.toUpperCase()];
+  return rate(req, env, name, limit, req.headers.get('CF-Connecting-IP') || '?');
+}
+async function rate(req, env, name, limit, who) {
+  const key = name + ':' + who, b = env['RL_' + name.toUpperCase()];
   let ok = true;
   if (b) { try { ok = (await b.limit({ key })).success; } catch {} }
   else {
@@ -63,6 +71,39 @@ async function guard(req, env, name, limit) {
   }
   return ok ? null : json(req, { ok: false, error: 'слишком много запросов, подождите минуту' }, 429);
 }
+
+// Готовый ответ для открытых адресов (/top, /sig, /srv…): считаем не чаще раза в ttl, остальным отдаём сохранённое — из памяти или одной строкой из D1.
+// Без этого любой мог бы за несколько минут потратить суточную норму KV (1000 списков) и D1 (5 млн строк), и сервер 24/7 остался бы без базы
+const MEM = new Map();
+async function snap(env, k, ttl, fn) {
+  const now = Date.now(), m = MEM.get(k); if (m && now - m.t < ttl) return m.v;
+  let old = null;
+  try {
+    await dbInit(env); const r = await env.DB.prepare('SELECT t,v FROM kc WHERE k=?').bind(k).first();
+    if (r) {
+      old = { t: r.t, v: JSON.parse(r.v) };
+      // устарело — обновляет только один: кто первым передвинул время, остальные пока берут прежнее
+      if (now - r.t < ttl || !(await env.DB.prepare('UPDATE kc SET t=? WHERE k=? AND t=?').bind(now, k, r.t).run()).meta.changes) { MEM.set(k, now - r.t < ttl ? old : { t: now, v: old.v }); return old.v; }
+    }
+  } catch {}
+  let v; try { v = await fn(); } catch (e) { if (!old) throw e; MEM.set(k, { t: now, v: old.v }); return old.v; }
+  MEM.set(k, { t: now, v });
+  try { await env.DB.prepare('INSERT OR REPLACE INTO kc (k,t,v) VALUES (?,?,?)').bind(k, now, JSON.stringify(v)).run(); } catch {}
+  return v;
+}
+// не чаще раза в ms на всех (настройка бота: повторные вызовы упираются в лимиты Telegram, и тогда встают алерты)
+async function once(env, k, ms) { try { await dbInit(env); const n = Date.now(); return !!(await env.DB.prepare('INSERT INTO kc (k,t,v) VALUES (?,?,1) ON CONFLICT(k) DO UPDATE SET t=excluded.t WHERE kc.t < ?').bind(k, n, n - ms).run()).meta.changes; } catch { return true; } }
+// сколько записей в KV человек потратил за сутки: у Cloudflare их 1000 в день на всех, один не должен забрать все
+const KV_DAY = 250;
+async function spend(env, id) {
+  try { await dbInit(env); const d = Math.floor(Date.now() / 864e5), r = await env.DB.prepare('INSERT INTO kc (k,t,v) VALUES (?,?,1) ON CONFLICT(k) DO UPDATE SET v=CASE WHEN kc.t=excluded.t THEN kc.v+1 ELSE 1 END, t=excluded.t RETURNING v').bind('w:' + id, d).first(); return !r || +r.v <= KV_DAY; } catch { return true; }
+}
+// номер человека для чужих глаз: настоящий Telegram ID наружу не отдаём
+async function pids(env, ids) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('pid:' + env.BOT_TOKEN), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return Promise.all(ids.map(async (id) => [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(String(id))))].slice(0, 8).map((x) => x.toString(16).padStart(2, '0')).join('')));
+}
+const pid = async (env, id) => (await pids(env, [id]))[0];
 
 async function api(env, method, body) {
   const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
@@ -94,15 +135,17 @@ async function hookSecret(token) {
 }
 
 async function verify(auth, token) {
-  if (!auth || !auth.hash || !auth.id || !auth.auth_date) return false;
+  if (!auth || typeof auth !== 'object' || !auth.hash || !/^\d{1,16}$/.test(String(auth.id)) || !/^\d{9,11}$/.test(String(auth.auth_date))) return false;
   if (Date.now() / 1000 - Number(auth.auth_date) > MAX_AGE) return false;
+  // подпись считается по склеенным строкам «ключ=значение»: перенос строки в имени или в ключе позволил бы подсунуть чужой id, не меняя подписи
+  for (const k in auth) if (!/^[a-z_]{1,32}$/.test(k) || (auth[k] != null && typeof auth[k] === 'object') || /[\n\r]/.test(String(auth[k]))) return false;
   const check = Object.keys(auth).filter((k) => k !== 'hash' && auth[k] !== undefined && auth[k] !== null && auth[k] !== '')
     .sort().map((k) => `${k}=${auth[k]}`).join('\n');
   const enc = new TextEncoder();
   const secret = await crypto.subtle.digest('SHA-256', enc.encode(token));
   const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, enc.encode(check));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('') === auth.hash;
+  return same([...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join(''), auth.hash);
 }
 
 // ---------- настройки пользователей (KV) ----------
@@ -240,6 +283,8 @@ async function notifyOwnerOnce(env, u, where) {
   if (!env.OWNER_ID || String(u.id) === String(env.OWNER_ID).trim()) return;
   if (env.KV) {
     const k = 'seen:' + u.id, was = await env.KV.get(k);
+    let old = {}; try { old = JSON.parse(was || '{}') || {}; } catch {}
+    if (was && Date.now() - (old.t || 0) < 36e5) return;
     await env.KV.put(k, JSON.stringify({ t: Date.now(), un: u.username || '', n: u.first_name || '' }));
     if (was) return;
   }
@@ -460,49 +505,53 @@ const GS = (() => {
 
 // ===== Игра «Последняя свеча»: проверка прохождения на сервере (рамки нельзя накрутить)
 async function gSig(env, s) { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('game:' + env.BOT_TOKEN), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); const b = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+// бой хранится в D1: за одну игру набирается десятки записей, а в KV их 1000 в сутки на всех
+const gsGet = async (env, id) => { try { const r = await env.DB.prepare('SELECT v FROM kc WHERE k=? AND t>?').bind('gs:' + id, Date.now() - 4 * 36e5).first(); return r ? JSON.parse(r.v) : null; } catch { return null; } };
+const gsPut = (env, id, g) => env.DB.prepare('INSERT OR REPLACE INTO kc (k,t,v) VALUES (?,?,?)').bind('gs:' + id, Date.now(), JSON.stringify(g)).run();
+const gsDel = (env, id) => env.DB.prepare('DELETE FROM kc WHERE k=?').bind('gs:' + id).run();
 async function gXp(env, id) { try { return JSON.parse((await env.KV.get('xp:' + id)) || '{}'); } catch { return {}; } }
 async function gGame(env, url, data, a) {
-  if (!env.KV) return { ok: false, error: 'нет хранилища' };
+  if (!env.KV || !(await dbInit(env))) return { ok: false, error: 'нет хранилища' };
   const id = String(a.id), now = Date.now(), v = await gXp(env, id), gf = Array.isArray(v.gf) ? v.gf : [];
   if (url.pathname === '/game/status') return { ok: true, gf };
   const boss = Math.max(1, Math.min(3, Number(data.boss) | 0)), BS = GS.BOSSES[boss];
   if (url.pathname === '/game/start') {
     if (boss > 1 && !gf.includes(GS.BOSSES[boss - 1].frame)) return { ok: false, error: 'Сначала пройдите предыдущий уровень' };
     const seed = crypto.getRandomValues(new Uint32Array(1))[0], t = now, sig = await gSig(env, `${id}|${boss}|${seed}|${t}`);
-    await env.KV.put('gs:' + id, JSON.stringify({ boss, seed, t, w: 0, off: 0, st: null, tk: 0, lives: 0 }), { expirationTtl: 4 * 3600 });
+    await gsPut(env, id, { boss, seed, t, w: 0, off: 0, st: null, tk: 0, lives: 0 });
     return { ok: true, seed, t, sig };
   }
   if (url.pathname === '/game/revive') { // возрождение: та же волна заново, всё дальше в 1.5 раза сложнее
-    let g; try { g = JSON.parse((await env.KV.get('gs:' + id)) || 'null'); } catch { g = null; }
+    const g = await gsGet(env, id);
     if (!g || g.boss !== boss || g.seed !== (Number(data.seed) >>> 0)) return { ok: false, error: 'Бой не найден — начните заново' };
     g.lives = Math.min(12, (g.lives || 0) + 1); g.off = 0; g.st = null;
-    await env.KV.put('gs:' + id, JSON.stringify(g), { expirationTtl: 4 * 3600 }); return { ok: true, lives: g.lives, w: g.w };
+    await gsPut(env, id, g); return { ok: true, lives: g.lives, w: g.w };
   }
   if (url.pathname === '/game/wave') {
-    let g; try { g = JSON.parse((await env.KV.get('gs:' + id)) || 'null'); } catch { g = null; }
-    if (!g || g.boss !== boss || g.seed !== (Number(data.seed) >>> 0) || data.sig !== (await gSig(env, `${id}|${boss}|${g.seed}|${g.t}`))) return { ok: false, error: 'Бой не найден — начните заново' };
+    const g = await gsGet(env, id);
+    if (!g || g.boss !== boss || g.seed !== (Number(data.seed) >>> 0) || !same(data.sig, await gSig(env, `${id}|${boss}|${g.seed}|${g.t}`))) return { ok: false, error: 'Бой не найден — начните заново' };
     const w = Number(data.w) | 0; if (w !== g.w) return { ok: false, error: 'Не та волна', need: g.w };
     const rec = Array.isArray(data.rec) ? data.rec.slice(0, 20000).map((x) => Number(x) | 0) : [];
     const sim = new GS.Sim(boss, w, g.seed, g.lives || 0); if (g.st) Object.assign(sim, g.st, { box: g.st.box, bs: g.st.bs });
     let i = 0, used = 0; const LIM = 700; let ok = true;
     for (; i + 1 < rec.length && sim.t < sim.D; i += 2) { const m = rec[i] & 15, c = rec[i + 1]; for (let k = 0; k < c; k++) { used++; if (used <= g.off) continue; if (sim.t >= sim.D) break; sim.step(m); if (sim.dead) { ok = false; break; } if (used - g.off >= LIM) break; } if (!ok || used - g.off >= LIM) break; }
-    if (!ok) { await env.KV.delete('gs:' + id); return { ok: false, error: 'Запись боя не сошлась — сердце было задето' }; }
+    if (!ok) { await gsDel(env, id); return { ok: false, error: 'Запись боя не сошлась — сердце было задето' }; }
     if (sim.t < sim.D) {
       if (used - g.off < LIM) return { ok: false, error: 'Запись волны неполная' };
       g.off = used; const st = {}; for (const k of ['t', 'pt', 'pk', 'rs', 'ph', 'box', 'hx', 'hy', 'vy', 'blue', 'grav', 'gnd', 'mvx', 'mvy', 'moved', 'bs', 'dead', 'jh', 'lg', 'rx']) st[k] = sim[k]; g.st = st;
-      await env.KV.put('gs:' + id, JSON.stringify(g), { expirationTtl: 4 * 3600 }); return { ok: true, more: true };
+      await gsPut(env, id, g); return { ok: true, more: true };
     }
     g.tk += sim.D; g.w++; g.off = 0; g.st = null;
-    if ((now - g.t) / 1000 < g.tk / 60 * 0.85) { await env.KV.delete('gs:' + id); return { ok: false, error: 'Слишком быстро для живого человека' }; }
+    if ((now - g.t) / 1000 < g.tk / 60 * 0.85) { await gsDel(env, id); return { ok: false, error: 'Слишком быстро для живого человека' }; }
     if (g.w >= BS.waves.length) {
-      await env.KV.delete('gs:' + id);
+      await gsDel(env, id);
       if (!gf.includes(BS.frame)) { gf.push(BS.frame); v.gf = gf; v.gw = Object.assign(v.gw || {}, { [boss]: now });
         let meta = {}; try { const l = await env.KV.getWithMetadata('xp:' + id); meta = l.metadata || {}; } catch {}
         await env.KV.put('xp:' + id, JSON.stringify(v), { metadata: meta });
         try { await send(env, String(env.OWNER_ID || '').trim(), `🎮 <b>${esc([a.first_name, a.last_name].filter(Boolean).join(' '))}</b> победил босса «${BS.name}» в игре и получил рамку!${g.lives ? ` (возрождений: ${g.lives})` : ' Без единой смерти!'}`); } catch {} }
       return { ok: true, done: true, win: true, gf, lives: g.lives || 0 };
     }
-    await env.KV.put('gs:' + id, JSON.stringify(g), { expirationTtl: 4 * 3600 });
+    await gsPut(env, id, g);
     return { ok: true, done: true, next: g.w };
   }
   return { ok: false, error: 'нет такого метода' };
@@ -512,7 +561,7 @@ async function gGame(env, url, data, a) {
 // ===== Мини-приложение в Telegram: лента алертов (база D1, привязка DB)
 const APP_URL = SITE + 'app.html';
 let dbReady = false;
-async function dbInit(env) { if (!env.DB || dbReady) return !!env.DB; await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS al (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, t INTEGER, kind TEXT, text TEXT, kb TEXT)'), env.DB.prepare('CREATE INDEX IF NOT EXISTS al_u ON al(uid, id)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS sy (uid TEXT PRIMARY KEY, t INTEGER, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS sig (t INTEGER, k TEXT, s TEXT, d INTEGER, PRIMARY KEY (t, k, s))'), env.DB.prepare('CREATE TABLE IF NOT EXISTS gb (uid TEXT PRIMARY KEY, n TEXT, t INTEGER, data TEXT)')]); dbReady = true; return true; }
+async function dbInit(env) { if (!env.DB || dbReady) return !!env.DB; await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS al (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, t INTEGER, kind TEXT, text TEXT, kb TEXT)'), env.DB.prepare('CREATE INDEX IF NOT EXISTS al_u ON al(uid, id)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS sy (uid TEXT PRIMARY KEY, t INTEGER, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS sig (t INTEGER, k TEXT, s TEXT, d INTEGER, PRIMARY KEY (t, k, s))'), env.DB.prepare('CREATE TABLE IF NOT EXISTS gb (uid TEXT PRIMARY KEY, n TEXT, t INTEGER, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS kc (k TEXT PRIMARY KEY, t INTEGER, v)')]); dbReady = true; return true; }
 // скринер открыт сразу на двух устройствах (компьютер и телефон) — каждый пришлёт тот же алерт. Второй за 90 секунд не отправляем:
 // сравниваем вид алерта и первую строку без цифр (цены и проценты на двух устройствах чуть расходятся)
 const alHead = (t) => String(t || '').split('\n')[0].replace(/<[^>]+>/g, '').replace(/[\d.,$%×+\-−]+/g, '#').replace(/\s+/g, ' ').trim();
@@ -536,11 +585,11 @@ async function webAppUser(env, init) { // проверка подписи Telegr
     const dcs = [...P.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => k + '=' + v).join('\n'), enc = new TextEncoder();
     const k1 = await crypto.subtle.importKey('raw', enc.encode('WebAppData'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), sec = await crypto.subtle.sign('HMAC', k1, enc.encode(env.BOT_TOKEN));
     const k2 = await crypto.subtle.importKey('raw', sec, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', k2, enc.encode(dcs)))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    if (sig !== hash) return null; if (Date.now() / 1000 - Number(P.get('auth_date') || 0) > 30 * 86400) return null; return JSON.parse(P.get('user') || 'null'); } catch { return null; }
+    if (!same(sig, hash)) return null; if (Date.now() / 1000 - Number(P.get('auth_date') || 0) > 30 * 86400) return null; return JSON.parse(P.get('user') || 'null'); } catch { return null; }
 }
 async function appApi(env, url, data) {
   const u = await webAppUser(env, data.init); if (!u) return { ok: false, error: 'auth' };
-  if (url.pathname === '/app/prefs') { const p = await getPrefs(env, u.id); for (const k of [...KINDS.map((x) => x[0]), 'pause', 'quiet', 'msg']) if (data.prefs && data.prefs[k] != null) p[k] = data.prefs[k] ? 1 : 0; await setPrefs(env, u.id, p); return { ok: true, prefs: p }; }
+  if (url.pathname === '/app/prefs') { if (!(await spend(env, u.id))) return { ok: false, error: 'слишком много изменений за сутки' }; const p = await getPrefs(env, u.id); for (const k of [...KINDS.map((x) => x[0]), 'pause', 'quiet', 'msg']) if (data.prefs && data.prefs[k] != null) p[k] = data.prefs[k] ? 1 : 0; await setPrefs(env, u.id, p); return { ok: true, prefs: p }; }
   const prefs = await getPrefs(env, u.id);
   if (!env.DB) return { ok: false, error: 'nodb', prefs };
   await dbInit(env); const after = Number(data.after) || 0;
@@ -822,7 +871,7 @@ async function srvListings(env, users) {
   if (A.length) { const st = env.DB.prepare('INSERT OR IGNORE INTO lst2 (id,seen,al,ex,kind,title,coins,url) VALUES (?,?,?,?,?,?,?,?)'); const res = await env.DB.batch(A.map((a) => st.bind(a.id, now, isF(a) ? 1 : 0, a.ex, a.kind, String(a.title).slice(0, 300), lstCoins(a.title).join(','), a.url || '')));
     A.forEach((a, i) => { const r = res[i]; if (r && r.meta && r.meta.changes && isF(a)) fresh.push(a); }); }
   if ((await env.KV.get('lstProbe')) !== String(VERSION)) { await env.KV.put('lstProbe', String(VERSION)); await srvLog(env, 'LST', out.length ? 1 : 0, why.join(' · ')); }
-  if (Math.floor(now / 60e3) % 60 === 0) await env.DB.prepare('DELETE FROM lst2 WHERE seen < ?').bind(now - 30 * 864e5).run();
+  if (Math.floor(now / 60e3) % 60 === 0) { await env.DB.prepare('DELETE FROM lst2 WHERE seen < ?').bind(now - 30 * 864e5).run(); try { await env.DB.prepare("DELETE FROM kc WHERE k LIKE 'gs:%' AND t < ?").bind(now - 864e5).run(); } catch {} }
   const KN = { new: ['🆕', 'Листинг'], del: ['⛔', 'Делистинг'], warn: ['⚠️', 'Предупреждение о делистинге'] };
   for (const a of fresh.slice(0, 5)) {
     const cs = lstCoins(a.title), k = KN[a.kind] || KN.new;
@@ -1100,19 +1149,38 @@ export default {
       else await srvLog(env, 'LST', 0, 'пропуск: потрачено запросов ' + SUB);
     })());
   },
-  async fetch(req, env) {
+  // любая ошибка внутри — короткий ответ без подробностей
+  async fetch(req, env) { try { return await route(req, env); } catch (e) { return json(req, { ok: false, error: 'ошибка сервера' }, 500); } },
+};
+// открытые адреса: ответ общий для всех и меняется нечасто
+const PUB = {
+  '/lst': [60e3, async (env) => ({ ok: true, items: ((await env.DB.prepare('SELECT id,seen,al,ex,kind,title,coins,url FROM lst2 ORDER BY seen DESC LIMIT 30').all()).results || []).map((x) => ({ id: x.id, t: x.al ? x.seen : 0, ex: x.ex, kind: x.kind, title: x.title, url: x.url, coins: x.coins ? x.coins.split(',') : [] })) })],
+  '/sig': [60e3, async (env) => ({ ok: true, items: (await env.DB.prepare('SELECT t,k,s,d FROM sig WHERE t > ? ORDER BY t DESC LIMIT 1500').bind(Date.now() - 7 * 864e5).all()).results || [] })],
+  '/srv': [20e3, async (env) => { const r = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(m) AS m, (SELECT ex FROM px ORDER BY m DESC LIMIT 1) AS ex FROM px').first(); let cards = []; try { cards = (await env.DB.prepare('SELECT t,s,ok,info FROM srvlog ORDER BY t DESC LIMIT 10').all()).results || []; } catch {} return { n: r.n, last: r.m * 60e3, ex: r.ex, cards }; }],
+};
+// таблица лидеров: наружу — номер вместо Telegram ID, соответствие номеров и ID остаётся в базе
+const topSnap = (env) => snap(env, 'top', 120e3, async () => {
+  const l = await env.KV.list({ prefix: 'xp:', limit: 1000 }), K = l.keys.filter((k) => k.metadata), P = await pids(env, K.map((k) => k.name.slice(3)));
+  return { ids: Object.fromEntries(K.map((k, i) => [P[i], k.name.slice(3)])),
+    top: K.map((k, i) => ({ id: P[i], n: k.metadata.n || '', s: k.metadata.s || 0, fr: k.metadata.fr || 0, ti: k.metadata.ti || 0, ph: k.metadata.ph || '' })).sort((a, b) => b.s - a.s).slice(0, 25) };
+});
+async function route(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
-    const url = new URL(req.url);
+    const url = new URL(req.url), ip = req.headers.get('CF-Connecting-IP') || '?';
+    // общий лимит с одного адреса; у /px и /tts свои, Telegram (/tg) проверяется подписью
+    if (!['/px', '/tts', '/tg'].includes(url.pathname)) { const no = await rate(req, env, 'api', 120, ip); if (no) return no; }
 
     if (req.method === 'GET' && url.pathname === '/') return json(req, { ok: true, service: 'mamkupiscreener', version: VERSION, kv: !!env.KV, db: !!env.DB });
-    if (req.method === 'GET' && url.pathname === '/lst') { let items = []; try { items = ((await env.DB.prepare('SELECT id,seen,al,ex,kind,title,coins,url FROM lst2 ORDER BY seen DESC LIMIT 30').all()).results || []).map((x) => ({ id: x.id, t: x.al ? x.seen : 0, ex: x.ex, kind: x.kind, title: x.title, url: x.url, coins: x.coins ? x.coins.split(',') : [] })); } catch {} return json(req, { ok: true, items }); }
-    if (req.method === 'GET' && url.pathname === '/sig') { let items = []; try { await dbInit(env); items = (await env.DB.prepare('SELECT t,k,s,d FROM sig WHERE t > ? ORDER BY t DESC LIMIT 1500').bind(Date.now() - 7 * 864e5).all()).results || []; } catch {} return json(req, { ok: true, items }); }
-    if (req.method === 'GET' && url.pathname === '/srv') { let n = 0, ex = '', last = 0, cards = []; try { const r = await env.DB.prepare('SELECT COUNT(*) AS n, MAX(m) AS m, (SELECT ex FROM px ORDER BY m DESC LIMIT 1) AS ex FROM px').first(); n = r.n; last = r.m * 60e3; ex = r.ex; } catch {} try { cards = (await env.DB.prepare('SELECT t,s,ok,info FROM srvlog ORDER BY t DESC LIMIT 10').all()).results || []; } catch {} return json(req, { ok: true, version: VERSION, snapshots: n, last, ex, ago: last ? Math.round((Date.now() - last) / 1000) : null, cards }); }
+    if (req.method === 'GET' && Object.hasOwn(PUB, url.pathname)) {
+      const [ttl, fn] = PUB[url.pathname]; let v = null; try { await dbInit(env); v = await snap(env, url.pathname, ttl, () => fn(env)); } catch {}
+      if (url.pathname !== '/srv') return json(req, v || { ok: true, items: [] });
+      v = v || { n: 0, last: 0, ex: '', cards: [] };
+      return json(req, { ok: true, version: VERSION, snapshots: v.n, last: v.last, ex: v.ex, ago: v.last ? Math.round((Date.now() - v.last) / 1000) : null, cards: v.cards });
+    }
 
     if (url.pathname === '/botinfo') {
       if (!env.BOT_TOKEN) return json(req, { ok: false });
-      const r = await api(env, 'getMe');
-      return json(req, { ok: !!r.ok, username: r.result && r.result.username });
+      try { return json(req, { ok: true, username: await snap(env, 'bot', 864e5, async () => { const r = await api(env, 'getMe'); if (!r.ok) throw 0; return r.result.username; }) }); } catch { return json(req, { ok: false }); }
     }
 
     // Прокси для открытого интереса: только публичные данные бирж из белого списка
@@ -1145,18 +1213,19 @@ export default {
       if (t.protocol !== 'https:' || !HOSTS.includes(t.hostname)) return json(req, { ok: false, error: 'host not allowed' }, 403);
       // POST нужен только Hyperliquid (у него все запросы такие)
       if (req.method === 'POST' && t.hostname !== 'api.hyperliquid.xyz') return json(req, { ok: false, error: 'method' }, 405);
-      const body = req.method === 'POST' ? await req.text() : '';
-      if (body.length > 20000) return json(req, { ok: false, error: 'слишком большой запрос' }, 413);
-      const init = req.method === 'POST' ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body } : { cf: { cacheTtl: 10, cacheEverything: true } };
+      const q = req.method === 'POST' ? await body(req, 20000) : '';
+      if (q == null) return json(req, { ok: false, error: 'слишком большой запрос' }, 413);
+      const init = req.method === 'POST' ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: q, redirect: 'manual' } : { cf: { cacheTtl: 10, cacheEverything: true }, redirect: 'manual' };
       const r = await fetch(t.toString(), init);
-      return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', ...cors(req) } });
+      return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff', ...cors(req) } });
     }
 
-    if (url.pathname === '/app/feed' || url.pathname === '/app/prefs') { let d = {}; try { d = await req.json(); } catch {} return json(req, await appApi(env, url, d)); }
+    if (url.pathname === '/app/feed' || url.pathname === '/app/prefs') { let d = null; try { d = JSON.parse(await body(req, 20000)); } catch {} return json(req, await appApi(env, url, d && typeof d === 'object' ? d : {})); }
 
     // Настройка бота (один раз после обновления кода): https://<воркер>/setup?k=<OWNER_ID>
     if (url.pathname === '/setup') {
-      if (!env.BOT_TOKEN || !env.OWNER_ID || url.searchParams.get('k') !== String(env.OWNER_ID)) return json(req, { ok: false, error: 'нет доступа' }, 403);
+      if (!env.BOT_TOKEN || !env.OWNER_ID || !same(url.searchParams.get('k'), String(env.OWNER_ID).trim())) return json(req, { ok: false, error: 'нет доступа' }, 403);
+      if (!(await once(env, 'setup', 60e3))) return json(req, { ok: false, error: 'уже настроено, повторить можно через минуту' }, 429);
       const out = {};
       out.webhook = await api(env, 'setWebhook', { url: url.origin + '/tg', secret_token: await hookSecret(env.BOT_TOKEN), allowed_updates: ['message', 'callback_query'] });
       out.commands = await api(env, 'setMyCommands', { commands: [
@@ -1175,7 +1244,7 @@ export default {
 
     // Сообщения боту от Telegram
     if (url.pathname === '/tg' && req.method === 'POST') {
-      if (!env.BOT_TOKEN || req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== (await hookSecret(env.BOT_TOKEN))) return new Response('forbidden', { status: 403 });
+      if (!env.BOT_TOKEN || !same(req.headers.get('X-Telegram-Bot-Api-Secret-Token'), await hookSecret(env.BOT_TOKEN))) return new Response('forbidden', { status: 403 });
       let up; try { up = await req.json(); } catch { return new Response('ok'); }
       try { await onUpdate(env, up); } catch (e) { /* не роняем вебхук */ }
       return new Response('ok');
@@ -1184,29 +1253,29 @@ export default {
     // Таблица лидеров по времени в скринере
     if (url.pathname === '/top') {
       if (!env.KV) return json(req, { ok: false, error: 'нет хранилища' });
-      const l = await env.KV.list({ prefix: 'xp:', limit: 1000 });
-      const top = l.keys.filter((k) => k.metadata).map((k) => ({ id: k.name.slice(3), n: k.metadata.n || '', s: k.metadata.s || 0 }))
-        .sort((a, b) => b.s - a.s).slice(0, 25);
-      l.keys.forEach((k) => { const t = top.find((x) => 'xp:' + x.id === k.name); if (t) { t.fr = k.metadata.fr || 0; t.ti = k.metadata.ti || 0; t.ph = k.metadata.ph || ''; } });
+      const { top } = await topSnap(env);
       return json(req, { ok: true, top });
     }
 
     // Публичный профиль пользователя (для просмотра из топа)
     if (url.pathname === '/pf') {
       if (!env.KV) return json(req, { ok: false, error: 'нет хранилища' });
-      const id = (url.searchParams.get('id') || '').replace(/\D/g, '');
+      const q = String(url.searchParams.get('id') || ''), ids = (await topSnap(env)).ids, id = Object.hasOwn(ids, q) ? ids[q] : '';
       const raw = id && (await env.KV.get('xp:' + id));
       if (!raw) return json(req, { ok: false, error: 'не найден' }, 404);
       let v = {}; try { v = JSON.parse(raw); } catch {}
       if (v.pf) delete v.pf.un; // ник Telegram посторонним не отдаём (в старых записях он ещё есть)
-      return json(req, { ok: true, id, s: v.s || 0, n: v.n || '', pf: v.pf || {}, gf: Array.isArray(v.gf) ? v.gf : [], own: id === String(env.OWNER_ID || '').trim() });
+      return json(req, { ok: true, id: q, s: v.s || 0, n: v.n || '', pf: v.pf || {}, gf: Array.isArray(v.gf) ? v.gf : [], own: id === String(env.OWNER_ID || '').trim() });
     }
 
     if (req.method !== 'POST') return json(req, { ok: false, error: 'method' }, 405);
     if (!env.BOT_TOKEN) return json(req, { ok: false, error: 'BOT_TOKEN не задан' }, 500);
-    let data; try { data = await req.json(); } catch { return json(req, { ok: false, error: 'bad json' }, 400); }
+    let data = await body(req, BODY[url.pathname] || 60000); if (data == null) return json(req, { ok: false, error: 'слишком большой запрос' }, 413);
+    try { data = JSON.parse(data); } catch { data = null; }
+    if (!data || typeof data !== 'object') return json(req, { ok: false, error: 'bad json' }, 400);
     if (!(await verify(data.auth, env.BOT_TOKEN))) return json(req, { ok: false, error: 'Подпись Telegram не сошлась' }, 401);
     const a = data.auth;
+    { const no = await rate(req, env, 'api', 120, 'u' + a.id); if (no) return no; }
 
     // Синхронизация данных скринера между устройствами (сжатый снимок, хранится в D1)
     if (url.pathname === '/sync/info' || url.pathname === '/sync/get' || url.pathname === '/sync/put') {
@@ -1231,11 +1300,13 @@ export default {
         return json(req, { ok: true });
       }
       const { results } = await env.DB.prepare('SELECT uid,n,t,data FROM gb WHERE t>? ORDER BY t DESC LIMIT 300').bind(Date.now() - 3 * 864e5).all();
-      return json(req, { ok: true, me: String(a.id), board: (results || []).map((r) => { let g = []; try { g = JSON.parse(r.data); } catch {} return { uid: r.uid, n: r.n, t: r.t, g }; }) });
+      const L = results || [], P = await pids(env, L.map((r) => r.uid));
+      return json(req, { ok: true, me: await pid(env, a.id), board: L.map((r, i) => { let g = []; try { g = JSON.parse(r.data); } catch {} return { uid: P[i], n: r.n, t: r.t, g }; }) });
     }
 
     // монеты, по которым пользователь выключил алерты навсегда (из скринера): и сервер 24/7 по ним молчит. В p.mu.s хранится «до» = +10 лет
     if (url.pathname === '/cmute') {
+      if (!(await spend(env, a.id))) return json(req, { ok: false, error: 'слишком много изменений за сутки' }, 429);
       const p = await getPrefs(env, a.id), n = Date.now(), FOR = n + 10 * 365 * 864e5, L = (Array.isArray(data.cm) ? data.cm : []).map((x) => String(x).toUpperCase()).filter((x) => /^[A-Z0-9]{2,20}USDT$/.test(x)).slice(0, 200);
       p.mu = p.mu || {}; p.mu.s = p.mu.s || {}; p.mu.k = p.mu.k || {};
       for (const x in p.mu.s) if (p.mu.s[x] > n + 5 * 365 * 864e5 && !L.includes(x)) delete p.mu.s[x];
@@ -1258,7 +1329,11 @@ export default {
       let add = Math.max(0, Math.min(630, Number(data.add) || 0));
       if (v.lt) add = Math.min(add, Math.max(0, (now - v.lt) / 1000 + 5));
       const pf = data.pf && typeof data.pf === 'object' ? data.pf : null;
-      if (add > 0 || !v.lt || pf) {
+      // записей в KV 1000 в сутки на всех: время копится у пользователя и пишется раз в 2 минуты, а новая рамка или звание — сразу
+      const P0 = v.pf || {}, look = pf && ['fr', 'ti', 'bn'].some((k) => (Number(pf[k]) || 0) !== (P0[k] || 0)), since = now - v.lt;
+      const wr = (!v.lt || since >= 120e3 || (look && since >= 15e3)) && (await spend(env, a.id));
+      if (!wr) add = 0;
+      if (wr) {
         v.s = Math.round(v.s + add); v.lt = now;
         const n = [a.first_name, a.last_name].filter(Boolean).join(' ').slice(0, 40);
         v.n = n;
@@ -1272,7 +1347,7 @@ export default {
         const P = v.pf || {};
         await env.KV.put(key, JSON.stringify(v), { metadata: { s: v.s, n, fr: P.fr || 0, ti: P.ti || 0, ph: (P.ph || '').slice(0, 300) } });
       }
-      return json(req, { ok: true, sec: v.s, gf: Array.isArray(v.gf) ? v.gf : [], own: String(a.id) === String(env.OWNER_ID || '').trim() });
+      return json(req, { ok: true, add, pid: await pid(env, a.id), sec: v.s, gf: Array.isArray(v.gf) ? v.gf : [], own: String(a.id) === String(env.OWNER_ID || '').trim() });
     }
 
     if (url.pathname.startsWith('/game/')) return json(req, await gGame(env, url, data, a));
@@ -1301,5 +1376,4 @@ export default {
     }
 
     return json(req, { ok: false, error: 'not found' }, 404);
-  },
-};
+}

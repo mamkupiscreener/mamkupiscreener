@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-zST7VZGilbmUpyezEzXB4JgoeCmnyOCPpibP99yRq5c=' https://telegram.org/js/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src https:"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <title>mamkupi — алерты</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
@@ -39,7 +39,7 @@ let items=[],last=0,flt=localStorage.getItem('flt')||'all',prefs={},kinds=[],fir
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function clean(html){ // разрешаем только b, i, code, br — как в Telegram
- const d=document.createElement('div');d.innerHTML=String(html).replace(/\n/g,'<br>');const walk=n=>{for(const c of [...n.childNodes]){if(c.nodeType===1){const t=c.tagName.toLowerCase();if(!['b','strong','i','em','code','br','u'].includes(t)){c.replaceWith(...c.childNodes);walk(n);return}[...c.attributes].forEach(a=>c.removeAttribute(a.name));walk(c)}}};walk(d);return d.innerHTML}
+ /* разбираем в отдельном документе: в нём картинки не грузятся и обработчики не срабатывают, пока лишнее не вырезано */const d=new DOMParser().parseFromString(String(html).replace(/\n/g,'<br>'),'text/html').body;const walk=n=>{for(const c of [...n.childNodes]){if(c.nodeType===1){const t=c.tagName.toLowerCase();if(!['b','strong','i','em','code','br','u'].includes(t)){c.replaceWith(...c.childNodes);walk(n);return}[...c.attributes].forEach(a=>c.removeAttribute(a.name));walk(c)}}};walk(d);return d.innerHTML}
 const ago=t=>{const s=(Date.now()-t)/1000;return s<60?'только что':s<3600?Math.floor(s/60)+' мин':s<86400?Math.floor(s/3600)+' ч':new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})};
 function dir(x){const s=x.text;if(/фандинга/i.test(s)){const a=/Шорты платят/i.test(s),b=/Лонги платят/i.test(s);if(a&&b)return '';if(a)return 'up';if(b)return 'dn'}   /* «шорты платят лонгам — возможен вынос вверх»: раньше слово «шорт» красило карточку в красный */
  if(/▲|🟢|памп|лонг|покуп|Набирают|Разгон|набирают/i.test(s)&&!/▼|дамп|продаж|продаёт|закрывают/i.test(s))return 'up';if(/▼|🔴|❄|дамп|продаёт|шорт/i.test(s))return 'dn';return ''}

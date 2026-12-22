@@ -1,3 +1,5 @@
+// скринер внутри чужой страницы не запускаем: поверх него могли бы нарисовать кнопки-обманки
+if(self!==top){let own=false;try{own=top.location.origin===location.origin}catch(e){}if(!own){document.body.innerHTML='<p style="padding:24px"><a href="'+location.pathname+'" target="_blank" rel="noopener" style="color:#f7931a">Открыть скринер в отдельной вкладке</a></p>';throw new Error('скринер открыт внутри чужой страницы')}}
 // ОКНО ВХОДА открыто — скринер под ним не должен видеть ни мышь, ни клавиши: раньше сквозь него всплывали подсказки графика и срабатывали горячие клавиши.
 // Стоит первым, поэтому срабатывает раньше остальных обработчиков. Набор текста, Tab и нажатие кнопок в самом окне это не ломает
 (()=>{const L=document.getElementById('login');if(!L)return;const stop=e=>{if(!L.hidden)e.stopImmediatePropagation()};

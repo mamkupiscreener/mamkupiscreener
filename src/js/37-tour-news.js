@@ -171,9 +171,11 @@ function tgLib(){return new Promise(res=>{if(window.Telegram&&Telegram.Login)ret
 const lgSync=()=>document.body.classList.toggle('lgon',!$('login').hidden);new MutationObserver(lgSync).observe($('login'),{attributes:true,attributeFilter:['hidden']});lgSync();
 async function loginGate(){if(tgReturn())return;if(cfg.user){meUI();return}$('login').hidden=false;lgAnim();avPlay();botName();tgLib()}
 $('tgbtn').onclick=()=>{const id=botId();if(!id){$('lgmsg').textContent='Вход ещё не настроен: не указан бот.';return}
- $('tgbtn').classList.add('wait');$('lgmsg').textContent='Открываем Telegram…';
+ $('tgbtn').classList.add('wait');$('lgmsg').textContent='Открываем Telegram…';try{localStorage.setItem('lgT',Date.now())}catch(e){erq(e)}
  const back=location.origin+location.pathname;location.href=`https://oauth.telegram.org/auth?bot_id=${encodeURIComponent(id)}&origin=${encodeURIComponent(location.origin)}&request_access=write&return_to=${encodeURIComponent(back)}`};
 function tgReturn(){const m=location.hash.match(/tgAuthResult=([^&]+)/);if(!m)return false;history.replaceState(null,'',location.pathname+location.search);
+ // вход принимаем, только если кнопку нажали здесь: иначе чужая ссылка с готовым ответом Telegram вошла бы под чужим аккаунтом, и настройки ушли бы туда
+ const lt=+localStorage.getItem('lgT')||0;localStorage.removeItem('lgT');if(Date.now()-lt>30*6e4){if(cfg.user)return false;$('lgmsg').textContent='Нажмите «Войти через Telegram» ещё раз.';return false}
  try{let s=decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const u=JSON.parse(decodeURIComponent(escape(atob(s))));if(u&&u.id){onTelegramAuth(u);return true}}catch(e){erq(e)}
  $('lgmsg').textContent='Не удалось войти через Telegram. Попробуйте ещё раз.';return false}
 

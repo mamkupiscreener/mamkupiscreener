@@ -8,7 +8,9 @@ import asyncio, json, os, random, subprocess, sys
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORT = 8795
+PORT = int(os.environ.get('SWEEP_PORT', 8795))
+PART = os.environ.get('SWEEP_PART', '')   # tabs — только вкладки, cfg — только настройки, пусто — всё
+CSPW = "addEventListener('securitypolicyviolation',e=>setTimeout(()=>{throw new Error('защита не пустила: '+e.effectiveDirective+' '+e.blockedURI)}));"
 # наружу нельзя: иначе живые потоки бирж (WebSocket) подмешивают настоящие цены к тестовым, и проверки падают случайно
 NONET = ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost']
 SY = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'LINKUSDT', 'AVAXUSDT']
@@ -99,7 +101,7 @@ async def main():
                 else: body = '[]'
                 await rt.fulfill(status=200, content_type='application/json', body=body, headers={'access-control-allow-origin': '*'})
             await pg.route('**/*', route)
-            await pg.add_init_script("localStorage.setItem('cfg',JSON.stringify({mvc:1,denOn:false,user:{id:1,name:'T'},tourDone:true,newsSeen:'9999'}))")
+            await pg.add_init_script(CSPW); await pg.add_init_script("localStorage.setItem('cfg',JSON.stringify({mvc:1,denOn:false,user:{id:1,name:'T'},tourDone:true,newsSeen:'9999'}))")
             await pg.goto(f'http://localhost:{PORT}/'); await pg.wait_for_timeout(4000)
             be = await pg.evaluate("window.bootErr?String(window.bootErr):''")   # скринер мог не запуститься, а страница при этом без ошибок
             if be: errs.append('скринер не запустился: ' + be)
@@ -115,7 +117,7 @@ async def main():
                 await pg.evaluate("document.querySelectorAll('#ghm').forEach(m=>m.hidden=true);try{feedToggle(false)}catch(e){}")
                 off=await pg.evaluate("""(sel)=>{const R=document.querySelector(sel);if(!R)return [];const W=innerWidth,out=[];R.querySelectorAll('*').forEach(e=>{if(!e.offsetParent||e.children.length)return;const r=e.getBoundingClientRect();if(r.width>0&&(r.right>W+2)&&getComputedStyle(e).position!=='fixed'){let p=e.parentElement,clip=false;while(p&&p!==document.body){const o=getComputedStyle(p).overflowX;if(o==='auto'||o==='hidden'||o==='scroll'){clip=true;break}p=p.parentElement}if(!clip)out.push((e.className||e.tagName)+':'+(e.textContent||'').trim().slice(0,30)+' →'+Math.round(r.right))}});return out.slice(0,5)}""",root_sel)
                 report.append((label,cnt,errs[n0:],off))
-            for v in views:
+            for v in ([] if PART == 'cfg' else views):
                 try:
                     await pg.evaluate(f"setView('{v}')");await pg.wait_for_timeout(1200)
                 except Exception as e:
@@ -130,7 +132,7 @@ async def main():
             if not secs:
                 await pg.evaluate("$('cfg').hidden=false;cfgUI()");await pg.wait_for_timeout(600)
                 secs=await pg.evaluate("[...document.querySelectorAll('#nv a[data-s]')].map(a=>a.dataset.s)")
-            for sc in secs:
+            for sc in ([] if PART == 'tabs' else secs):
                 await pg.evaluate(f"$('cfg').hidden=false;sec='{sc}';cfgUI()");await pg.wait_for_timeout(250)
                 await sweep('настройки/'+sc,'#ct')
             for lb,c,e,o in report:

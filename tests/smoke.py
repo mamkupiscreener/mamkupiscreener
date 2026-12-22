@@ -6,7 +6,10 @@ import asyncio, json, os, random, subprocess, sys
 from playwright.async_api import async_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PORT = 8791
+PORT = int(os.environ.get('SMOKE_PORT', 8791))
+PART = os.environ.get('SMOKE_PART', '1/1')   # «2/3» — вторая треть сценариев: части можно гонять одновременно на разных портах
+# браузер отказался выполнить или загрузить что-то из-за защиты (CSP) — значит, скринеру чего-то не хватает в разрешениях
+CSPW = "addEventListener('securitypolicyviolation',e=>{if(!window._evil&&!(parent!==window&&parent._evil))setTimeout(()=>{throw new Error('защита не пустила: '+e.effectiveDirective+' '+e.blockedURI+' '+(e.sample||''))})});"
 # наружу нельзя: иначе живые потоки бирж (WebSocket) подмешивают настоящие цены к тестовым, и проверки падают случайно
 NONET = ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost']
 SY = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'LINKUSDT', 'AVAXUSDT']
@@ -451,9 +454,9 @@ CASES = [
         tgSend('🫥 <b>ТестNM</b> <code>NEAR</code>',0,null,'den');tgSend('🔥 <b>ТестNS</b> <code>SOL</code>',0,null,'den');await new Promise(r=>setTimeout(r,300));const e1=TGL.find(x=>/ТестNM/.test(x.x)),e2=TGL.find(x=>/ТестNS/.test(x.x)),why=e1&&e1.why,ok2=!!e2&&!/не присылать/i.test(e2.why||'');
         cfg.coinMute=c0;window.fetch=f0;cfg.tgOn=t0;cfg.auth=a0;
         return (JSON.stringify(L)==='["NEARUSDT","DOGEUSDT"]'&&v==='NEAR, DOGE'&&n1===n0&&wk&&/не присылать/i.test(why||'')&&ok2&&body&&body.cm.includes('NEARUSDT'))||JSON.stringify({L,v,n0,n1,wk,why,ok2,body})})()"""),
-    ('Таймер свечи едет вместе с графиком при прокрутке, а не залипает', """(async()=>{setView('chart');const tf0=tf;if((TSEC[tf]||0)<60)setTf&&setTf('5m');await new Promise(r=>setTimeout(r,400));cdTick();const E=$('cdn');if(!E||E.style.display!=='block')return 'таймер не показан: '+(E&&E.style.display);
+    ('Таймер свечи едет вместе с графиком при прокрутке, а не залипает', """(async()=>{setView('chart');const tf0=tf;if((TSEC[tf]||0)<60)setTf&&setTf('5m');await new Promise(r=>setTimeout(r,400));{const k=Object.keys(bars||{}).map(Number).sort((a,b)=>b-a)[0];if(k)D[sel].p=bars[k][3]??D[sel].p}/* цена из тестовых данных может не совпасть со свечами */cdTick();const E=$('cdn');if(!E||E.style.display!=='block')return 'таймер не показан: '+(E&&E.style.display);
         const ps=chart.priceScale('right');ps.applyOptions({autoScale:false});const r=cs.priceScale?null:null;const d=D[sel];const y0=cs.priceToCoordinate(d.p);
-        cs.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:d.p*.8,maxValue:d.p*1.02}})});ps.applyOptions({autoScale:true});await new Promise(r=>setTimeout(r,120));
+        cs.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:d.p*.8,maxValue:d.p*1.02}})});ps.applyOptions({autoScale:true});for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,100));if(cs.priceToCoordinate(d.p)!==y0)break}await new Promise(r=>setTimeout(r,60));
         const y1=cs.priceToCoordinate(d.p),top=parseFloat(E.style.top)+(E._h||E.offsetHeight)/2;cs.applyOptions({autoscaleInfoProvider:undefined});ps.applyOptions({autoScale:true});
         return (Math.abs(y1-y0)>20&&Math.abs(top-y1)<=2)||JSON.stringify({y0,y1,top})})()"""),
     ('Наклонный уровень: рисуется вправо до края, удаляется правым кликом, алерт при пробое', """(async()=>{setView('chart');await new Promise(r=>setTimeout(r,200));const s=sel,d=D[s],o=off(),tf0=TSEC[tf],L0=lastT+o,keep=cfg.tls[s];
@@ -653,6 +656,14 @@ CASES = [
         L.scrollTop=L.scrollHeight;L._st=L.scrollTop;render();const tr=RW[s],ok=tr&&tr.isConnected&&tr._h&&tr._h.includes(ghP?'':'');L.scrollTop=0;L._st=0;render();return ok||'после прокрутки строки нет'})()"""),
     ('Пыль китов не считается', """(()=>{const src=whPoll.toString();return src.includes('positionValue)<1e4')||'фильтр пыли пропал'})()"""),
     ('Одна ошибка не спамит', """(()=>{const T=$('toasts');T.innerHTML='';toast('Тест: биржа недоступна');T.innerHTML='';toast('Тест: биржа недоступна');return T.children.length===0||'показалась повторно'})()"""),   # отдельный сценарий с мышью — ниже
+    ('Чужой код не выполняется, даже если попал на страницу', """(async()=>{window._evil=1;window.pwn=[];const d=document.createElement('div');document.body.appendChild(d);
+      d.innerHTML='<img src="data:," onerror="pwn.push(1)"><svg onload="pwn.push(2)"></svg><a href="javascript:pwn.push(3)">x</a><iframe srcdoc="<script>parent.pwn.push(4)</'+'script>"></iframe>';d.querySelector('a').click();
+      for(const f of [s=>s.textContent='pwn.push(5)',s=>s.src='data:text/javascript,pwn.push(6)']){const s=document.createElement('script');f(s);d.appendChild(s)}
+      setTimeout(()=>{try{(0,eval)('pwn.push(7)')}catch(e){}},0);await new Promise(r=>setTimeout(r,700));d.remove();const o=pwn;window._evil=0;return o.length===0||'выполнилось: '+o.join(',')})()"""),
+    ('Чужая ссылка не входит под чужим аккаунтом', """(()=>{const u0=JSON.stringify([cfg.user,cfg.auth]),h=btoa(JSON.stringify({id:666,first_name:'X',auth_date:1,hash:'a'}));localStorage.removeItem('lgT');history.replaceState(null,'','#tgAuthResult='+h);
+      const f=window.onTelegramAuth;let got=0;window.onTelegramAuth=()=>{got++};const a=tgReturn();const n1=got;localStorage.setItem('lgT',Date.now());history.replaceState(null,'','#tgAuthResult='+h);const b=tgReturn();window.onTelegramAuth=f;$('login').hidden=true;$('lgmsg').textContent='';
+      return (a===false&&n1===0&&b===true&&got===1&&JSON.stringify([cfg.user,cfg.auth])===u0&&!location.hash&&!localStorage.getItem('lgT'))||JSON.stringify([a,n1,b,got,location.hash])})()"""),
+    ('Профиль меняет только окно игры', """(async()=>{const g0=JSON.stringify(cfg.gf||null);window.postMessage({mk:'gf',gf:[101,102,103]},'*');await new Promise(r=>setTimeout(r,150));return JSON.stringify(cfg.gf||null)===g0||'рамки подменились'})()"""),
     ('Настройки → Telegram открываются', """(()=>{try{sec='tg';cfgUI();return /Журнал доставки/.test(document.body.textContent)||'нет журнала'}catch(e){return e.message}})()"""),
 ]
 
@@ -678,7 +689,7 @@ async def main():
                 else: body = '[]'
                 await rt.fulfill(status=200, content_type='application/json', body=body, headers={'access-control-allow-origin': '*'})
             await pg.route('**/*', route)
-            await pg.add_init_script("localStorage.setItem('cfg',JSON.stringify({mvc:1,denOn:false,user:{id:1,name:'T'},tourDone:true,newsSeen:'9999',sgMig:1}))")
+            await pg.add_init_script(CSPW); await pg.add_init_script("localStorage.setItem('cfg',JSON.stringify({mvc:1,denOn:false,user:{id:1,name:'T'},tourDone:true,newsSeen:'9999',sgMig:1}))")
             await pg.goto(f'http://localhost:{PORT}/'); await pg.wait_for_timeout(4000)
             await pg.evaluate("document.querySelectorAll('#news').forEach(e=>e.remove())")
             # упавшую проверку повторяем один раз: случайный сбой от загрузки машины пройдёт, настоящая поломка упадёт снова
@@ -696,7 +707,8 @@ async def main():
                     try: r = await pg.evaluate(js)
                     except Exception as e: r = str(e).split('\n')[0]
                 return r
-            for name, js in CASES:
+            k, n = map(int, PART.split('/'))
+            for name, js in CASES[len(CASES) * (k - 1) // n:len(CASES) * k // n]:
                 r = await run(js)
                 if r is not True:
                     first = str(r); await pg.wait_for_timeout(1500); r = await run(js)

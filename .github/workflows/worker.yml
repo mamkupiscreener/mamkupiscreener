@@ -9,6 +9,8 @@ on:
     branches: [main]
     paths: ['worker/worker.js', '.github/workflows/worker.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -25,8 +27,8 @@ jobs:
         run: |
           set -e
           BASE='{"type":"kv_namespace","name":"KV","namespace_id":"7bfd86625eb445219bc9fa69c3f4e504"},{"type":"d1","name":"DB","id":"c201d4f1-283c-4c59-88f5-d958f7b4e49a"}'
-          # счётчики для /px и /tts: не больше 300 и 40 запросов в минуту с одного IP
-          RL=',{"type":"ratelimit","name":"RL_PX","namespace_id":"6901","simple":{"limit":300,"period":60}},{"type":"ratelimit","name":"RL_TTS","namespace_id":"6902","simple":{"limit":40,"period":60}}'
+          # счётчики для /px, /tts и остальных адресов: не больше 300, 40 и 120 запросов в минуту с одного IP
+          RL=',{"type":"ratelimit","name":"RL_PX","namespace_id":"6901","simple":{"limit":300,"period":60}},{"type":"ratelimit","name":"RL_TTS","namespace_id":"6902","simple":{"limit":40,"period":60}},{"type":"ratelimit","name":"RL_API","namespace_id":"6903","simple":{"limit":120,"period":60}}'
           up() { curl -s -X PUT "https://api.cloudflare.com/client/v4/accounts/$ACC/workers/scripts/mamkupi" \
             -H "Authorization: Bearer $TOKEN" \
             -F "metadata={\"main_module\":\"worker.js\",\"compatibility_date\":\"2026-12-01\",\"bindings\":[$1],\"keep_bindings\":[\"secret_text\",\"plain_text\"]};type=application/json" \
