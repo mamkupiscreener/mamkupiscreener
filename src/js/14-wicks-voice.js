@@ -6,7 +6,7 @@ function psStart(){const syms=cfg.psOn?Object.values(D).filter(okS).sort((a,b)=>
  ex.forEach(k=>{try{psFeed(k,syms)}catch(e){psSt[k]='err'}})}
 function psWsOpen(k,url,on,onopen){const w=new WebSocket(url);w.binaryType='arraybuffer';psX[k]=w;psSt[k]='…';w.onmessage=e=>{psSt[k]='ok';try{on(e.data,w)}catch(_){erq(_)}};w.onopen=()=>{try{onopen&&onopen(w)}catch(_){erq(_)}};w.onclose=e=>{clearInterval(w._pi);if(psX[k]===w){delete psX[k];psSt[k]='…';setTimeout(()=>{if(cfg.psOn&&!psX[k]&&(cfg.psEx||['bin']).includes(k)){const syms=psKey.split('|')[0].split(',').filter(Boolean);if(syms.length)psFeed(k,syms)}},wsBack('ps'+k,4000,e))}};return w}
 // 1m candles from other exchanges are folded into the chosen timeframe
-function psAgg(ex,s,t,o,hi,lo,c){const tf=({'1m':1,'3m':3,'5m':5})[cfg.psTf]||1,M=6e4,b=Math.floor(t/(M*tf))*M*tf,key=ex+'|'+s;let a=psAg[key];if(!a||a.b!==b)a=psAg[key]={b,m:{}};a.m[t]=[o,hi,lo,c];const ks=Object.keys(a.m).map(Number).sort((x,y)=>x-y);let H=-Infinity,L=Infinity;ks.forEach(q=>{H=Math.max(H,a.m[q][1]);L=Math.min(L,a.m[q][2])});psChk(s,{o:a.m[ks[0]][0],h:H,l:L,c},ex)}
+function psAgg(ex,s,t,o,hi,lo,c){const tf=({'1m':1,'3m':3,'5m':5})[cfg.psTf]||1,M=6e4,b=Math.floor(t/(M*tf))*M*tf,key=ex+'|'+s;let a=psAg[key];if(!a||a.b!==b)a=psAg[key]={b,m:{}};a.m[t]=[o,hi,lo,c];const ks=Object.keys(a.m).map(Number).sort((x,y)=>x-y);let H=-Infinity,L=Infinity;ks.forEach(q=>{H=Math.max(H,a.m[q][1]);L=Math.min(L,a.m[q][2])});psChk(s,{t:b,o:a.m[ks[0]][0],h:H,l:L,c},ex)}
 async function psCt(k){try{if(k==='okx'&&!Object.keys(okCt).length)(await jx('https://www.okx.com/api/v5/public/instruments?instType=SWAP')).data.forEach(x=>{if(x.settleCcy==='USDT')okCt[x.instId]=+x.ctVal});
  if(k==='gat'&&!Object.keys(gtCt).length)(await jx('https://api.gateio.ws/api/v4/futures/usdt/contracts')).forEach(c=>gtCt[c.name]=+c.quanto_multiplier);
  if(k==='mexc'&&!Object.keys(mxCt).length)(await jx('https://contract.mexc.com/api/v1/contract/detail')).data.forEach(c=>mxCt[c.symbol]=+c.contractSize);
@@ -26,15 +26,20 @@ async function psFeed(k,syms){const tfB=cfg.psTf;
   psWsOpen('bgx','wss://open-api-swap.bingx.com/swap-market',async(d,w)=>{const t=typeof d==='string'?d:await gunz(d);if(t==='Ping'){try{w.send('Pong')}catch(e){erq(e)}return}const m=JSON.parse(t);if(!m.dataType||!m.data)return;const s=mp[m.dataType.split('@')[0]];if(!s)return;(Array.isArray(m.data)?m.data:[m.data]).forEach(x=>psAgg('bgx',s,Math.floor(+x.T/6e4)*6e4,+x.o,+x.h,+x.l,+x.c))},w=>{Object.keys(mp).forEach((c,i)=>w.send(JSON.stringify({id:'k'+i,reqType:'sub',dataType:c+'@kline_1m'})))})}}
 function psFlatOk(d,now){if(!cfg.psFlat)return true;const hs=d.h;if(!hs||!hs.length)return false;const t0=now-cfg.psFlatW*6e4,t1=now-60000;if(hs[0][0]>t0+cfg.psFlatW*6e4*.3)return false;
  let mn=Infinity,mx=0;for(const [t,p] of hs){if(t<t0||t>t1)continue;if(p<mn)mn=p;if(p>mx)mx=p}return mx>0&&(mx/mn-1)*100<=cfg.psFlatR}
+// «Прострел» приходит только на повтор: прошлый на этой же бирже был похожей глубины (±20%) не раньше чем два часа назад, в любую сторону. Одиночный прокид запоминаем молча
+const PSH={};
+function psPrev(key,t,p){const L=(PSH[key]||(PSH[key]=[])).filter(x=>x.t>t-RUGAP);PSH[key]=L;let me=L.find(x=>x.t===t);if(me)me.p=Math.max(me.p,p);else L.push(me={t,p});const O=L.filter(x=>x.t<=t-12e4);const v=O[O.length-1];return v&&ruSim(v.p,me.p)?v:null}
+// стоит ли монета: закрытия минуток за последний час — из ершей, а если монета там не загружена, из истории цены скринера (20 минут). null — истории мало
+function psCalm(d){const n=Date.now(),c=RU.c[d.s];let f=c&&c.rg&&n-c.lt<15*6e4?ruFlat(c.rg,n-60*6e4):null;if(!f&&d.h){const M=new Map();for(const [t,p] of d.h)if(t>=n-60*6e4)M.set(Math.floor(t/6e4),p);f=ruFlat([...M].map(([m,p])=>[m*6e4,0,p]),0,12)}return f?ruFlatOk(f,cfg.psFlatR):null}
 function psChk(s,k,ex){const d=D[s];if(!d||!okS(d))return;const o=+k.o,hi=+k.h,lo=+k.l,c=+k.c,now=Date.now();if(!(o>0))return;
  const up=(hi-o)/o*100,dn=(o-lo)/o*100,ru=hi>o?(hi-c)/(hi-o)*100:0,rd=lo<o?(c-lo)/(o-lo)*100:0;
- const fu=cfg.psD!=='down'&&up>=cfg.psP&&ru>=cfg.psR,fd=cfg.psD!=='up'&&dn>=cfg.psP&&rd>=cfg.psR;if((fu||fd)&&!psFlatOk(d,now))return;
- if(fu&&!(psLast[s+'u']>now-120000)){psLast[s+'u']=now;psFire(d,1,up,ru,ex)}
- if(fd&&!(psLast[s+'d']>now-120000)){psLast[s+'d']=now;psFire(d,-1,dn,rd,ex)}}
-function psFire(d,dir,pct,ret,ex){const c=d.s.replace('USDT',''),xn=ex&&ex!=='bin'?PSX[ex]:'',t=`⤒ Прострел ${dir>0?'▲ вверх':'▼ вниз'} ${c}${xn?' · '+xn:''} ${pct.toFixed(1)}% · откат ${Math.round(ret)}%`;
+ const fu=cfg.psD!=='down'&&up>=cfg.psP&&ru>=cfg.psR,fd=cfg.psD!=='up'&&dn>=cfg.psP&&rd>=cfg.psR;let pv=null;if((fu||fd)&&cfg.psRep!==false){pv=psPrev(ex+'|'+s,k.t!=null?+k.t:Math.floor(now/6e4)*6e4,fu?up:dn);if(!pv||cfg.psFlat&&psCalm(d)===false)return}if((fu||fd)&&!psFlatOk(d,now))return;
+ if(fu&&!(psLast[s+'u']>now-120000)){psLast[s+'u']=now;psFire(d,1,up,ru,ex,pv)}
+ if(fd&&!(psLast[s+'d']>now-120000)){psLast[s+'d']=now;psFire(d,-1,dn,rd,ex,pv)}}
+function psFire(d,dir,pct,ret,ex,pv){const rp=pv?` · повтор: ${pv.p.toFixed(1)}% был ${Math.max(1,Math.round((Date.now()-pv.t)/6e4))} мин назад`:'';const c=d.s.replace('USDT',''),xn=ex&&ex!=='bin'?PSX[ex]:'',t=`⤒ Прострел ${dir>0?'▲ вверх':'▼ вниз'} ${c}${xn?' · '+xn:''} ${pct.toFixed(1)}% · откат ${Math.round(ret)}%${rp}`;
  if(cfg.psToast)toast(t,d.s,12000);if(cfg.psSnd)sfx(cfg.sPs);if(cfg.psVoice)speak('Прострел '+(dir>0?'вверх ':'вниз ')+c+' '+(pct<10?pct.toFixed(1).replace('.',' и '):Math.round(pct))+' процента');
- if(cfg.psTg){const cc=tgCard(d,`⤒ Прострел ${dir>0?'вверх':'вниз'} <code>${hx(c)}</code>${xn?' · '+xn:''} <b>${pct.toFixed(1)}%</b>, откат ${Math.round(ret)}%`);tgSend(cc.text,0,cc.kb,'ps')}
- imps.unshift({t:Date.now(),s:d.s,dir,pct,p:d.p,kind:'ps'});arch('ps',d.s,'Прострел '+(xn?xn+' ':'')+(dir>0?'вверх ':'вниз ')+pct.toFixed(1)+'%, откат '+Math.round(ret)+'%',dir);if(imps.length>50)imps.pop();impDirty=1}
+ if(cfg.psTg){const cc=tgCard(d,`⤒ Прострел ${dir>0?'вверх':'вниз'} <code>${hx(c)}</code>${xn?' · '+xn:''} <b>${pct.toFixed(1)}%</b>, откат ${Math.round(ret)}%${rp}`);tgSend(cc.text,0,cc.kb,'ps')}
+ imps.unshift({t:Date.now(),s:d.s,dir,pct,p:d.p,kind:'ps'});arch('ps',d.s,'Прострел '+(xn?xn+' ':'')+(dir>0?'вверх ':'вниз ')+pct.toFixed(1)+'%, откат '+Math.round(ret)+'%'+rp,dir);if(imps.length>50)imps.pop();impDirty=1}
 let spkLast=0;
 // голос: выбираем самый естественный женский русский голос, который есть в браузере
 const VFEM=/svetlana|dariya|daria|irina|milena|ekaterina|katya|alena|alyona|anna|elena|tatyana|natalia|google русский|female|жен/i,VMALE=/pavel|dmitry|dmitri|yuri|maxim|male(?!.*fe)|муж/i;
