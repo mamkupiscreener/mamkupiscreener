@@ -1,5 +1,5 @@
 // ===== КАРТА ЛИКВИДАЦИЙ на графике (как у Coinglass/Hyblock): оценка, где выбьет позиции.
-// Прирост ОИ за каждые 5 минут (≈40 часов истории) = новые позиции по средней цене свечи. Делим на лонги/шорты по доле покупок по рынку,
+// Прирост ОИ в монетах за каждые 5 минут (≈40 часов истории) = новые позиции по средней цене свечи (в долларах ОИ растёт и от одной только цены — карта завышала бы в 2–5 раз). Делим на лонги/шорты по доле покупок по рынку,
 // раскладываем по плечам 10/25/50/100× и кладём на цену ликвидации. Падение ОИ — закрытия, уменьшаем всё пропорционально.
 // Уровень, до которого цена уже доходила, считается выбитым и убирается.
 const LQM={s:'',t:0,busy:0,L:new Map(),S:new Map(),st:0,key:'',h:''},LQLEV=[[10,.3],[25,.3],[50,.25],[100,.15]];
@@ -10,10 +10,10 @@ function lqmCalc(oi,k,pre){const L=new Map(),S=new Map(),LB=new Map();if(!Array.
  const cut=x=>{const h=+x[2],l=+x[3];for(const q of [...L.keys()])if(q*st>=l){L.delete(q);LB.delete('L'+q)}for(const q of [...S.keys()])if(q*st<=h){S.delete(q);LB.delete('S'+q)}};
  const put=(M,sd,q,a,lv,t)=>{M.set(q,(M.get(q)||0)+a);const b=LB.get(sd+q)||{l:{},t0:t,t1:t};b.l[lv]=(b.l[lv]||0)+a;b.t1=t;LB.set(sd+q,b)};
  let prev=null;const run=(oi,k,iv,until)=>{const K={};for(const x of k)K[Math.floor(+x[0]/iv)]=x;let lastI=0;
-  for(const o of oi.slice().sort((a,b)=>a.timestamp-b.timestamp)){if(+o.timestamp>=until)break;const ti=Math.floor(+o.timestamp/iv),v=+o.sumOpenInterestValue,x=K[ti-1];
+  for(const o of oi.slice().sort((a,b)=>a.timestamp-b.timestamp)){if(+o.timestamp>=until)break;const ti=Math.floor(+o.timestamp/iv),v=+o.sumOpenInterest,x=K[ti-1];
    if(x){cut(x);lastI=ti-1}
    if(prev!=null&&x&&v>0){const d=v-prev,P=(+x[2]+ +x[3]+ +x[4])/3,qv=+x[7],sh=qv>0?Math.min(.8,Math.max(.2,+x[10]/qv)):.5,t=+x[0];
-    if(d>0)for(const [lv,w] of LQLEV){const a=d*w;put(L,'L',key(P*(1-1/lv)),a*sh,lv,t);put(S,'S',key(P*(1+1/lv)),a*(1-sh),lv,t)}
+    if(d>0)for(const [lv,w] of LQLEV){const a=d*P*w;put(L,'L',key(P*(1-1/lv)),a*sh,lv,t);put(S,'S',key(P*(1+1/lv)),a*(1-sh),lv,t)}
     else if(d<0&&prev>0){const f=Math.max(0,1+d/prev);for(const M of [L,S])for(const [q,u] of M)M.set(q,u*f);for(const b of LB.values())for(const z in b.l)b.l[z]*=f}}
    if(v>0)prev=v}
   return {K,lastI}};

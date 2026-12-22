@@ -94,7 +94,9 @@ function abCalcFund(ex,syms){const out=[],now=Date.now(),useSpot=cfg.abFundSpot!
 // сколько осталось до выплаты фандинга
 function abCd(t){const m=Math.max(0,Math.round((t-Date.now())/6e4));return m<60?m+' мин':Math.floor(m/60)+' ч'+(m%60?' '+m%60+' мин':'')}
 function abList(){if((cfg.abMode||'all')==='fund'){const q=(cfg.abQ||'').toUpperCase();return AB.filter(o=>o.fund&&o.apr>=(cfg.abApr??20)&&o.vol>=(cfg.abVol||5)*1e6&&(!q||o.s.includes(q))&&(cfg.abFundSpot!==false||!abSp(o.bu.k)))}const q=(cfg.abQ||'').toUpperCase(),mn=cfg.abMin??0.2;return AB.filter(o=>(cfg.abByNet===false?o.sp:o.net)>=mn&&o.vol>=(cfg.abVol||5)*1e6&&o.age>=(cfg.abAge||0)*1000&&(!q||o.s.includes(q))&&(!cfg.abWdOk||!o.wd.some(w=>w&&(!w.d||!w.w)))&&(cfg.abMode==='ff'?!abSp(o.bu.k):cfg.abMode==='sf'?abSp(o.bu.k):true)&&(!cfg.abLiq||((ABL[o.key]||{}).dp||{usd:1e18}).usd>=cfg.abLiq))}
-function abShow(v){cfg.abView=v;$('abv').hidden=!v;clearInterval(abT);if(!v)setTimeout(abLiveSync,0);if(v){abRender(1);abPoll();if(!Object.keys(ABW).length)abWd();abT=setInterval(()=>{if(!document.hidden)abPoll()},8000)}else if(cfg.abAlP>0){abT=setInterval(()=>{if(!document.hidden)abPoll()},20000)}vSync()}
+// вкладка в фоне: биржи опрашиваем, только если включено оповещение, и не чаще раза в 20 с
+let abBgT=0;function abTick(){if(document.hidden&&(!(cfg.abAlP>0)||Date.now()-abBgT<19e3))return;abBgT=Date.now();abPoll()}
+function abShow(v){cfg.abView=v;$('abv').hidden=!v;clearInterval(abT);if(!v)setTimeout(abLiveSync,0);if(v){abRender(1);abPoll();if(!Object.keys(ABW).length)abWd();abT=setInterval(abTick,8000)}else if(cfg.abAlP>0){abT=setInterval(abTick,20000)}vSync()}
 setInterval(()=>{if(cfg.abView)abWd()},10*6e4);
 const abDur=ms=>ms<60000?Math.round(ms/1000)+'с':ms<3600000?Math.floor(ms/60000)+'м '+Math.round(ms%60000/1000)+'с':Math.floor(ms/3600000)+'ч '+Math.floor(ms%3600000/60000)+'м';
 const abSeg=(k,opts,cur)=>`<div class="abseg">${opts.map(([v,t])=>`<button class="${String(cur)===String(v)?'on':''}" data-${k}="${v}">${t}</button>`).join('')}</div>`;
@@ -181,6 +183,6 @@ $('abv').addEventListener('click',async e=>{const t=e.target,b=t.closest('button
  else{const tr=t.closest('[data-abk]');if(tr){abOpen=abOpen===tr.dataset.abk?'':tr.dataset.abk;const o=AB.find(z=>z.key===abOpen);abRender();if(o){await abDeep(o);abRender()}}return}
  save();abRender(1)});
 $('abv').addEventListener('input',e=>{if(e.target.id==='abq'){cfg.abQ=e.target.value;abRender()}});
-if(cfg.abAlP>0)setTimeout(()=>{if(!cfg.abView)abT=setInterval(()=>{if(!document.hidden)abPoll()},20000)},5000);
+if(cfg.abAlP>0)setTimeout(()=>{if(!cfg.abView)abT=setInterval(abTick,20000)},5000);
 if(cfg.abView)setTimeout(()=>abShow(true),1500);
 if(!cfg.abTab){cfg.abTab=1;if(cfg.tabs&&!cfg.tabs.includes('arb'))cfg.tabs.splice(Math.max(0,cfg.tabs.indexOf('robots')+1),0,'arb')}

@@ -4,7 +4,9 @@ const rbExN=k=>RBX[String(k).split('.')[0]]||k,rbIsSp=k=>String(k).endsWith('.s'
 const RBX={bin:'Binance',byb:'Bybit',okx:'OKX',bgt:'Bitget',gat:'Gate',mexc:'MEXC',bgx:'BingX',hl:'Hyperliquid',ast:'Aster'};const astSy=new Set();
 const RB=new Map(),rbTr={},rbBk={},rbWs={},rbSt={},rbAlT={},okCt={},okMap={};let rbRaf=0,rbSyms=[],rbKey='',rbF='all',rbFx='all',rbLines=[];
 const rbCnt={},rbRate={};setInterval(()=>{for(const k in rbCnt){rbRate[k]=rbCnt[k]||0;rbCnt[k]=0}},1000);
-function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());if(bk&&bk.up)for(const k in bk.up){const u=bk.up[k];if(u.p===p&&((u.side==='BUY'&&side==='SELL')||(u.side==='SELL'&&side==='BUY'))&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});rbIce(ex,s,side,p,q);
+// у 1000PEPE и подобных на OKX, Gate, MEXC и на споте торгуется сама монета: цена там в 1000 раз меньше, чем на графике
+const rbMul=(s,p)=>s.startsWith('1000')&&D[s]&&D[s].p>p*100?1000:1;
+function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p);if(m>1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());if(bk&&bk.up)for(const k in bk.up){const u=bk.up[k];if(u.p===p&&((u.side==='BUY'&&side==='SELL')||(u.side==='SELL'&&side==='BUY'))&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});rbIce(ex,s,side,p,q);
  if(c.cur&&c.cur.side===side&&T-c.cur.T<=5){c.cur.q+=q;c.cur.pq+=p*q;c.cur.at=Date.now();return}
  if(c.cur)rbOrder(ex,s,c.cur,c);c.cur={side,T,q,pq:p*q,at:Date.now()}}
 setInterval(()=>{const n=Date.now();for(const k in rbTr){const c=rbTr[k];if(c.cur&&n-c.cur.at>80){const [ex,s]=k.split('|');rbOrder(ex,s,c.cur,c);c.cur=null}}},100);
@@ -51,7 +53,7 @@ function rbUpt(ex,s,st,side,p,q,opp){const ub=st.ub||(st.ub={}),prev=ub[side];ub
  const rq=(()=>{const e=Math.pow(10,Math.floor(Math.log10(q)));return Math.abs(q/e-Math.round(q/e))<1e-6})(),nMin=Math.max(cfg.rbMv||3,rq?8:5);
  if(u.n>=nMin&&u.j>=Math.ceil(u.n*.7)&&(u.t1||0)>=Math.ceil(u.n*.6)&&(u.ins||0)>=Math.ceil(u.n*.6)){const dp=(D[s]&&D[s].p)||p,B=side==='BUY',mins=Math.max(.25,(now-u.t0)/6e4),ticks=st.tick?Math.round(Math.abs(p-u.p0)/st.tick):null,avgStep=u.stp.length?u.stp.reduce((a,b)=>a+b,0)/u.stp.length:1;
   rbHit({ex,s,type:'uptick',side,q,p,usd:p*q,n:u.n,jumps:u.j,move:(p/u.p0-1)*100,key:+u.q.toPrecision(5),push:(B?dp/u.pm0-1:1-dp/u.pm0)*100,near:B?dp>=p*(1-(cfg.rbUpNear||.25)/100):dp<=p*(1+(cfg.rbUpNear||.25)/100),gap,spm:u.n/mins,ticks,avgStep,fill:u.fill,lead:u.n?u.lead/u.n*100:0,ref:u.rf||0,t1r:(u.t1||0)/u.n,insr:(u.ins||0)/u.n})}}
-function rbBook(ex,s,B,A){if(!B.length||!A.length)return;const k=ex+'|'+s,st=rbBk[k]||(rbBk[k]={pv:null,up:{},mv:{},ice:{}}),now=Date.now();rbSt[ex]='ok';
+function rbBook(ex,s,B,A){if(!B.length||!A.length)return;{const m=rbMul(s,B[0][0]);if(m>1)B=B.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m]),A=A.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m])}const k=ex+'|'+s,st=rbBk[k]||(rbBk[k]={pv:null,up:{},mv:{},ice:{}}),now=Date.now();rbSt[ex]='ok';
  let bb=B[0],ba=A[0];for(const x of B)if(x[0]>bb[0])bb=x;for(const x of A)if(x[0]<ba[0])ba=x;
  rbUpt(ex,s,st,'BUY',bb[0],bb[1],ba[0]);rbUpt(ex,s,st,'SELL',ba[0],ba[1],bb[0]);
  for(const [sd,b] of [['BUY',bb],['SELL',ba]]){const e=st.ice[sd+b[0]];if(e){if(e.lq!=null&&b[1]>e.lq*1.05)e.rf++;e.lq=b[1]}}
@@ -107,7 +109,7 @@ function rbRe(name){const sp=name[0]==='s'&&!!RBSP[name.slice(1)],k=sp?name.slic
  const FN={bin:rbBin,byb:rbByb,okx:rbOkx,bgt:rbBgt,gat:rbGat,mexc:rbMexc,bgx:rbBgx,hl:rbHl,ast:rbAst};try{if(sp)rbSpot(k);else if(FN[k])FN[k]()}catch(e){rbSt[sp?k+'.s':k]='err'}try{rbRender()}catch(e){erq(e)}}
 function rbBin(){const ss=rbSyms.map(s=>s.toLowerCase());rbSt.bin='…';
  rbOpen('bint',W+'/stream?streams='+ss.map(s=>s+'@aggTrade').join('/'),d=>{const m=JSON.parse(d).data;if(m){rbSt.bin='ok';rbTrade('bin',m.s,m.m?'SELL':'BUY',+m.p,+m.q,m.T)}});
- const dep=(base,fb)=>{const w=rbOpen('bind',base+'/stream?streams='+ss.map(s=>s+'@depth20@500ms').concat(ss.map(s=>s+'@bookTicker')).join('/'),d=>{const m=JSON.parse(d).data;if(!m)return;if(m.e==='bookTicker'){const st=rbBk['bin|'+m.s];if(st){rbUpt('bin',m.s,st,'BUY',+m.b,+m.B);rbUpt('bin',m.s,st,'SELL',+m.a,+m.A)}return}if(m.b)rbBook('bin',m.s,m.b.map(x=>[+x[0],+x[1]]),m.a.map(x=>[+x[0],+x[1]]))});
+ const dep=(base,fb)=>{const w=rbOpen('bind',base+'/stream?streams='+ss.map(s=>s+'@depth20@500ms').concat(ss.map(s=>s+'@bookTicker')).join('/'),d=>{const m=JSON.parse(d).data;if(!m)return;if(m.e==='bookTicker'){const st=rbBk['bin|'+m.s];if(st){rbUpt('bin',m.s,st,'BUY',+m.b,+m.B,+m.a);rbUpt('bin',m.s,st,'SELL',+m.a,+m.A,+m.b)}return}if(m.b)rbBook('bin',m.s,m.b.map(x=>[+x[0],+x[1]]),m.a.map(x=>[+x[0],+x[1]]))});
   if(!fb)setTimeout(()=>{if(rbWs.bind===w&&!w._got){w.onclose=null;try{w.close()}catch(e){erq(e)}delete rbWs.bind;dep(W.replace(/\/market$/,'/public'),1)}},4000);return w};dep(W)}
 function rbByb(){const ss=rbSyms,bk={},thr={};rbSt.byb='…';
  rbOpen('byb','wss://stream.bybit.com/v5/public/linear',d=>{const m=JSON.parse(d);if(!m.topic)return;rbSt.byb='ok';
@@ -151,7 +153,7 @@ function rbHl(){rbSt.hl='…';const map={};rbSyms.forEach(s=>{map[rbBase(s)]=s;m
   w=>{coins.forEach(c=>{w.send(JSON.stringify({method:'subscribe',subscription:{type:'trades',coin:c}}));w.send(JSON.stringify({method:'subscribe',subscription:{type:'l2Book',coin:c}}))});w._pi=setInterval(()=>{try{w.send('{"method":"ping"}')}catch(e){erq(e)}},50000)})}
 async function rbAst(){rbSt.ast='…';await psCt('ast');const ss=(astSy.size?rbSyms.filter(s=>astSy.has(s)):rbSyms).map(s=>s.toLowerCase());if(!ss.length){rbSt.ast='нет монет';return}
  rbOpen('astt','wss://fstream.asterdex.com/stream?streams='+ss.map(s=>s+'@aggTrade').join('/'),d=>{const m=JSON.parse(d).data;if(m){rbSt.ast='ok';rbTrade('ast',m.s,m.m?'SELL':'BUY',+m.p,+m.q,m.T)}});
- rbOpen('astd','wss://fstream.asterdex.com/stream?streams='+ss.map(s=>s+'@depth20@500ms').concat(ss.map(s=>s+'@bookTicker')).join('/'),d=>{const m=JSON.parse(d).data;if(!m)return;if(m.e==='bookTicker'){const st=rbBk['ast|'+m.s];if(st){rbUpt('ast',m.s,st,'BUY',+m.b,+m.B);rbUpt('ast',m.s,st,'SELL',+m.a,+m.A)}return}if(m.b)rbBook('ast',m.s,m.b.map(x=>[+x[0],+x[1]]),m.a.map(x=>[+x[0],+x[1]]))})}
+ rbOpen('astd','wss://fstream.asterdex.com/stream?streams='+ss.map(s=>s+'@depth20@500ms').concat(ss.map(s=>s+'@bookTicker')).join('/'),d=>{const m=JSON.parse(d).data;if(!m)return;if(m.e==='bookTicker'){const st=rbBk['ast|'+m.s];if(st){rbUpt('ast',m.s,st,'BUY',+m.b,+m.B,+m.a);rbUpt('ast',m.s,st,'SELL',+m.a,+m.A,+m.b)}return}if(m.b)rbBook('ast',m.s,m.b.map(x=>[+x[0],+x[1]]),m.a.map(x=>[+x[0],+x[1]]))})}
 function rbSpot(k){const ex=k+'.s',map={};rbSyms.forEach(s=>{map[rbB2(s)+'USDT']=s});const sp=Object.keys(map);rbSt[ex]='…';
  if(k==='bin'){const L=sp.map(x=>x.toLowerCase());rbOpen('sbin','wss://stream.binance.com:9443/stream?streams='+L.map(x=>x+'@aggTrade').concat(L.map(x=>x+'@depth20@100ms')).join('/'),d=>{const M=JSON.parse(d),m=M.data;if(!m)return;
    if(m.e==='aggTrade'){const s=map[m.s];if(s)rbTrade(ex,s,m.m?'SELL':'BUY',+m.p,+m.q,m.T)}else if(m.bids){const s=map[M.stream.split('@')[0].toUpperCase()];if(s)rbBook(ex,s,m.bids.map(v=>[+v[0],+v[1]]),m.asks.map(v=>[+v[0],+v[1]]))}})}

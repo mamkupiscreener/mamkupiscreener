@@ -51,18 +51,22 @@ function lsPosApply(){const W=$('lsw');if(!W)return;const P=W.parentElement,o=cf
  document.addEventListener('mousemove',e=>{if(!dg)return;const W=$('lsw'),P=W.parentElement,l=e.clientX-dg.pr.left-dg.dx,t=e.clientY-dg.pr.top-dg.dy;cfg.lsPos={l:l/P.clientWidth,t:t/P.clientHeight};lsPosApply()});
  document.addEventListener('mouseup',()=>{if(dg){dg=null;save()}});
  document.addEventListener('dblclick',e=>{if(e.target.closest('#lsw .lsh')&&!e.target.closest('button')){delete cfg.lsPos;save();lsPosApply()}});addEventListener('resize',()=>{try{lsPosApply()}catch(er){erq(er)}})}
-function lsDraw(){const W=$('lsw');if(!W)return;try{lsStrip()}catch(e){erq(e)}const s=sel,d=LSW.d,hide=!lsActive(s)||lsHide[s]||cfg.lsW===false||cfg.dosView||cfg.ghView||cfg.ocView||cfg.spxView||cfg.pmView||cfg.abView||cfg.rbView||cfg.arView||cfg.dmOn2||cfg.mgOn||cfg.wbView||!d||d.s!==s;
- W.hidden=hide;if(hide){try{lsStrip()}catch(e){erq(e)}return}const c=s.replace('USDT',''),lq=(LQ[s]||[]).filter(e=>e.side==='SELL'&&Date.now()-e.t<15*6e4).reduce((a,e)=>a+e.usd,0);
- const net=d.lo15-d.lc15,closing=d.lc15>Math.max(d.lo15,d.oi*.003)||lq>d.oi*.002;
- const st=closing?`<div class="lsst dn">🔴 Лонги закрывают: −$${fm(d.lc15)} за 15 мин${lq?` · ликвидировано $${fm(lq)}`:''}</div>`:d.lo15>d.oi*.003?`<div class="lsst up">🟢 Лонги набирают: +$${fm(d.lo15)} за 15 мин</div>`:`<div class="lsst">⚪ Лонги держат позиции${lq?` · ликвидировано $${fm(lq)}`:''}</div>`;
- const mx=Math.max(...d.steps.map(x=>Math.abs(x.dv)),1),COL={lo:'#2ebd85',lc:'#f6465d',so:'#a78bfa',sc:'#f0b90b','':'#666'};
- W.innerHTML=`<div class="lsh" title="Тяните, чтобы переместить · двойной клик — на место"><b>Лонги · ${c}</b><button data-lsx="1" title="Скрыть для этой монеты">✕</button></div>${st}
- <div class="lsg"><span>Открытый интерес</span><b>$${fm(d.oi)} <i class="${d.oi>=d.oi0?'up':'dn'}">${d.oi>=d.oi0?'+':''}${((d.oi/d.oi0-1)*100).toFixed(1)}%</i></b>
- ${d.long!=null?`<span>Из них лонги ≈</span><b>$${fm(d.long)} <i class="mut">${Math.round(d.L*100)}%${d.L0!=null&&Math.abs(d.L-d.L0)>.005?` (было ${Math.round(d.L0*100)}%)`:''}</i></b>`:''}
- ${d.acc!=null?`<span>Аккаунтов в лонг</span><b>${Math.round(d.acc*100)}%</b>`:''}
- <span>${d.start?'С начала пампа':'За 2 часа'}</span><b><i class="up">+$${fm(d.loAll)}</i> / <i class="dn">−$${fm(d.lcAll)}</i></b></div>
- <div class="lsb" title="ОИ каждые 5 минут: зелёный — открывают лонги, красный — закрывают лонги, фиолетовый — открывают шорты, жёлтый — закрывают шорты">${d.steps.map(x=>{const hh=Math.max(2,Math.abs(x.dv)/mx*25);return `<i style="height:${hh}px;background:${COL[x.k]};transform:translateY(${x.dv>=0?-hh/2:hh/2}px)"></i>`}).join('')}</div>
- <div class="lsl"><i style="background:#2ebd85"></i>открывают <i style="background:#f6465d"></i>закрывают <i style="background:#a78bfa"></i>шорты откр. <i style="background:#f0b90b"></i>шорты закр.</div>`}
+const LSST={lo:['up','🟢 Лонги набирают'],lc:['dn','🔴 Лонги закрывают'],so:['lsv','🟣 Шорты набирают'],sc:['lsy','🟡 Шорты закрывают'],bo:['','🔵 Набирают обе стороны'],bc:['','⚪ Закрывают обе стороны'],'':['','⚪ Новых позиций почти нет']};
+// ликвидации этой стороны за 15 минут: SELL — выбило лонги, BUY — выбило шорты
+function lsLiq(s,side){const t=Date.now()-9e5;return (WLQ[s]||[]).reduce((a,x)=>a+(x[1]===side&&x[0]>=t?x[2]:0),0)}
+function lsHtml(s,d){const c=hx(s.replace('USDT','')),r=lsLead(d),X=LSST[r.k],ql=lsLiq(s,'SELL'),qs=lsLiq(s,'BUY'),mn=Math.max(1e3,d.oi*2e-4),pc=v=>Math.round(v*100)+'%',C=k=>LSN[k][1];
+ const lq=[ql>=mn&&(r.k===''||r.k[1]==='c')&&r.k!=='sc'?`лонгов $${lsM(ql)}`:'',qs>=mn&&(r.k===''||r.k[1]==='c')&&r.k!=='lc'?`шортов $${lsM(qs)}`:''].filter(Boolean).join(', ');
+ const row=(h,a,k1,k2)=>`<span>${h}</span><b><i class="mut">${a}</i> <i style="color:${C(k1)}">+$${lsM(d.sum[k1])}</i> / <i style="color:${C(k2)}">−$${lsM(d.sum[k2])}</i></b>`,mx=Math.max(...d.steps.map(x=>Math.abs(x.dv)),1);
+ return `<div class="lsh" title="Тяните, чтобы переместить · двойной клик — на место"><b>Лонги и шорты · ${c}</b><button data-lsx="1" title="Скрыть для этой монеты">✕</button></div>
+ <div class="lsst ${X[0]}" title="Оценка по Binance. Позиций стало больше и цена растёт — давят новые лонги, цена падает — новые шорты. Позиций стало меньше и цена падает — закрывают лонги, растёт — закрывают шорты">${X[1]}${r.v?`: <span><b>${r.v>0?'+':'−'}$${lsM(Math.abs(r.v))}</b> за 15 мин</span>`:''}${lq?`<small>ликвидировало ${lq}</small>`:''}</div>
+ <div class="lsg"><span title="Сколько всего открыто контрактов. Процент — в контрактах, а не в долларах, чтобы рост цены не выглядел как новые позиции">Открытый интерес</span><b>$${lsM(d.oi)} <i class="${d.ch>=0?'up':'dn'}">${d.ch>=0?'+':'−'}${Math.abs(d.ch).toFixed(1)}%</i> <i class="mut">за ${d.h} ч</i></b>
+ ${d.L!=null?`<span title="Какая часть позиций 20% крупнейших счетов — лонги. Всего на бирже лонгов и шортов всегда поровну, поэтому смотрим, на чьей стороне крупные. В скобках — сутки назад">Крупные в лонг</span><b>${pc(d.L)}${d.L0!=null&&pc(d.L)!==pc(d.L0)?` <i class="mut">(было ${pc(d.L0)})</i>`:''}</b>`:''}
+ ${d.acc!=null?`<span title="Какая часть всех счетов на Binance держит лонг">Все счета в лонг</span><b>${pc(d.acc)}</b>`:''}
+ ${row(d.per,'лонги','lo','lc')}${row('','шорты','so','sc')}</div>
+ <div class="lsb" title="Последние 2 часа, столбик — 5 минут. Вверх — позиций прибавилось, вниз — убавилось">${d.steps.map(x=>{const hh=Math.max(2,Math.abs(x.dv)/mx*25);return `<i style="height:${hh.toFixed(1)}px;background:${x.k?C(x.k):'#666'};transform:translateY(${((x.dv>=0?-1:1)*hh/2).toFixed(1)}px)"></i>`}).join('')}</div>
+ <div class="lsl">${[['lo','лонги +'],['lc','лонги −'],['so','шорты +'],['sc','шорты −']].map(([k,t])=>`<span><i style="background:${C(k)}"></i>${t}</span>`).join('')}</div>`}
+function lsDraw(){const W=$('lsw');if(!W)return;const s=sel,d=LSW.d,hide=!lsActive(s)||lsHide[s]||cfg.lsW===false||cfg.dosView||cfg.ghView||cfg.ocView||cfg.spxView||cfg.pmView||cfg.abView||cfg.rbView||cfg.arView||cfg.dmOn2||cfg.mgOn||cfg.wbView||!d||d.s!==s;
+ W.hidden=hide;try{lsStrip()}catch(e){erq(e)}if(hide)return;const h=lsHtml(s,d);if(LSW.h!==h||!W.firstChild)W.innerHTML=LSW.h=h}   // перерисовываем, только когда что-то изменилось: иначе подсказки гаснут каждую секунду
 {let ls='';setInterval(()=>{if(sel!==ls){ls=sel;LSW.d=null;lsDraw();setTimeout(lsLoad,2500)}else lsDraw();if(cfg.lsPos)lsPosApply()},1000);setInterval(()=>{if(!document.hidden)lsLoad()},30000)}
 
 $('lsw').addEventListener('click',e=>{if(e.target.dataset.lsx){lsHide[sel]=1;lsDraw()}});

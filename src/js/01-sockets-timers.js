@@ -1,3 +1,5 @@
+// браузер запретил сайтам хранить данные — работаем с памятью вкладки: настройки проживут до её закрытия (раньше вместо скринера была пустая страница)
+try{localStorage.length}catch(e){const m=new Map();try{Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>m.has(k+'')?m.get(k+''):null,setItem:(k,v)=>{m.set(k+'',v+'')},removeItem:k=>{m.delete(k+'')},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}catch(_){}}
 // скринер внутри чужой страницы не запускаем: поверх него могли бы нарисовать кнопки-обманки
 if(self!==top){let own=false;try{own=top.location.origin===location.origin}catch(e){}if(!own){document.body.innerHTML='<p style="padding:24px"><a href="'+location.pathname+'" target="_blank" rel="noopener" style="color:#f7931a">Открыть скринер в отдельной вкладке</a></p>';throw new Error('скринер открыт внутри чужой страницы')}}
 // ОКНО ВХОДА открыто — скринер под ним не должен видеть ни мышь, ни клавиши: раньше сквозь него всплывали подсказки графика и срабатывали горячие клавиши.

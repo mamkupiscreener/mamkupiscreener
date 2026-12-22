@@ -8,7 +8,7 @@ function secAdd(s,p,q,T){if(!(p>0))return;let b=SEC.get(s);if(!b){b=[];SEC.set(s
  if(L&&L[0]===t){if(p>L[2])L[2]=p;if(p<L[3])L[3]=p;L[4]=p;L[5]+=q}else if(!L||t>L[0])b.push([t,p,p,p,p,q]);else{const i=b.findIndex(x=>x[0]===t);if(i>=0){const x=b[i];x[2]=Math.max(x[2],p);x[3]=Math.min(x[3],p);x[5]+=q}}
  if(b.length>15000)b.splice(0,b.length-14400);SECD.add(s);if(s===sel&&/s$/.test(tf)){secPend=s;if(!secRaf)secRaf=requestAnimationFrame(secFlush)}}
 let secRaf=0;function secFlush(){secRaf=0;const s=secPend;if(s!==sel||!/s$/.test(tf)||!firstT)return;const b=SEC.get(s);if(!b||!b.length)return;const st=TSEC[tf],o=off(),L=b[b.length-1],t0=Math.floor(L[0]/st)*st;let O,H=-Infinity,Lo=Infinity,C,V=0;
- for(let i=b.length-1;i>=0&&b[i][0]>=t0;i--){const x=b[i];O=x[1];if(x[2]>H)H=x[2];if(x[3]<Lo)Lo=x[3];V+=x[5]}C=L[4];const t=t0-o;if(t<lastT-st)return;if(t>lastT){prevT=lastT;lastT=t}bars[t]=[O,H,Lo,C];
+ for(let i=b.length-1;i>=0&&b[i][0]>=t0;i--){const x=b[i];O=x[1];if(x[2]>H)H=x[2];if(x[3]<Lo)Lo=x[3];V+=x[5]}C=L[4];const t=t0-o;if(t<lastT)return;if(t>lastT){prevT=lastT;lastT=t}bars[t]=[O,H,Lo,C];
  try{cs.update({time:t,open:O,high:H,low:Lo,close:C});vs.update({time:t,value:V,color:vc(C,O)})}catch(e){erq(e)}}
 function secAgg(b,st){const out=[];let cur=null;for(const x of b){const t=Math.floor(x[0]/st)*st;if(!cur||cur[0]!==t*1000){cur=[t*1000,x[1],x[2],x[3],x[4],x[5]];out.push(cur)}else{if(x[2]>cur[2])cur[2]=x[2];if(x[3]<cur[3])cur[3]=x[3];cur[4]=x[4];cur[5]+=x[5]}}return out}
 async function secK(s,t){let b=await secLoad(s);const now=Date.now()/1000,need=!b.length||b[0][0]>now-90;

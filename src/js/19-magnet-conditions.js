@@ -58,4 +58,5 @@ function mgAlert(s,up,l0,Z){const c=s.replace('USDT',''),d=D[s],dist=(l0.dist*10
  const txt=`${up?'Подходит снизу':'Подходит сверху'} к ${ghP(l0.p)} (${dist}%): ${what}`;
  try{arch('mg',s,txt,up?1:-1)}catch(e){erq(e)}toast(`🧲 ${c} — ${txt}`,s,15000);if(cfg.mgSnd!==false){try{sfx(cfg.sAl);say(c+', подходит к уровню')}catch(e){erq(e)}}
  if(cfg.mgTg!==false&&d){try{const cc=tgCard(d,`🧲 <b>Магнит</b> <code>${hx(c)}</code> ${up?'▲ снизу':'▼ сверху'} — ${dist}% до <b>${ghP(l0.p)}</b>\nТам стоит: ${hx(what)}\n<i>У сильного уровня цену часто либо выбивает за него, либо разворачивает — смотрите реакцию</i>`);tgSend(cc.text,0,cc.kb,'mg')}catch(e){erq(e)}}}
-setInterval(()=>{try{mgnLoad()}catch(e){erq(e)}},8000);   // магнит: своё имя — раньше совпадало с mgLoad мульти-графика и ломало сеткуsetInterval(()=>{try{mgCheck()}catch(e){erq(e)}},2000);
+setInterval(()=>{try{mgnLoad()}catch(e){erq(e)}},8000);   // магнит: своё имя — раньше совпадало с mgLoad мульти-графика и ломало сетку
+setInterval(()=>{try{mgCheck()}catch(e){erq(e)}},2000);

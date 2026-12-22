@@ -6,7 +6,7 @@ let ocDirty=0;const ocSave=()=>{try{OC.ev=OC.ev.slice(0,400);OC.dexEv=OC.dexEv.s
  const ws=Object.keys(OC.sm);if(ws.length>4000){ws.sort((a,b)=>(OC.sm[b].sc*10+OC.sm[b].tot)-(OC.sm[a].sc*10+OC.sm[a].tot)).slice(3000).forEach(k=>delete OC.sm[k])}
  localStorage.setItem('onch',JSON.stringify(OC))}catch(e){erq(e)}};setInterval(()=>{if(ocDirty){ocDirty=0;ocSave()}},8000);
 const ocOn=()=>cfg.ocOff!==true,ocFut=c=>{const b=c.replace(/^k(?=[A-Z])/,'1000'),s=b+'USDT';return D[s]?s:D['1000'+c+'USDT']?'1000'+c+'USDT':null};
-const ocShort=a=>a?a.slice(0,6)+'…'+a.slice(-4):'',ocUsd=v=>'$'+fm(Math.abs(v));
+const ocShort=a=>a?hx(String(a).slice(0,6)+'…'+String(a).slice(-4)):'',ocUsd=v=>'$'+fm(Math.abs(v));
 // киты по одной монете часто заходят пачкой (8 китов по BTC за 2.5 минуты — 8 сообщений подряд): первое приходит сразу,
 // следующие за 3 минуты собираются в одну сводку через минуту после первого из них
 const WHB={};
@@ -77,7 +77,7 @@ let whRays=[];function whMarks(){whRays=[];try{whLmUpd()}catch(e){erq(e)}if(cfg.
 const GTN={ethereum:'eth',bsc:'bsc',arbitrum:'arbitrum',base:'base',polygon:'polygon_pos',optimism:'optimism',avalanche:'avax',solana:'solana',sui:'sui-network',ton:'ton',tron:'tron',blast:'blast',linea:'linea',sonic:'sonic',mantle:'mantle',zksync:'zksync',scroll:'scroll',hyperevm:'hyperevm',berachain:'berachain',abstract:'abstract',unichain:'unichain'};
 const ESC={ethereum:1,bsc:56,arbitrum:42161,base:8453,polygon:137,optimism:10,avalanche:43114,linea:59144,scroll:534352,blast:81457,mantle:5000,sonic:146};
 const EXPL={ethereum:'https://etherscan.io',bsc:'https://bscscan.com',arbitrum:'https://arbiscan.io',base:'https://basescan.org',polygon:'https://polygonscan.com',optimism:'https://optimistic.etherscan.io',avalanche:'https://snowtrace.io',solana:'https://solscan.io'};
-const ocAddrUrl=(ch,a)=>ch==='solana'?`https://solscan.io/account/${a}`:EXPL[ch]?`${EXPL[ch]}/address/${a}`:`https://debank.com/profile/${a}`;
+const ocAddrUrl=(ch,w,a=encodeURIComponent(w))=>ch==='solana'?`https://solscan.io/account/${a}`:EXPL[ch]?`${EXPL[ch]}/address/${a}`:`https://debank.com/profile/${a}`;
 let dmQ=[],dmBusy=0;
 function dmQueue(){const now=Date.now(),L=Object.keys(D).filter(s=>s.endsWith('USDT')&&D[s].vol>=(cfg.dexVol||2e7)).sort((a,b)=>D[b].vol-D[a].vol).slice(0,cfg.dexN||220);dmQ=L.filter(s=>{const m=OC.dm[s];return !m||now-m.t>(m.none?7:3)*864e5})}
 async function dmStep(){if(!ocOn()||dmBusy)return;if(!dmQ.length){if(Math.random()<.02)dmQueue();return}const s=dmQ.shift();dmBusy=1;const c=s.replace(/USDT$/,'').replace(/^1000+/,'');

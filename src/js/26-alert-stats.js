@@ -139,19 +139,29 @@ setInterval(()=>{if(window.requestIdleCallback)requestIdleCallback(keepSave,{tim
 // ===== виджет «Лонги» на графике монеты, которая пампится
 const LSW={s:'',t:0,d:null,busy:0};let lsHide={};
 function lsActive(s){return !!(s&&((typeof PMS!=='undefined'&&PMS[s])||(PM[s]&&PM[s].st&&PM[s].st!=='watch')))}
+// Всё считаем в МОНЕТАХ, а в доллары переводим по средней цене шага. В долларах открытый интерес меняется и от одной только цены:
+// цена выросла — и казалось, что «набирают лонги», упала — что «закрывают», хотя позиций не прибавилось и не убавилось.
+function lsCalc(H,P,A,K,z,live){const oi=(H||[]).map(x=>({t:+x.timestamp,q:+x.sumOpenInterest})).filter(x=>x.q>0).sort((a,b)=>a.t-b.t);if(oi.length<2)return null;
+ const km=new Map((Array.isArray(K)?K:[]).map(x=>[+x[0],x])),cl=t=>{const x=km.get(t-3e5);return x?+x[4]:null},end=oi[oi.length-1];
+ if(live&&live.q>0&&live.p>0&&live.t-end.t>3e4&&live.t-end.t<18e5)oi.push({t:live.t,q:live.q,p:live.p});   // Binance публикует ОИ раз в 5 минут — последний шаг дополняем тем, что есть прямо сейчас
+ const pl=(live&&live.p)||(km.size?+[...km.values()].pop()[4]:0),steps=[];
+ for(let i=1;i<oi.length;i++){const a=oi[i-1],b=oi[i],x=km.get(b.t-3e5),p0=cl(a.t),p1=b.p||cl(b.t),dq=b.q-a.q;let up=null;
+  if(p0!=null&&p1!=null)up=p1!==p0?p1>p0:x&&+x[5]>0&&isFinite(+x[9])?+x[9]*2>=+x[5]:null;   // цена не изменилась — решает, кого по рынку было больше: покупателей или продавцов
+  steps.push({t:b.t,t0:a.t,p0,p1,dv:dq*(p0!=null&&p1!=null?(p0+p1)/2:p1||p0||pl),k:!dq||up==null?'':dq>0?(up?'lo':'so'):up?'sc':'lc'})}
+ const last=oi[oi.length-1],sums=L=>{const r={lo:0,lc:0,so:0,sc:0};for(const x of L)if(x.k)r[x.k]+=Math.abs(x.dv);return r},la=X=>Array.isArray(X)&&X.length&&+X[X.length-1].longAccount>0?+X[X.length-1].longAccount:null;
+ const st=z&&z.t>steps[0].t0?z:null,h=Math.round((last.t-oi[0].t)/36e5);
+ return {oi:last.q*pl,ch:(last.q/oi[0].q-1)*100,h,L:la(P),L0:P&&P.length&&+P[0].longAccount>0?+P[0].longAccount:null,acc:la(A),all:steps,steps:steps.slice(-24),
+  m15:sums(steps.filter(x=>x.t0>=last.t-17*6e4)),sum:sums(st?steps.filter(x=>x.t>st.t):z?steps:steps.slice(-24)),per:st?'С начала пампа':z?`За ${h} ч`:'За 2 часа'}}
+// что происходит последние 15 минут: сторона, у которой позиций прибавилось или убавилось сильнее всего (меньше 0.3% от ОИ — считаем, что ничего)
+function lsLead(d){const l=d.m15.lo-d.m15.lc,s=d.m15.so-d.m15.sc,a=Math.abs(l),b=Math.abs(s),mn=d.oi*.003;if(Math.max(a,b)<mn)return {k:'',v:0};
+ if(l*s>0&&Math.min(a,b)>=Math.max(a,b)*.7)return {k:l>0?'bo':'bc',v:l+s};return a>=b?{k:l>0?'lo':'lc',v:l}:{k:s>0?'so':'sc',v:s}}
 async function lsLoad(){const s=sel;if(!lsActive(s)||lsHide[s]||cfg.lsW===false||LSW.busy)return lsDraw();if(window.bnBan&&bnBan()||window.bnBusy&&bnBusy())return;
- if(LSW.s===s&&Date.now()-LSW.t<25000)return lsDraw();LSW.busy=1;try{const z=PMS[s],n0=288;
-  const [H,P,A]=await Promise.all([j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=${n0}`),j(`${F}/futures/data/topLongShortPositionRatio?symbol=${s}&period=5m&limit=${n0}`).catch(()=>[]),j(`${F}/futures/data/globalLongShortAccountRatio?symbol=${s}&period=5m&limit=2`).catch(()=>[])]);
-  if(!Array.isArray(H)||H.length<2)return;const K=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=5m&limit=${Math.min(H.length+2,500)}`).catch(()=>[]);
-  const cl=new Map((K||[]).map(x=>[+x[0],+x[4]])),pr=t=>cl.get(t-3e5);
-  const oi=H.map(x=>({t:+x.timestamp,v:+x.sumOpenInterestValue,q:+x.sumOpenInterest})),lp=new Map((P||[]).map(x=>[+x.timestamp,+x.longAccount]));
-  const last=oi[oi.length-1],L=(P&&P.length?+P[P.length-1].longAccount:null),L0=(P&&P.length?+P[0].longAccount:null),acc=A&&A.length?+A[A.length-1].longAccount:null;
-  // классификация каждого 5м шага: цена и ОИ
-  const steps=[];for(let i=1;i<oi.length;i++){const dv=oi[i].v-oi[i-1].v,p1=pr(oi[i].t),p0=pr(oi[i-1].t),up=p1!=null&&p0!=null?p1>=p0:null,ls=lp.get(oi[i].t)??L??.5;
-   let k='';if(up!=null){if(dv>0&&up)k='lo';else if(dv<0&&!up)k='lc';else if(dv<0&&up)k='sc';else if(dv>0&&!up)k='so'}steps.push({t:oi[i].t,t0:oi[i-1].t,p0,p1,dv,k,dl:dv*(k==='lo'||k==='lc'?Math.max(ls,.5):k==='so'||k==='sc'?Math.min(ls,.5):ls)})}
-  const sum=(a,f)=>a.reduce((x,y)=>x+f(y),0),r3=steps.slice(-3),sst=z?steps.filter(x=>x.t>z.t):steps.slice(-24);
-  LSW.d={s,oi:last.v,oi0:oi[0].v,long:L!=null?last.v*L:null,L,L0,acc,steps:steps.slice(-24),lo15:sum(r3.filter(x=>x.k==='lo'),x=>x.dl),lc15:-sum(r3.filter(x=>x.k==='lc'),x=>x.dl),
-   loAll:sum(sst.filter(x=>x.k==='lo'),x=>x.dl),lcAll:-sum(sst.filter(x=>x.k==='lc'),x=>x.dl),start:z,all:steps};LSW.s=s;LSW.t=Date.now()}catch(e){erq(e)}finally{LSW.busy=0}lsDraw()}
+ if(LSW.s===s&&Date.now()-LSW.t<25000)return lsDraw();LSW.busy=1;try{const fd=`${F}/futures/data/`,q=`?symbol=${s}&period=5m&limit=`;
+  const [H,P,A,K,O]=await Promise.all([j(fd+'openInterestHist'+q+288),j(fd+'topLongShortPositionRatio'+q+288).catch(()=>[]),j(fd+'globalLongShortAccountRatio'+q+2).catch(()=>[]),j(`${F}/fapi/v1/klines?symbol=${s}&interval=5m&limit=290`).catch(()=>[]),j(`${F}/fapi/v1/openInterest?symbol=${s}`).catch(()=>null)]);
+  if(!Array.isArray(H)||H.length<2)return;
+  // ОИ «сейчас» берём, только если он с той же биржи, что и история (запасной источник — Bybit, там свои числа)
+  const same=O&&(O.time!=null)===(H[0].sumOpenInterestValue!=null),d=lsCalc(H,P,A,K,PMS[s],same&&D[s]?{t:Date.now(),q:+O.openInterest,p:D[s].p}:null);
+  if(d){d.s=s;LSW.d=d;LSW.s=s;LSW.t=Date.now()}}catch(e){erq(e)}finally{LSW.busy=0}lsDraw()}
 let LSQ=[];const LSWHO={};
 // кто открывал/закрывал: сделки за этот промежуток (тейкеры нужной стороны)
 function lsWhoSide(T,buy){const S=T.filter(x=>buy?!x.m:x.m),nv=x=>+x.p*+x.q,v=S.reduce((a,x)=>a+nv(x),0),all=T.reduce((a,x)=>a+nv(x),0);const r={n:S.length,v,all,avg:S.length?v/S.length:0,kind:'crowd'};if(v<=0)return r;
@@ -160,14 +170,15 @@ function lsWhoSide(T,buy){const S=T.filter(x=>buy?!x.m:x.m),nv=x=>+x.p*+x.q,v=S.
  if(top&&top.v/v>=.2){r.kind='algo';r.algo={n:top.n,usd:top.v/top.n,share:top.v/v*100}}else if(sz[0]/v>=.25||(r.big.share>=45&&sz.length>=20))r.kind='whale';return r}
 async function lsWho(s,t0,t1,buy){const key=s+'|'+t0+'|'+t1+'|'+buy;if(LSWHO[key])return LSWHO[key];if(window.bnBan&&bnBan())return null;
  const T=await j(`${F}/fapi/v1/aggTrades?symbol=${s}&startTime=${t0}&endTime=${t1-1}&limit=1000`);if(!Array.isArray(T)||!T.length)return null;const r=lsWhoSide(T,buy);r.cut=T.length>=1000;LSWHO[key]=r;return r}
+const lsM=n=>n>=1e7?fm(n):n>=1e6?(n/1e6).toFixed(1)+'M':fm(n);
 const LSN={lo:['Открыли лонги','#2ebd85',1],lc:['Закрыли лонги','#f6465d',0],so:['Открыли шорты','#a78bfa',0],sc:['Закрыли шорты','#f0b90b',1]};
 let lsTipT=0,lsTipK='';
 function lsTipShow(e){const C=$('lsc'),tip=$('lstip');if(!C||C.hidden){tip.hidden=true;return}const r=C.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
  const q=y>=0&&y<=r.height+2?LSQ.find(b=>x>=b.x0&&x<=b.x1):null;if(!q){tip.hidden=true;lsTipK='';return}
  const st=q.st,t0=Math.min(...st.map(z=>z.t0)),t1=Math.max(...st.map(z=>z.t)),key=t0+'|'+t1;tip.style.left=(e.clientX+340>innerWidth?e.clientX-324:e.clientX+14)+'px';tip.style.top=(e.clientY+16)+'px';tip.hidden=false;if(lsTipK===key)return;lsTipK=key;
- const tm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),agg={};st.forEach(z=>{if(!z.k)return;(agg[z.k]||(agg[z.k]={dl:0,dv:0})).dl+=Math.abs(z.dl);agg[z.k].dv+=z.dv});
- const main=Object.keys(agg).sort((a,b)=>agg[b].dl-agg[a].dl)[0],p0=st[0].p0,p1=st[st.length-1].p1,pc=p0&&p1?(p1/p0-1)*100:null,dv=st.reduce((a,z)=>a+z.dv,0);
- const head=`<div class="lth">${tm(t0)}–${tm(t1)}${pc!=null?` · цена <b class="${pc>=0?'up':'dn'}">${pc>=0?'+':''}${pc.toFixed(2)}%</b>`:''}</div>`+Object.keys(agg).sort((a,b)=>agg[b].dl-agg[a].dl).map(k=>`<div class="ltr"><i style="background:${LSN[k][1]}"></i>${LSN[k][0]}<b>≈ $${fm(agg[k].dl)}</b></div>`).join('')+`<div class="ltm">Открытый интерес ${dv>=0?'+':'−'}$${fm(Math.abs(dv))}</div>`;
+ const tm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),agg={};st.forEach(z=>{if(z.k)agg[z.k]=(agg[z.k]||0)+Math.abs(z.dv)});
+ const main=Object.keys(agg).sort((a,b)=>agg[b]-agg[a])[0],p0=st[0].p0,p1=st[st.length-1].p1,pc=p0&&p1?(p1/p0-1)*100:null,dv=st.reduce((a,z)=>a+z.dv,0);
+ const head=`<div class="lth">${tm(t0)}–${tm(t1)}${pc!=null?` · цена <b class="${pc>=0?'up':'dn'}">${pc>=0?'+':''}${pc.toFixed(2)}%</b>`:''}</div>`+Object.keys(agg).sort((a,b)=>agg[b]-agg[a]).map(k=>`<div class="ltr"><i style="background:${LSN[k][1]}"></i>${LSN[k][0]}<b>≈ $${lsM(agg[k])}</b></div>`).join('')+`<div class="ltm">Открытый интерес ${dv>=0?'+':'−'}$${lsM(Math.abs(dv))}</div>`;
  tip.innerHTML=head+`<div class="ltw">Кто: смотрю сделки…</div>`;clearTimeout(lsTipT);
  lsTipT=setTimeout(async()=>{if(!main)return;const buy=LSN[main][2];let w=null;try{w=await lsWho(sel,t0,t1,buy)}catch(e){erq(e)}if(lsTipK!==key)return;const sd=buy?'покупок':'продаж';
   const txt=!w?'Кто: не удалось загрузить сделки':w.kind==='algo'?`🤖 <b>Один участник (алгоритм)</b>: одинаковые ${buy?'покупки':'продажи'} по ~$${fm(w.algo.usd)} × ${w.algo.n} — ${Math.round(w.algo.share)}% всех ${sd}`

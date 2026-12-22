@@ -36,7 +36,7 @@ function prFind(L){const G={},from=Date.now()-6*6e4;let best=null;for(const e of
  return best}
 const prNice=(v,up)=>{const e=Math.pow(10,Math.floor(Math.log10(v))-1);return up?Math.ceil(v/e)*e:Math.floor(v/e)*e};
 // показать следы конкретного робота: диапазон его заявок, биржа и сторона; то, что он уже сделал, берём из поиска роботов
-function prRobot(id){const x=RB.get(id);if(!x)return;if(x.s!==sel){setView('chart');pick(x.s)}const T=x.tr||[],u=T.map(e=>e.u).filter(v=>v>0),lo=x.flow||!u.length?0:prNice(Math.min(...u)*.97),hi=x.flow||!u.length?0:prNice(Math.max(...u)*1.03,1);
+function prRobot(id){const x=RB.get(id);if(!x)return;if(x.s!==sel||document.body.classList.contains('nochart'))setView('chart');if(x.s!==sel)pick(x.s);const T=x.tr||[],u=T.map(e=>e.u).filter(v=>v>0),lo=x.flow||!u.length?0:prNice(Math.min(...u)*.97),hi=x.flow||!u.length?0:prNice(Math.max(...u)*1.03,1);
  if(PR.s!==x.s){PR.s=x.s;PR.L=[]}if(!x.flow){const H=new Set(PR.L.filter(e=>e.ex===x.ex).map(e=>e.t)),d=x.side==='BUY'?1:-1;for(const e of T)if(!H.has(e.t))PR.L.push({t:e.t,ex:x.ex,d,p:e.p,u:e.u});PR.L.sort((a,b)=>a.t-b.t)}
  prSet(x.s,{lo,hi,d:x.side==='BUY'?1:-1,ex:x.ex});cfg.prOn=true;save();prShell(1);prRender()}
 // последние заявки робота строкой: время, размер, куда с тех пор ушла цена на той же бирже
@@ -57,7 +57,7 @@ function prRender(){const W=$('prw');if(!W)return;const b=$('bprt');if(b)b.class
 // стрелки на графике: только когда задан верхний размер — иначе это просто вся лента
 function prMarks(out,bk){if(!prOn()||!prF().hi)return;const m=new Map();for(const e of prList()){const t=bk(e.t),k=t+'|'+e.d,v=m.get(k)||{t,d:e.d,n:0,u:0};v.n++;v.u+=e.u;m.set(k,v)}m.forEach(v=>out.push({time:v.t,position:v.d>0?'belowBar':'aboveBar',color:v.d>0?cfg.col.g:cfg.col.r,shape:v.d>0?'arrowUp':'arrowDown',size:1,text:(v.n>1?v.n+'× ':'')+'$'+fm(v.u)}))}
 setInterval(()=>{if(!document.hidden)try{prRender()}catch(e){erq(e)}},1000);
-document.addEventListener('click',e=>{const t=e.target,rb=t.closest('[data-prr]');if(rb){e.stopPropagation();e.preventDefault();prRobot(rb.dataset.prr);return}if(!t.closest('#prw'))return;
+document.addEventListener('click',e=>{const t=e.target,rb=t.closest('[data-rbmute]')?null:t.closest('[data-prr]');if(rb){e.stopPropagation();e.preventDefault();prRobot(rb.dataset.prr);return}if(!t.closest('#prw'))return;
  if(t.closest('[data-prx]')){cfg.prOn=false;save();prRender();toast('«Принты» скрыты — вернуть: «Слои» → «Принты»');return}
  const d=t.closest('[data-prd]');if(d){const f=prF(),v=+d.dataset.prd;f.d=f.d===v?0:v;prSet(sel,f);prShell(1);prRender();return}
  if(t.closest('[data-prfind]')){const b=prFind(PR.s===sel?PR.L:[]);if(!b){toast('За последние 6 минут повторяющихся заявок с ровным ритмом не видно');return}prSet(sel,{lo:prNice(b.lo*.98),hi:prNice(b.hi*1.02,1),d:b.d,ex:b.ex});prShell(1);prRender();toast(`Похоже на робота: ${prEx(b.ex)}, ${b.d>0?'покупает':'продаёт'} по $${prTxt(b.lo,2)}–${prTxt(b.hi,2)} каждые ${(b.m/1e3).toFixed(1)} с`)}},true);
