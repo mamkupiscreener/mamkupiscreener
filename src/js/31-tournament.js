@@ -27,7 +27,7 @@ function gtEvolve(force){const now=Date.now();if(!force&&now-(GTE.t||0)<7*864e5)
 setInterval(()=>{try{gtEvolve()}catch(e){erq(e)}},36e5);setTimeout(()=>{try{gtEvolve()}catch(e){erq(e)}},90000);
 let GTS=lsGet('ghT',Object.fromEntries(GTD.map(g=>[g.id,{pos:[],hist:[]}])));for(const k in GTS){const o=GTS[k];if(typeof o!=='object'){delete GTS[k];continue}for(const q of ['pos','hist'])o[q]=Array.isArray(o[q])?o[q].filter(x=>x&&x.s):[]}
 let gtDirty=0;const gtSave=()=>{for(const k in GTS){const H=GTS[k].hist=GTS[k].hist.slice(0,1500);for(let i=60;i<H.length;i++)delete H[i].ev}   // журнал событий храним у последних 60 сделок каждого призрака — у старых он восстанавливается из входа и выхода
- lsPut('ghT',GTS,i=>{const n=[1000,600,350,200,100][i];for(const k in GTS)GTS[k].hist=GTS[k].hist.slice(0,n);return true})};setInterval(()=>{if(gtDirty){gtDirty=0;gtSave()}},5000);
+ lsPut('ghT',GTS,i=>{const n=[1000,600,350,200,100,50,20][i];if(!n)return false;for(const k in GTS){const H=GTS[k].hist=GTS[k].hist.slice(0,n);if(n<150)for(let j=10;j<H.length;j++)delete H[j].ev}return true})};setInterval(()=>{if(gtDirty){gtDirty=0;gtSave()}},5000);
 /* ===== разбор «где теряем» (жалоба 21.12: почти все призраки в минусе).
    Все призраки (кроме «Против толпы» — он контроль) торгуют одни сигналы — складываем их сделки за 30 дней в общие корзины:
    источник × направление × тяжи/альты. Корзина, где в среднем теряем больше 0.05% после комиссии на ≥40 сделках, — «сливающая»:
