@@ -342,7 +342,7 @@ body.sk-feed #list tbody tr.sel td:first-child{background:color-mix(in srgb,var(
 body.sk-feed #list tbody tr.sel td:first-child::after{border:2px solid var(--a);border-radius:12px}
 body.sk-feed #list tbody tr.sel .nm,body.sk-feed #list tbody tr.sel .nm::before{color:var(--t)!important}
 body.sk-feed #list tr.fv .nm{color:var(--amb)}
-body.sk-feed .tstep,body.sk-feed .ghinfo summary,body.sk-feed .ghant,body.sk-feed .ct .ctg,body.sk-feed #list .star:hover{color:var(--amb)}
+body.sk-feed .tstep,body.sk-feed .ghinfo summary,body.sk-feed .ghant,body.sk-feed .ct .ctg,body.sk-feed #list .star:hover,body.sk-feed .ocev a,body.sk-feed .ocb td a,body.sk-feed .occfg a,body.sk-feed .whc .pmcl a,body.sk-feed .gjt th.on,body.sk-feed .gjt th:hover{color:var(--amb)}
 body.sk-feed .ct .ci{color:var(--at,#151515);background:var(--a)}
 body.sk-feed #cinfo .cic{background:var(--p);border-color:var(--l);border-radius:18px}
 body.sk-feed #cigo{border-radius:50%!important}
