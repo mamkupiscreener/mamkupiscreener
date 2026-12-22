@@ -14,6 +14,8 @@ function erq(e,un){try{if(!e||!e.message)return;const n=e.name||'';if(!un&&n!=='
  const M=erq.m||(erq.m=new Map()),q=erq.q||(erq.q={});q[m]=(q[m]||0)+1;let k;if(q[m]<=20){const w=(/at (?:async )?(?:new )?([\w$.]+) \(/.exec(String(e.stack||''))||/^([\w$.]+)@/m.exec(String(e.stack||''))||[])[1]||'?';k=w+': '+m}else k='… '+m;
  const o=M.get(k)||{n:0,t0:Date.now(),un:0};o.n++;o.t=Date.now();if(un)o.un++;M.set(k,o);if(M.size>60)M.delete(M.keys().next().value)}catch(_){}}
 addEventListener('error',e=>{if(e.error)erq(e.error,1)});addEventListener('unhandledrejection',e=>erq(e.reason,1));
+// 1 сделка, 3 сделки, 5 сделок
+const nP=(n,a,b,c)=>{const x=Math.abs(n)%100,y=x%10;return n+' '+(x>10&&x<20?c:y===1?a:y>1&&y<5?b:c)};
 const erqTx=()=>[...(erq.m||new Map())].sort((a,b)=>b[1].t-a[1].t).map(([k,o])=>`${new Date(o.t).toLocaleTimeString('ru')} ×${o.n}${o.un?' (не перехвачена)':''} ${k}`);
 /* ---- сокеты: повторное подключение с нарастающей паузой. Binance пускает не больше 300 подключений за 5 минут с одного IP,
    а при обрыве сети каждый поток переподключался каждые 1,5–5 с — десятки подключений в минуту на один поток.

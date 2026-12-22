@@ -1,8 +1,13 @@
 // ===== VWAP: средняя цена с учётом объёма от начала суток (UTC). Цена выше VWAP — сегодня перевес у покупателей, ниже — у продавцов
 let vwS=null,VW={};const vwOn=()=>!!cfg.vwOn;
+// первая свеча стоит посреди дня (минутный график вечером, секунды) — начало суток добираем пятиминутками: раньше VWAP считался не от 00:00, а от края графика
+const VWB={};
+function vwPre(s,day,t0){const c=VWB[s];if(!c||c.day!==day||c.to<t0){vwLoad(s,day,t0);return [0,0]}let pv=0,v=0;for(const x of c.k){const w=Math.min(1,(t0-x[0])/3e5);if(!(w>0))break;const q=(+x[5]||0)*w;pv+=(+x[2]+ +x[3]+ +x[4])/3*q;v+=q}return [pv,v]}
+async function vwLoad(s,day,t0){const o=VWB[s];if(o&&(o.busy||o.bad&&Date.now()-o.bad<6e4)||window.bnBan&&bnBan())return;VWB[s]=Object.assign({},o,{busy:1});let r={bad:Date.now()};
+ try{const K=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=5m&startTime=${day*864e5}&endTime=${t0-1}&limit=300`);if(Array.isArray(K))r={day,to:t0,k:K}}catch(e){erq(e)}VWB[s]=r;if(r.k&&sel===s){const c=KC.get(s+tf);if(c&&c.k)vwSet(s,c.k)}}
 function vwSet(s,k){if(!vwOn()||!k||!k.length||TSEC[tf]>=86400){if(vwS)vwS.setData([]);VW={};return}if(!vwS)vwS=chart.addLineSeries({color:'#e7b84a',lineWidth:2,priceLineVisible:false,lastValueVisible:true,title:'VWAP',crosshairMarkerVisible:false,lineStyle:0});
  // на смене суток линия разрывается (первая свеча дня — без точки), а не тянется отвесно
- const o=off();let day=-1,pv=0,v=0,d0t=0;const out=[];for(const x of k){const d=Math.floor(x[0]/864e5),tp=(+x[2]+ +x[3]+ +x[4])/3,q=+x[5]||0,t=x[0]/1000-o;let gap=false;if(d!==day){gap=day!==-1;day=d;pv=0;v=0;d0t=t}pv+=tp*q;v+=q;if(gap&&out.length&&out[out.length-1].value!=null)out[out.length-1].color='rgba(0,0,0,0)';out.push(v>0?{time:t,value:pv/v}:{time:t})}
+ const o=off(),D0=Math.floor(k[0][0]/864e5);let day=-1,pv=0,v=0,d0t=0;const out=[],pre=k[0][0]%864e5&&D0===Math.floor(k[k.length-1][0]/864e5)?vwPre(s,D0,+k[0][0]):null;for(const x of k){const d=Math.floor(x[0]/864e5),tp=(+x[2]+ +x[3]+ +x[4])/3,q=+x[5]||0,t=x[0]/1000-o;let gap=false;if(d!==day){gap=day!==-1;day=d;pv=pre&&!gap?pre[0]:0;v=pre&&!gap?pre[1]:0;d0t=t}pv+=tp*q;v+=q;if(gap&&out.length&&out[out.length-1].value!=null)out[out.length-1].color='rgba(0,0,0,0)';out.push(v>0?{time:t,value:pv/v}:{time:t})}
  const L=k[k.length-1],tp=(+L[2]+ +L[3]+ +L[4])/3,q=+L[5]||0;VW={s,tf,lt:L[0]/1000-o,day,pv:pv-tp*q,v:v-q,lpv:tp*q,lv:q,lastV:v>0?pv/v:null};vwS.setData(out)}
 function vwLive(x,t){if(!vwS||!vwOn()||VW.s!==sel||VW.tf!==tf)return;const d=Math.floor(x.t/864e5);if(t>VW.lt){if(d!==VW.day){if(VW.lastV!=null)try{vwS.update({time:VW.lt,value:VW.lastV,color:'rgba(0,0,0,0)'})}catch(e){erq(e)}VW.day=d;VW.pv=0;VW.v=0}else{VW.pv+=VW.lpv;VW.v+=VW.lv}VW.lt=t}
  const tp=(+x.h+ +x.l+ +x.c)/3,q=+x.v||0;VW.lpv=tp*q;VW.lv=q;const v=VW.v+q;if(!(v>0))return;VW.lastV=(VW.pv+tp*q)/v;try{vwS.update({time:t,value:VW.lastV})}catch(e){erq(e)}}

@@ -33,7 +33,7 @@ function bkHit(ex,s,side,e,G,now){if(e.q*e.p<1e4||rbMuted(s,e.q)||rbHv().has(s))
 const bkAct=x=>Date.now()-x.last<12e4;
 // живые моргаши монеты (или всего рынка), крупные сверху
 function bkList(s){const L=[];if(!BKR)return L;for(const x of BKR.values())if(bkAct(x)&&(!s||x.s===s))L.push(x);return L.sort((a,b)=>b.usd-a.usd)}
-function bkHow(x){return `моргает заявка $${prTxt(x.usd,2)} на ${x.side==='BUY'?'покупку':'продажу'} по ${ghP(x.p)} (${rbExN(x.ex)}${rbIsSp(x.ex)?' спот':''}) — поставили и сняли ${x.n} раз, живёт ~${Math.max(1,Math.round(x.life/1e3))} с. Не опирайтесь на неё`}
+function bkHow(x){return `моргает заявка $${prTxt(x.usd,2)} на ${x.side==='BUY'?'покупку':'продажу'} по ${ghP(x.p)} (${rbExN(x.ex)}${rbIsSp(x.ex)?' спот':''}) — поставили и сняли ${nP(x.n,'раз','раза','раз')}, живёт ~${Math.max(1,Math.round(x.life/1e3))} с. Не опирайтесь на неё`}
 // моргает ли заявка на этой цене: для подписи плотности (side: 1 — покупка, −1 — продажа)
 function bkAt(s,side,p,usd){if(!BKR)return null;for(const x of BKR.values())if(x.s===s&&bkAct(x)&&(x.side==='BUY')===(side>0)&&Math.abs(x.p/p-1)<=.001&&x.usd>=usd*.5&&x.usd<=usd*1.5)return x;return null}
 setInterval(()=>{const n=Date.now();for(const [k,x] of BKR)if(n-x.last>15*6e4)BKR.delete(k)},30000);

@@ -10,14 +10,16 @@ function psAgg(ex,s,t,o,hi,lo,c){const tf=({'1m':1,'3m':3,'5m':5})[cfg.psTf]||1,
 // списки контрактов бирж (сколько монет в одном контракте). Одна загрузка на всех, 6 часов хранится в браузере: у MEXC это 4 МБ, и только через воркер
 const CTP={},CTO={okx:()=>okCt,gat:()=>gtCt,mexc:()=>mxCt};
 function psCt(k){return CTP[k]||(CTP[k]=psCt0(k).catch(erq).finally(()=>{delete CTP[k]}))}
+// биржа ответила не списком (обслуживание, отказ) — считаем, что списка нет, попробуем позже
+const ctL=v=>Array.isArray(v)?v:[];
 async function psCt0(k){const o=CTO[k]&&CTO[k]();
  if(o){if(Object.keys(o).length)return;try{const m=JSON.parse(localStorage.getItem('ct_'+k)||'null');if(m&&m.o&&Date.now()-m.t<216e5&&m.t<=Date.now()){Object.assign(o,m.o);return}}catch(e){erq(e)}
-  if(k==='okx')(await jx('https://www.okx.com/api/v5/public/instruments?instType=SWAP')).data.forEach(x=>{if(x.settleCcy==='USDT')okCt[x.instId]=+x.ctVal});
-  if(k==='gat')(await jx('https://api.gateio.ws/api/v4/futures/usdt/contracts')).forEach(c=>gtCt[c.name]=+c.quanto_multiplier);
-  if(k==='mexc')(await jx('https://contract.mexc.com/api/v1/contract/detail')).data.forEach(c=>mxCt[c.symbol]=+c.contractSize);
+  if(k==='okx')ctL((await jx('https://www.okx.com/api/v5/public/instruments?instType=SWAP'))?.data).forEach(x=>{if(x.settleCcy==='USDT')okCt[x.instId]=+x.ctVal});
+  if(k==='gat')ctL(await jx('https://api.gateio.ws/api/v4/futures/usdt/contracts')).forEach(c=>gtCt[c.name]=+c.quanto_multiplier);
+  if(k==='mexc')ctL((await jx('https://contract.mexc.com/api/v1/contract/detail'))?.data).forEach(c=>mxCt[c.symbol]=+c.contractSize);
   try{if(Object.keys(o).length>50)localStorage.setItem('ct_'+k,JSON.stringify({t:Date.now(),o}))}catch(e){erq(e)}return}
- if(k==='ast'&&!astSy.size)(await jx('https://fapi.asterdex.com/fapi/v1/exchangeInfo')).symbols.forEach(x=>{if(x.status==='TRADING')astSy.add(x.symbol)});
- if(k==='hl'&&!hlSy.size)(await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"meta"}'})).universe.forEach(x=>{if(!x.isDelisted)hlSy.add(x.name)})}
+ if(k==='ast'&&!astSy.size)ctL((await jx('https://fapi.asterdex.com/fapi/v1/exchangeInfo'))?.symbols).forEach(x=>{if(x.status==='TRADING')astSy.add(x.symbol)});
+ if(k==='hl'&&!hlSy.size)ctL((await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"meta"}'}))?.universe).forEach(x=>{if(!x.isDelisted)hlSy.add(x.name)})}
 async function psFeed(k,syms){const tfB=cfg.psTf;
  if(k==='bin'){psWsOpen('bin',W+'/stream?streams='+syms.map(s=>s.toLowerCase()+'@kline_'+tfB).join('/'),d=>{const m=JSON.parse(d).data;if(m&&m.k)psChk(m.s,m.k,'bin')});return}
  if(k==='ast'){await psCt('ast');const L=astSy.size?syms.filter(s=>astSy.has(s)):syms;if(!L.length)return;psWsOpen('ast','wss://fstream.asterdex.com/stream?streams='+L.map(s=>s.toLowerCase()+'@kline_'+tfB).join('/'),d=>{const m=JSON.parse(d).data;if(m&&m.k)psChk(m.s,m.k,'ast')});return}

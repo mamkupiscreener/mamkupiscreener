@@ -6,19 +6,21 @@ const dosSave=()=>{const K=Object.keys(DOS);if(K.length>400)K.sort((a,b)=>DOS[a]
 function dosSig(x){const ub=Math.round(Math.log(Math.max(10,x.usd||10))/Math.log(1.6)),iv=x.iv>0?Math.round(Math.log2(x.iv)*2):'-';return [x.type,x.side,String(x.ex),ub,iv].join('|')}
 function dosName(sig){let h=0;for(const c of sig)h=(h*31+c.charCodeAt(0))>>>0;const base=DOSN[h%DOSN.length],used=new Set(Object.values(DOS).map(d=>d.n));if(!used.has(base))return base;for(let i=2;i<99;i++)if(!used.has(base+'-'+i))return base+'-'+i;return base+'-'+(h%1000)}
 let dosT=0;
+// прошло столько минут (опоздание до полутора минут допустимо)
+function lateOk(ms,mn){return ms>=mn*6e4&&ms<=mn*6e4+9e4}
 function dosScan(){const now=Date.now();let ch=0;
  for(const x of RB.values()){if(now-x.last>90000||(x.conf||0)<35||x.flow)continue;/* у потока нет «почерка»: размеры разные */const sig=dosSig(x);let d=DOS[sig];
   if(!d){d=DOS[sig]={n:dosName(sig),ty:x.type,sd:x.side,ex:x.ex,usd:x.usd,iv:x.iv||0,first:now,last:now,hits:[],act:{}};ch=1}
   d.usd=d.usd*.8+(x.usd||0)*.2;if(x.iv)d.iv=d.iv?d.iv*.8+x.iv*.2:x.iv;
   const was=d.act[x.s];if(!was||now-was>30*6e4){const p0=D[x.s]&&D[x.s].p||x.p||null;d.hits.unshift({s:x.s,t:now,p0,ex:x.ex});if(d.hits.length>60)d.hits.pop();ch=1;if(DOSSUB().includes(sig)&&d.hits.length>0)dosAlert(d,x)}
   d.act[x.s]=now;d.last=now}
- // результат: что сделала цена через 5 и 15 минут после появления (в сторону робота)
- for(const k in DOS){const d=DOS[k],sg=d.sd==='BUY'?1:-1;for(const h of d.hits){const dd=D[h.s];if(!dd||!dd.p||!h.p0)continue;if(h.r5==null&&now-h.t>=5*6e4){h.r5=(dd.p/h.p0-1)*100*sg;ch=1}if(h.r15==null&&now-h.t>=15*6e4){h.r15=(dd.p/h.p0-1)*100*sg;ch=1}}
+ // результат: что сделала цена через 5 и 15 минут после появления (в сторону робота). Скринер спал или был закрыт и время прошло — результата нет, а не «цена через три часа»
+ for(const k in DOS){const d=DOS[k],sg=d.sd==='BUY'?1:-1;for(const h of d.hits){const dd=D[h.s];if(!dd||!dd.p||!h.p0)continue;if(h.r5==null&&lateOk(now-h.t,5)){h.r5=(dd.p/h.p0-1)*100*sg;ch=1}if(h.r15==null&&lateOk(now-h.t,15)){h.r15=(dd.p/h.p0-1)*100*sg;ch=1}}
   for(const s in d.act)if(now-d.act[s]>24*3600e3)delete d.act[s]}
  if(ch){dosSave();if(cfg.dosView)dosRender()}}
 function dosStat(d){const r=d.hits.filter(h=>h.r15!=null);if(!r.length)return {n:0};const avg=r.reduce((a,h)=>a+h.r15,0)/r.length;return {n:r.length,avg,win:r.filter(h=>h.r15>0).length/r.length*100}}
-function dosAlert(d,x){try{const st0=dosStat(d);ghOpen('dos',x.s,d.sd==='BUY'?1:-1,`Подписка: ${d.n} появился на монете`,st0.n>=3?Math.max(20,Math.min(95,st0.win)):55,{rid:x.id})}catch(e){erq(e)}const c=x.s.replace('USDT',''),t=`🕵 ${d.n} появился на ${c} · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьюч'} · ${RBT[d.ty][0]} $${fm(x.usd)}`;toast(t,x.s,12000,{src:'dos',dir:d.sd==='BUY'?1:-1});try{sfx(cfg.sRb||cfg.sUp)}catch(e){erq(e)}say(d.n+' на '+c);
- const st=dosStat(d);if(cfg.dosTg){const cc=tgCard(D[x.s]||{s:x.s,p:x.p},`🕵 <b>${hx(d.n)}</b> появился на <code>${hx(c)}</code>\n${RBT[d.ty][0]} ${d.sd==='BUY'?'покупает':'продаёт'} · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьючерсы'} · $${fm(x.usd)}`+(st.n?`\nИстория: ${st.n} появлений, через 15 мин в среднем ${st.avg>=0?'+':''}${st.avg.toFixed(2)}%, в плюс ${Math.round(st.win)}%`:''));tgSend(cc.text,0,cc.kb,'rb',{src:'dos',dir:d.sd==='BUY'?1:-1,s:x.s})}
+function dosAlert(d,x){try{const st0=dosStat(d);ghOpen('dos',x.s,d.sd==='BUY'?1:-1,`Подписка: ${d.n} появился на монете`,st0.n>=3?Math.max(20,Math.min(95,st0.win)):55,{rid:x.id})}catch(e){erq(e)}const c=x.s.replace('USDT',''),t=`🕵 ${c}: робот «${d.n}» появился здесь · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьюч'} · ${RBT[d.ty][0]} $${fm(x.usd)}`;toast(t,x.s,12000,{src:'dos',dir:d.sd==='BUY'?1:-1});try{sfx(cfg.sRb||cfg.sUp)}catch(e){erq(e)}say(d.n+' на '+c);
+ const st=dosStat(d);if(cfg.dosTg){const cc=tgCard(D[x.s]||{s:x.s,p:x.p},`🕵 <b>${hx(d.n)}</b> появился на <code>${hx(c)}</code>\n${RBT[d.ty][0]} ${d.sd==='BUY'?'покупает':'продаёт'} · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьючерсы'} · $${fm(x.usd)}`+(st.n?`\nИстория: ${nP(st.n,'появление','появления','появлений')}, через 15 мин в среднем ${st.avg>=0?'+':''}${st.avg.toFixed(2)}%, в плюс ${Math.round(st.win)}%`:''));tgSend(cc.text,0,cc.kb,'rb',{src:'dos',dir:d.sd==='BUY'?1:-1,s:x.s})}
  arch('rb',x.s,`Досье: ${d.n} — ${RBT[d.ty][0]} ${d.sd==='BUY'?'покупает':'продаёт'}`,d.sd==='BUY'?1:-1)}
 function dosShow(v){cfg.dosView=v;$('dosv').hidden=!v;if(v)dosRender(1);vSync()}
 let dosOpen='';
@@ -29,7 +31,7 @@ function dosRender(full){const V=$('dosv');if(!V||!cfg.dosView)return;const f=cf
   <div class="abf"><button class="chip ${cfg.dosCards!==false?'on':''}" data-doscards="1">${cfg.dosCards!==false?'▦ Карточки':'☰ Таблица'}</button><button class="chip ${cfg.dosTg?'on':''}" data-dostg="1">✈ Алерты подписок в Telegram</button><span class="mut" id="dosst" style="font-size:11.5px;margin-left:6px"></span></div></div><div class="abl"></div>`}
  const all=Object.entries(DOS),sub=DOSSUB();let L=all.map(([k,d])=>Object.assign({k,st:dosStat(d),now:Object.keys(d.act).filter(s=>now-d.act[s]<90000)},d));
  if(f==='act')L=L.filter(d=>d.now.length).sort((a,b)=>b.now.length-a.now.length||b.last-a.last);else if(f==='sub')L=L.filter(d=>sub.includes(d.k)).sort((a,b)=>b.last-a.last);else if(f==='best')L=L.filter(d=>d.st.n>=3).sort((a,b)=>b.st.avg-a.st.avg);else L.sort((a,b)=>b.last-a.last);
- const st=$('dosst');if(st)st.textContent=`в досье ${all.length} алгоритмов · сейчас работают ${all.filter(([k,d])=>Object.values(d.act).some(t=>now-t<90000)).length}`;
+ const st=$('dosst');if(st)st.textContent=`в досье ${nP(all.length,'алгоритм','алгоритма','алгоритмов')} · сейчас работают ${all.filter(([k,d])=>Object.values(d.act).some(t=>now-t<90000)).length}`;
  const B=V.querySelector('.abl');if(B.matches(':active'))return;
  if(!L.length){B.innerHTML=`<div class="emp">${f==='sub'?'Подписок пока нет — нажмите ★ у алгоритма.':f==='best'?'Пока мало данных: результат считается через 15 минут после появления робота.':'Пока никого. Досье заполняется, пока работает поиск роботов.'}</div>`;return}
  const ago=t=>{const m=(now-t)/6e4;return m<1?'сейчас':m<60?Math.round(m)+' мин':Math.round(m/60)+' ч'};

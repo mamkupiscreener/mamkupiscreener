@@ -64,7 +64,7 @@ const ABVIA={mexc:'https://contract.mexc.com/api/v1/contract/ticker',bgx:'https:
 async function abPoll(){if(abBusy)return;abBusy=1;const ex=(cfg.abEx||Object.keys(ABX)).filter(k=>ABX[k]);await Promise.all(ex.map(async k=>{if(ABVIA[k]&&ABD[k]&&!ABD[k].err&&Date.now()-ABD[k].t<(cfg.abView?19e3:44e3)&&jxVia(ABVIA[k]))return;try{const nm=await abFetch(k),om=ABD[k]&&ABD[k].m,nw=Date.now();if(om)nm.forEach((e,s)=>{const o=om.get(s);if(o&&o.lt&&nw-o.lt<5000){e.b=o.b;e.a=o.a;e.lt=o.lt}});ABD[k]={m:nm,t:nw,err:''}}catch(e){ABD[k]=Object.assign(ABD[k]||{m:new Map(),t:0},{err:e.message})}}));abBusy=0;abLast=Date.now();abCalc();
  // глубина для верхних связок, которые сейчас видны
  // …и для тех, по которым может прийти алерт или войти призрак: без проверки по стаканам связка — это только разница последних котировок
- const vis=new Set(abList().slice(0,cfg.abView?12:6)),ok5=o=>!o.fund&&o.vol>=5e6;if(cfg.abAlP>0)AB.filter(abAlFit).slice(0,6).forEach(o=>vis.add(o));if(typeof ghArbOn==='function'&&ghArbOn())AB.filter(o=>ok5(o)&&o.net>=(cfg.ghArbMin??.3)&&ghArbSane(o,Date.now())).slice(0,6).forEach(o=>vis.add(o));abLiveSync();for(const o of vis){if(o.fund)continue;const L=ABL[o.s+'|'+o.bu.k+'|'+o.se.k];if(!L||!L.dt||Date.now()-L.dt>15000)await abDeep(o)}abAlerts();if(cfg.abView)abRender()}
+ const vis=new Set(abList().slice(0,cfg.abView?12:6)),ok5=o=>!o.fund&&o.vol>=5e6;if(cfg.abAlP>0)abAlL().filter(abAlFit).slice(0,6).forEach(o=>vis.add(o));if(typeof ghArbOn==='function'&&ghArbOn())ABA.filter(o=>ok5(o)&&o.net>=(cfg.ghArbMin??.3)&&ghArbSane(o,Date.now())).slice(0,6).forEach(o=>vis.add(o));abLiveSync();for(const o of vis){if(o.fund)continue;const L=ABL[o.s+'|'+o.bu.k+'|'+o.se.k];if(!L||!L.dt||Date.now()-L.dt>15000)await abDeep(o)}abAlerts();if(cfg.abView)abRender()}
 // ---- живые цены bid/ask по WebSocket для верхних связок
 const ABWS={};let abRT=0;
 function abQ(k,raw,b,a){const D0=ABD[k];if(!D0)return;const e=D0.m.get(abKey(k,raw));if(!e||!(b>0)||!(a>0))return;const mu=e.mu||1;e.b=abMu(b,mu);e.a=abMu(a,mu);e.lt=Date.now();if(!abRT)abRT=setTimeout(()=>{abRT=0;abCalc();if(cfg.abView)abRender()},700)}
@@ -85,21 +85,27 @@ function abLiveEx(k,S){const lc=S.map(s=>s.toLowerCase()),T=()=>Math.floor(Date.
  if(k==='mexc')return abWsOpen(k,'wss://contract.mexc.com/edge',S,m=>{if(m.channel==='push.ticker'&&m.data)abQ(k,m.data.symbol,+m.data.bid1,+m.data.ask1)},w=>S.forEach(s=>w.send(JSON.stringify({method:'sub.ticker',param:{symbol:s}}))),'{"method":"ping"}');
  if(k==='bgx')return abWsOpen(k,'wss://open-api-swap.bingx.com/swap-market',S,m=>{if(m.dataType&&m.data){const d=m.data;abQ(k,m.dataType.split('@')[0],+(d.b||d.bidPrice),+(d.a||d.askPrice))}},w=>S.forEach((s,i)=>w.send(JSON.stringify({id:'ab'+i,reqType:'sub',dataType:s+'@bookTicker'}))));
  if(k==='hl')return abWsOpen(k,'wss://api.hyperliquid.xyz/ws',S,m=>{if(m.channel==='bbo'&&m.data&&m.data.bbo){const b=m.data.bbo;if(b[0]&&b[1])abQ(k,m.data.coin,+b[0].px,+b[1].px)}},w=>S.forEach(s=>w.send(JSON.stringify({method:'subscribe',subscription:{type:'bbo',coin:s}}))),'{"method":"ping"}')}
-let AB=[];
-function abCalc(){const ex=(cfg.abEx||Object.keys(ABX)).filter(k=>ABD[k]&&ABD[k].m.size&&Date.now()-ABD[k].t<60000),syms=new Set();ex.forEach(k=>ABD[k].m.forEach((_,s)=>syms.add(s)));const out=[],now=Date.now(),seen=new Set();
- const md=cfg.abMode||'all';if(md==='fund')return abCalcFund(ex,syms);
- syms.forEach(s=>{let L=ex.map(k=>({k,x:ABD[k].m.get(s)})).filter(o=>o.x);if(md==='ss')L=L.filter(o=>abSp(o.k));if(L.length<2)return;const LF=md==='ss'?L:L.filter(o=>!abSp(o.k));if(!LF.length)return;let bu=L[0],se=LF[0];L.forEach(o=>{if(o.x.a<bu.x.a)bu=o});LF.forEach(o=>{if(o.x.b>se.x.b)se=o});if(bu.k===se.k)return;
-  const sp=(se.x.b/bu.x.a-1)*100;if(!(sp>0)||sp>30)return;const fee=md==='ss'?abFeeOf(bu.k,se.k)/2:abFeeOf(bu.k,se.k),net=sp-fee,key=s+'|'+bu.k+'|'+se.k;seen.add(key);
+// AB — связки выбранной вкладки, ABA — «Все связки»: по ним алерты и призрак, какая бы вкладка ни была открыта
+let AB=[],ABA=[];
+function abCalc(){const md=cfg.abMode||'all',now=Date.now();ABA=abPairs('all');if(md==='all')AB=ABA;else if(md!=='fund')AB=abPairs(md);
+ const seen=new Set(ABA.concat(md==='all'||md==='fund'?[]:AB).map(o=>o.key));for(const k in ABL)if(!seen.has(k)&&now-(ABL[k].last||0)>20000)delete ABL[k];
+ if(md==='fund')abCalcFund(...abSyms())}
+function abSyms(){const ex=(cfg.abEx||Object.keys(ABX)).filter(k=>ABD[k]&&ABD[k].m.size&&Date.now()-ABD[k].t<60000),syms=new Set();ex.forEach(k=>ABD[k].m.forEach((_,s)=>syms.add(s)));return [ex,syms]}
+// где покупать: «спот → фьючерс» — только на споте, «фьючерс ⇄ фьючерс» — только на фьючерсах. Раньше брали самую дешёвую биржу вообще, и связки, где дешевле всех оказался другой рынок, из этих вкладок пропадали
+function abPairs(md){const [ex,syms]=abSyms(),out=[],now=Date.now();
+ syms.forEach(s=>{let L=ex.map(k=>({k,x:ABD[k].m.get(s)})).filter(o=>o.x);if(md==='ss')L=L.filter(o=>abSp(o.k));if(L.length<2)return;const LF=md==='ss'?L:L.filter(o=>!abSp(o.k));if(!LF.length)return;const LB=md==='ff'?LF:md==='sf'?L.filter(o=>abSp(o.k)):L;if(!LB.length)return;let bu=LB[0],se=LF[0];LB.forEach(o=>{if(o.x.a<bu.x.a)bu=o});LF.forEach(o=>{if(o.x.b>se.x.b)se=o});if(bu.k===se.k)return;
+  const sp=(se.x.b/bu.x.a-1)*100;if(!(sp>0)||sp>30)return;const fee=md==='ss'?abFeeOf(bu.k,se.k)/2:abFeeOf(bu.k,se.k),net=sp-fee,key=s+'|'+bu.k+'|'+se.k;
   const st=ABL[key]||(ABL[key]={t0:now});if(!st.t0)st.t0=now;st.last=now;st.mx=Math.max(st.mx||0,sp);
   const d=D[s],vol=d?d.vol:Math.max(...L.map(o=>o.x.v||0));const fd=(se.x.fr!=null&&bu.x.fr!=null&&!abSp(bu.k))?fr8(se.x)-fr8(bu.x):(se.x.fr!=null&&abSp(bu.k)?fr8(se.x):null);
   out.push({s,sp,net,fee,bu,se,L,vol,fd,key,age:now-st.t0,wd:[abWs(bu.k,s),abWs(se.k,s)]})});
- for(const k in ABL)if(!seen.has(k)&&now-(ABL[k].last||0)>20000)delete ABL[k];
- AB=out.sort((a,b)=>b.net-a.net);}
+ return out.sort((a,b)=>b.net-a.net)}
 // сколько $ реально проходит по стаканам прямо сейчас (null — ещё не проверили)
 const abReal=o=>{const L=ABL[o.key];return L&&L.dp&&Date.now()-L.dt<6e4?L.dp.usd:null};
+// «спот ⇄ спот» — только эта вкладка и считает перевод монеты; в остальных алерты идут по всем связкам
+const abAlL=()=>cfg.abMode==='ss'?AB:ABA;
 const abAlFit=o=>!o.fund&&o.net>=cfg.abAlP&&o.vol>=(cfg.abVol||5)*1e6&&o.age>=(cfg.abAge||0)*1000;
 // оповещаем только о связках, проверенных по стаканам: раньше алерт приходил и там, где по этим ценам нет ни одной заявки
-function abAlerts(){const now=Date.now();if(!(cfg.abAlP>0)||cfg.abMode==='fund')return;{AB.forEach(o=>{const L=ABL[o.key],dp=L&&L.dp;if(abAlFit(o)&&abReal(o)>=Math.max(100,cfg.abLiq||0)&&!(abAlT[o.s]>now-15*6e4)){abAlT[o.s]=now;const c=o.s.replace('USDT',''),t=`⇄ Арбитраж ${c} ${o.net.toFixed(2)}% чистыми: купить ${abTx(o.bu.k)} → продать ${abTx(o.se.k)}`+(dp?` · объём $${fm(dp.usd)}`:'');
+function abAlerts(){const now=Date.now();if(!(cfg.abAlP>0))return;{abAlL().forEach(o=>{const L=ABL[o.key],dp=L&&L.dp;if(abAlFit(o)&&abReal(o)>=Math.max(100,cfg.abLiq||0)&&!(abAlT[o.s]>now-15*6e4)){abAlT[o.s]=now;const c=o.s.replace('USDT',''),t=`⇄ Арбитраж ${c} ${o.net.toFixed(2)}% чистыми: купить ${abTx(o.bu.k)} → продать ${abTx(o.se.k)}`+(dp?` · объём $${fm(dp.usd)}`:'');
    toast(t,o.s,15000);try{sfx(cfg.sAl)}catch(e){erq(e)}arch('arb',o.s,t);if(cfg.abTg)tgSend(`⇄ <b>Арбитраж</b> <code>${hx(c)}</code>\nСпред <b>${o.sp.toFixed(2)}%</b> · чистыми <b>${o.net.toFixed(2)}%</b>\nКупить: ${abTx(o.bu.k)} ${abPx(o.bu.x,o.bu.x.a)}\nПродать: ${abTx(o.se.k)} ${abPx(o.se.x,o.se.x.b)}`+(dp?`\nМожно провести: $${fm(dp.usd)}`:'')+(o.fd!=null?`\nФандинг в пользу связки: ${o.fd.toFixed(3)}%`:''),0,null,'arb')}})}}
 function abCalcFund(ex,syms){const out=[],now=Date.now(),useSpot=cfg.abFundSpot!==false;
  syms.forEach(s=>{const L=ex.map(k=>({k,x:ABD[k].m.get(s)})).filter(o=>o.x&&(abSp(o.k)?useSpot:o.x.fr!=null));const LF=L.filter(o=>!abSp(o.k));if(LF.length<1||L.length<2)return;

@@ -23,8 +23,8 @@ function ghSt(L){const w=L.filter(x=>x.r>0),gw=w.reduce((a,x)=>a+x.r,0),gl=-L.fi
 // 1) фильтр: сигнал стабильно в минусе — не брать (отдельно по сессиям: Азия / Европа / США / ночь)
 function ghBlock(src,dir,t){if(cfg.ghLearn===false||!ghSmart())return {block:false};t=t||Date.now();const from=t-30*864e5,L=GH.hist.filter(x=>x.t1>=from&&x.src===src&&x.dir===dir),ss=ghSess(t),L2=L.filter(x=>ghSess(x.t)===ss);
  const a=ghSt(L),b=ghSt(L2),nm=GHAN(src,dir);
- if(b.n>=12&&b.pf<.8&&b.avg<0)return {block:true,key:src+dir+ss,txt:`«${nm}» в сессию «${ss}» сливает: ${b.n} сделок, профит-фактор ${b.pf.toFixed(2)}, в среднем ${b.avg.toFixed(2)}%`};
- if(a.n>=15&&a.pf<.75&&a.avg<0)return {block:true,key:src+dir,txt:`«${nm}» сливает: ${a.n} сделок за 30 дней, профит-фактор ${a.pf.toFixed(2)}, в среднем ${a.avg.toFixed(2)}%`};
+ if(b.n>=12&&b.pf<.8&&b.avg<0)return {block:true,key:src+dir+ss,txt:`«${nm}» в сессию «${ss}» сливает: ${nP(b.n,'сделка','сделки','сделок')}, профит-фактор ${b.pf.toFixed(2)}, в среднем ${b.avg.toFixed(2)}%`};
+ if(a.n>=15&&a.pf<.75&&a.avg<0)return {block:true,key:src+dir,txt:`«${nm}» сливает: ${nP(a.n,'сделка','сделки','сделок')} за 30 дней, профит-фактор ${a.pf.toFixed(2)}, в среднем ${a.avg.toFixed(2)}%`};
  return {block:false}}
 // 2) подбор стопа и тейка: по каждой прошлой сделке знаем, куда цена ходила максимум «за» (pk) и «против» (mn) —
 // прогоняем сетку вариантов и берём лучший, если он заметно лучше текущего. Если цена задела и стоп, и тейк — считаем, что сначала стоп (осторожно)
@@ -43,7 +43,7 @@ function ghLearnHTML(){if(cfg.ghLearn===false)return '<div class="ghnote">🎓 �
 function ghAdapt(src,dir,s){if(cfg.ghAdapt===false||!ghSmart())return {k:1,txt:''};const from=Date.now()-30*864e5,L=GH.hist.filter(x=>x.t1>=from&&x.src===src&&x.dir===dir).slice(0,60);
  let k=1,txt='';if(L.length>=5){const w=L.filter(x=>x.r>0),gw=w.reduce((a,x)=>a+x.r,0),gl=-L.filter(x=>x.r<=0).reduce((a,x)=>a+x.r,0),pf=gl?gw/gl:9,avg=(gw-gl)/L.length,wr=w.length/L.length*100,sure=Math.min(1,L.length/15);
   const t=pf>=2&&avg>0?1.6:pf>=1.4&&avg>0?1.35:pf>=1.1?1.15:pf>=.9?1:pf>=.6?.7:.45;k=1+(t-1)*sure;
-  txt=`Статистика «${GHAN(src,dir)}» за 30 дней: ${L.length} сделок, в плюс ${Math.round(wr)}%, профит-фактор ${pf>=9?'∞':pf.toFixed(2)}, в среднем ${avg>=0?'+':''}${avg.toFixed(2)}% → объём ×${k.toFixed(2)}`}
+  txt=`Статистика «${GHAN(src,dir)}» за 30 дней: ${nP(L.length,'сделка','сделки','сделок')}, в плюс ${Math.round(wr)}%, профит-фактор ${pf>=9?'∞':pf.toFixed(2)}, в среднем ${avg>=0?'+':''}${avg.toFixed(2)}% → объём ×${k.toFixed(2)}`}
  else txt=`По «${GHAN(src,dir)}» пока мало сделок (${L.length} из 5) — объём по статистике не меняю`;
  const C=GH.hist.filter(x=>x.s===s).slice(0,3);if(C.length===3&&C.every(x=>x.r<=0)&&Date.now()-C[0].t1<6*36e5){k*=.6;txt+=`; на ${s.replace('USDT','')} 3 убытка подряд → ещё ×0.6`}
  return {k:Math.max(.3,Math.min(1.8,k)),txt}}

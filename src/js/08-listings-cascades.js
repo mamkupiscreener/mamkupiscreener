@@ -97,7 +97,7 @@ function render(){const a=rows();vis=a.map(d=>d.s);
  const ncol=cfg.cols.length+1,spH=(e,hh)=>{const td=e.firstChild,dv=td.firstChild;if(td.colSpan!==ncol)td.colSpan=ncol;const v=hh+'px';if(dv.style.height!==v)dv.style.height=v;e.hidden=!hh};spH(SPT,i0*rh);spH(SPB,(n-i1)*rh);
  const o=i0+'|'+i1+'|'+vis.slice(i0,i1).join();if(o!==ord){ord=o;const TB=$('tb'),K=TB.children,W=[SPT,...trs,SPB];for(let i=0;i<W.length;i++){const c=K[i];if(c!==W[i])TB.insertBefore(W[i],c||null)}while(K.length>W.length)TB.lastChild.remove()}
  if(LL&&!LL._rh&&trs[1]&&trs[1].offsetHeight)LL._rh=trs[1].offsetHeight;
- fit();$('st').textContent=(window.bnBan&&bnBan()?'⚠ Binance ограничил запросы — данные с Bybit · ':'Binance Futures · ')+`${a.length} монет`+(oiErr?' · ОИ: '+oiErr:'')}
+ fit();$('st').textContent=(window.bnBan&&bnBan()?'⚠ Binance ограничил запросы — данные с Bybit · ':'Binance Futures · ')+`${nP(a.length,'монета','монеты','монет')}`+(oiErr?' · ОИ: '+oiErr:'')}
 function hdr(){const d=D[sel];if(!d)return;$('px').textContent=d.p.toFixed(dp(d.p));
  $('hb').innerHTML=cfg.hb.map(k=>{const r=HB[k](d);return r?`<span class="bd ${r[1]||''}" title="${HBT[k]||''}">${r[0]}</span>`:''}).join('')}
 const HBT={ch:'Изменение цены за 24 часа',natr:'NATR — средний размах 5-минутной свечи за последние 14 свечей, в % от цены. Чем больше, тем сильнее монета ходит',vol:'Объём торгов за 24 часа в долларах',fr:'Фандинг: ставка и время до следующего начисления. Плюс — лонги платят шортам, минус — шорты платят лонгам'};

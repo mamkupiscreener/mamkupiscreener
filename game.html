@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-065TO7awFppOvs66XYqCK/639NnZ/iGOb5usr4OXDK0=' 'sha256-Q7thA56ZYFhMj3f7KfmzAy2VhD/KYc2+KX6q50yKvm0=' ; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net data:; img-src 'self' https: data: blob:; media-src 'self' data: blob:; connect-src https:"><title>Последняя свеча — mamkupiscreener</title>
+<html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-29ein/nzLWGRTQAygjxbMzB8KY0CpGLHYw7JMKveeos=' 'sha256-Q7thA56ZYFhMj3f7KfmzAy2VhD/KYc2+KX6q50yKvm0=' ; style-src 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net data:; img-src 'self' https: data: blob:; media-src 'self' data: blob:; connect-src https:"><title>Последняя свеча — mamkupiscreener</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/700.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/800.css">
@@ -189,7 +189,7 @@ const cv=document.getElementById('c'),g=cv.getContext('2d');g.imageSmoothingEnab
 function fit(){const m=Math.min(innerWidth/640,innerHeight/480),k=m>=1?Math.max(1,m):m;   /* на телефоне экран уже 640 — раньше масштаб не опускался ниже 1 и игру обрезало справа */
  cv.style.width=640*k+'px';cv.style.height=480*k+'px'}addEventListener('resize',fit);fit();
 const F=(sz,w=800)=>`${w} ${sz}px "JetBrains Mono", ui-monospace, monospace`;
-let CFG={};try{CFG=JSON.parse(localStorage.getItem('cfg')||'{}')}catch(e){}
+let CFG={};try{CFG=JSON.parse(localStorage.getItem('cfg')||'{}')||{}}catch(e){}
 const AUTH=CFG.auth||null;let GF=Array.isArray(CFG.gf)?CFG.gf.slice():[];
 function saveGF(){try{const c=JSON.parse(localStorage.getItem('cfg')||'{}');c.gf=GF;localStorage.setItem('cfg',JSON.stringify(c))}catch(e){}try{parent.postMessage({mk:'gf',gf:GF},'*')}catch(e){}}
 async function api(path,body){const r=await fetch(WORKER_URL+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({auth:AUTH},body))});return r.json()}
@@ -279,7 +279,7 @@ function exitGame(){MUS.stop();try{parent.postMessage({mk:'close'},'*')}catch(e)
 
 // ===== состояние игры
 let lives=0,dSel=0,revBusy=false,ST='title',sel=1,lv=1,wave=0,sim=null,rec=[],acc=0,tState=0,seed=0,sig='',srvT=0,online=false,practice=false,bossHP=1,shake=0,flash=0,txt='',txtFull='',txtI=0,deadAt=0,best={},vq=[],vErr='',vBusy=false,winRes=null,frags=[],slashT=0;
-try{best=JSON.parse(localStorage.getItem('gbest')||'{}')}catch(e){}
+try{best=JSON.parse(localStorage.getItem('gbest')||'{}');if(!best||typeof best!=='object')best={}}catch(e){}
 const unlocked=n=>n===1||GF.includes(LV[n-1].frame);
 function say(s){txtFull=s;txtI=0;txt=''}
 function press(k){ac();const go=k==='Space'||k==='Enter'||k==='KeyZ';
