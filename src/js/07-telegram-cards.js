@@ -115,7 +115,7 @@ async function tgFind(){if(!tgTok())return toast('Сначала вставьт�
  if(!m)return toast('Напишите боту любое сообщение в Telegram и нажмите ещё раз');cfg.tgC=String(m.id);cfg.tgOn=true;save();cfgUI();toast('Chat id найден: '+m.id)}catch(e){toast('Не удалось связаться с Telegram: '+e.message)}}
 let ttFail=0,ttWarn=0;
 function tigerSend(s,combo){if(!cfg.tt)return toast('Включите связь с TigerTrade: настройки → Терминал');pfInc('term');
- const L=[{type:'setLinkSymbol',e:cfg.te,m:'FUTURES',symbol:s,linkGroup:String(cfg.tgr)}];if(combo??cfg.tCombo)(cfg.tCL||[]).forEach(x=>{if(x.on&&x.e&&x.g)L.push({type:'setLinkSymbol',e:x.e,m:x.m||'FUTURES',symbol:x.m==='SPOT'?s.replace(/^1000/,''):s,linkGroup:String(x.g)})});const m=L.map(x=>JSON.stringify(x));
+ const L=[{type:'setLinkSymbol',e:cfg.te,m:'FUTURES',symbol:s,linkGroup:String(cfg.tgr)}];if(combo??cfg.tCombo)(cfg.tCL||[]).forEach(x=>{if(x.on&&x.e&&x.g)L.push({type:'setLinkSymbol',e:x.e,m:x.m||'FUTURES',symbol:x.m==='SPOT'?kx(s).b+'USDT':s,linkGroup:String(x.g)})});const m=L.map(x=>JSON.stringify(x));
  if(tws&&tws.readyState===1){try{m.forEach(x=>tws.send(x))}catch(e){erq(e)}return}if(tws&&tws.readyState===0){tws.last=m;return}
  if(Date.now()-ttFail<30000)return;
  try{tws=new WebSocket('ws://127.0.0.1:'+cfg.tp)}catch(e){return toast('TigerTrade: '+e.message)}
@@ -148,22 +148,34 @@ function marks(){if(!cs)return;const out=[];
  try{ghMarks(out)}catch(e){erq(e)}
  try{cs.setMarkers(out.sort((x,y)=>x.time-y.time))}catch(e){erq(e)}}
 async function sgn(q){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(cfg.bs),{name:'HMAC',hash:'SHA-256'},false,['sign']),s=await crypto.subtle.sign('HMAC',k,e.encode(q));return [...new Uint8Array(s)].map(b=>b.toString(16).padStart(2,'0')).join('')}
-async function priv(path,params){if(srvOff==null){try{const t=await j(F+'/fapi/v1/time');srvOff=t.serverTime-Date.now()}catch(e){srvOff=0}}
+async function priv(path,params,again){if(srvOff==null){try{const t=await j(F+'/fapi/v1/time');srvOff=t.serverTime-Date.now()}catch(e){srvOff=0}}
  const q=new URLSearchParams({...params,recvWindow:10000,timestamp:Date.now()+srvOff}).toString();let r;
  try{r=await fetch(`${F}${path}?${q}&signature=${await sgn(q)}`,{headers:{'X-MBX-APIKEY':cfg.bk}})}catch(e){throw new Error('браузер не пустил запрос к Binance ('+e.message+')')}
- const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||('HTTP '+r.status));return d}
-function groupTr(fl){fl=fl.slice().sort((a,b)=>a.time-b.time||a.id-b.id);const out=[];let pos=0,cur=null;
+ const d=await r.json().catch(()=>({}));if(!r.ok){if(d.code===-1021&&!again){srvOff=null;return priv(path,params,1)}throw new Error(d.msg||('HTTP '+r.status))}return d}   // −1021: часы компьютера ушли (сон, перевод времени) — сверяемся заново
+// исполнения → сделки. В режиме хеджа лонг и шорт живут отдельно, поэтому считаем каждую сторону сама по себе
+function groupTr(fl){const G={};fl.forEach(f=>{const k=f.positionSide||'BOTH';(G[k]||(G[k]=[])).push(f)});return Object.values(G).flatMap(groupTr1).sort((a,b)=>a.start-b.start)}
+function groupTr1(fl){fl=fl.slice().sort((a,b)=>a.time-b.time||a.id-b.id);const out=[];let pos=0,cur=null;
+ const fee=f=>{const c=+f.commission||0;return /^(USDT|USDC|FDUSD|BUSD)$/.test(f.commissionAsset)?c:f.commissionAsset==='BNB'&&D.BNBUSDT?c*D.BNBUSDT.p:0};   // комиссию в BNB переводим в доллары по текущей цене
  const fin=T=>{const L=T.side==='L',en=T.fills.filter(f=>(f.side==='BUY')===L),ex=T.fills.filter(f=>(f.side==='BUY')!==L),s=(a,k)=>a.reduce((z,f)=>z+ +f[k],0),av=a=>s(a,'quoteQty')/(s(a,'qty')||1);
-  T.qIn=s(en,'qty');T.usdIn=s(en,'quoteQty');T.avgIn=av(en);T.avgOut=ex.length?av(ex):null;T.nIn=en.length;T.nOut=ex.length;T.pnl=s(T.fills,'realizedPnl');T.fee=T.fills.reduce((z,f)=>z+(f.commissionAsset==='USDT'||f.commissionAsset==='USDC'?+f.commission:0),0);T.net=T.pnl-T.fee;
+  T.qIn=s(en,'qty');T.usdIn=s(en,'quoteQty');T.avgIn=av(en);T.avgOut=ex.length?av(ex):null;T.nIn=en.length;T.nOut=ex.length;T.pnl=s(T.fills,'realizedPnl');T.fee=T.fills.reduce((z,f)=>z+fee(f),0);T.net=T.pnl-T.fee;
   T.pct=T.avgOut?(T.avgOut/T.avgIn-1)*100*(L?1:-1):null;T.start=T.fills[0].time;T.last=T.fills[T.fills.length-1].time;return T};
- for(const f of fl){const q=+f.qty*(f.side==='BUY'?1:-1);if(!cur)cur={side:q>0?'L':'S',fills:[],open:true};
-  const before=pos;pos=Math.round((pos+q)*1e9)/1e9;cur.fills.push(f);
-  if(pos===0||(before!==0&&Math.sign(pos)!==Math.sign(before))){cur.open=false;out.push(fin(cur));cur=null;if(pos!==0){cur={side:pos>0?'L':'S',fills:[],open:true}}}}
- if(cur&&cur.fills.length)out.push(fin(cur));return out}
-async function loadTr(s,quiet){if(!cfg.trOn||!cfg.bk||!cfg.bs||trBusy)return;trBusy=1;try{const end=Date.now(),days=Math.min(cfg.trDays,30);let all=[];
-  for(let st=end-days*864e5;st<end;st+=7*864e5){const fl=await priv('/fapi/v1/userTrades',{symbol:s,startTime:Math.floor(st),endTime:Math.floor(Math.min(st+7*864e5-1,end)),limit:1000});all=all.concat(fl)}
-  MT[s]=groupTr(all);trErr='';if(s===sel)marks();if(!quiet)toast(s.replace('USDT','')+': сделок за '+days+' дн. — '+MT[s].length)}
- catch(e){trErr=e.message;if(!quiet)toast('Мои сделки: '+e.message)}trBusy=0}
+ for(const f of fl){const q=+f.qty*(f.side==='BUY'?1:-1);
+  // закрытие позиции, открытой раньше выбранного срока: входа мы не видели — это не новая сделка в другую сторону
+  if(!cur&&(+f.realizedPnl||f.positionSide==='LONG'&&q<0||f.positionSide==='SHORT'&&q>0))continue;
+  if(!cur)cur={side:q>0?'L':'S',fills:[],open:true};const before=pos;pos=Math.round((pos+q)*1e9)/1e9;
+  if(before!==0&&pos!==0&&Math.sign(pos)!==Math.sign(before)){const k=Math.abs(before/q),cut=(m,qty,pn)=>Object.assign({},f,{qty,quoteQty:+f.quoteQty*m,commission:+f.commission*m,realizedPnl:pn});   // переворот одной заявкой: часть закрыла старую сделку, остаток открыл новую
+   cur.fills.push(cut(k,Math.abs(before),f.realizedPnl));cur.open=false;out.push(fin(cur));cur={side:pos>0?'L':'S',fills:[cut(1-k,Math.abs(pos),0)],open:true};continue}
+  cur.fills.push(f);if(pos===0){cur.open=false;out.push(fin(cur));cur=null}}
+ if(cur)out.push(fin(cur));return out}
+const MTF={};let trNext='';
+async function loadTr(s,quiet){if(!cfg.trOn||!cfg.bk||!cfg.bs)return;if(trBusy){trNext=s;return}trBusy=1;try{const end=Date.now(),days=Math.min(cfg.trDays,30),from=end-days*864e5,key=days+cfg.bk,O=MTF[s],o=O&&O.key===key?O:{key,m:new Map(),t:0};
+  // первый раз — весь срок по неделям, дальше только новое; 1000 исполнений — предел одного ответа, остаток той же недели добираем
+  for(let st=o.t?Math.max(from,o.t-3e5):from;st<end;){const to=Math.min(st+7*864e5-1,end),fl=await priv('/fapi/v1/userTrades',{symbol:s,startTime:Math.floor(st),endTime:Math.floor(to),limit:1000});fl.forEach(f=>o.m.set(f.id,f));
+   if(fl.length>=1000){const l=Math.max(...fl.map(f=>+f.time));st=l>st?l:l+1}else st=to+1}
+  o.t=end;MTF[s]=o;const was=MT[s]&&MT[s].n,L=groupTr([...o.m.values()].filter(f=>f.time>=from));L.n=o.m.size;MT[s]=L;trErr='';if(s===sel&&was!==L.n)marks();if(!quiet)toast(s.replace('USDT','')+': сделок за '+days+' дн. — '+L.length)}
+ catch(e){trErr=e.message;if(!quiet)toast('Мои сделки: '+e.message)}trBusy=0;if(trNext){const n=trNext;trNext='';if(n===sel&&!MT[n])loadTr(n,1)}}
+// новые сделки сами появляются на графике: раньше для этого нужно было перезагрузить страницу
+setInterval(()=>{if(cfg.trOn&&!document.hidden&&sel&&MT[sel])loadTr(sel,1)},60000);
 const dur=ms=>{const s=Math.round(ms/1000);return s<60?s+'с':s<3600?Math.floor(s/60)+'м '+(s%60)+'с':Math.floor(s/3600)+'ч '+Math.floor(s%3600/60)+'м'},usd=v=>(v<0?'-':'')+'$'+Math.abs(v).toFixed(Math.abs(v)<100?2:0);
 function mkTip(p){if(!p||!p.time)return '';const t0=p.time,pr=dp(D[sel]?D[sel].p:1),row=(a,b,c)=>`<div><span>${a}</span><b${c?` class="${c}"`:''}>${b}</b></div>`,tm=t=>new Date(t).toTimeString().slice(0,8);let out='';
  if(cfg.rbMk&&cfg.rbOn&&typeof RB!=='undefined'){RB.forEach(x=>{if(x.s!==sel||!x.tr)return;const hits=x.tr.filter(e=>bk(e.t)===t0);if(!hits.length)return;const u=hits.reduce((a,e)=>a+e.u,0);

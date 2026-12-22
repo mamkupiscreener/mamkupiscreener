@@ -21,11 +21,11 @@ function whyText(x,m,pf){const up=x.dir>0,R=[],tp=(x.tape||[]).filter(q=>q[1]&&q
 function whyWalls(d,L){const n=Date.now(),W=d.wl||(d.wl={});for(const x of L){const k=x.side+':'+x.p,o=W[k];W[k]={side:x.side,p:x.p,usd:Math.max(x.usd,o?o.usd:0),t:n}}for(const k in W)if(n-W[k].t>6e5)delete W[k]}
 var WLQ={};
 function whyLiq(s,side,usd,t){if(!(usd>0))return;const a=WLQ[s]||(WLQ[s]=[]),n=Date.now();a.push([t||n,side,usd]);while(a.length&&(a[0][0]<n-96e4||a.length>600))a.shift()}
-async function whyTapes(s,t0,tm){const lim=p=>Promise.race([p.catch(()=>null),new Promise(r=>setTimeout(r,2200,null))]),b=s.replace(/USDT$/,''),alt=b.replace(/^1000/,''),
+async function whyTapes(s,t0,tm){const lim=p=>Promise.race([p.catch(()=>null),new Promise(r=>setTimeout(r,2200,null))]),NN=kxN(s),
  bin=async()=>{let R=[],q=`&startTime=${tm}`;for(let i=0;i<3;i++){const a=await j(`${F}/fapi/v1/aggTrades?symbol=${s}${q}&limit=1000`);if(!Array.isArray(a)||!a.length)break;R=R.concat(a.map(x=>({t:x.T,d:x.m?-1:1,p:+x.p,u:+x.p*+x.q})));if(a.length<1000||a[a.length-1].T>tm+9e4)break;q=`&fromId=${a[a.length-1].a+1}`}return R},
  byb=async()=>{const r=await jx(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${byN(s)}&limit=1000`);return ((r.result&&r.result.list)||[]).map(x=>({t:+x.time,d:x.side==='Buy'?1:-1,p:+x.price,u:+x.price*+x.size}))},
- okx=async()=>{await psCt('okx');const c=[b,alt].map(x=>x+'-USDT-SWAP').find(x=>okCt[x]);if(!c)return null;const r=await jx(`https://www.okx.com/api/v5/market/trades?instId=${c}&limit=500`);return (r.data||[]).map(x=>({t:+x.ts,d:x.side==='buy'?1:-1,p:+x.px,u:+x.px*+x.sz*okCt[c]}))},
- gat=async()=>{await psCt('gat');const c=[b,alt].map(x=>x+'_USDT').find(x=>gtCt[x]);if(!c)return null;const r=await jx(`https://api.gateio.ws/api/v4/futures/usdt/trades?contract=${c}&limit=1000`);return (Array.isArray(r)?r:[]).map(x=>({t:Math.round(+x.create_time_ms*1e3)||+x.create_time*1e3,d:+x.size>0?1:-1,p:+x.price,u:Math.abs(+x.size)*+x.price*gtCt[c]}))},
+ okx=async()=>{await psCt('okx');const c=NN.map(x=>x+'-USDT-SWAP').find(x=>okCt[x]);if(!c)return null;const r=await jx(`https://www.okx.com/api/v5/market/trades?instId=${c}&limit=500`);return (r.data||[]).map(x=>({t:+x.ts,d:x.side==='buy'?1:-1,p:+x.px,u:+x.px*+x.sz*okCt[c]}))},
+ gat=async()=>{await psCt('gat');const c=NN.map(x=>x+'_USDT').find(x=>gtCt[x]);if(!c)return null;const r=await jx(`https://api.gateio.ws/api/v4/futures/usdt/trades?contract=${c}&limit=1000`);return (Array.isArray(r)?r:[]).map(x=>({t:Math.round(+x.create_time_ms*1e3)||+x.create_time*1e3,d:+x.size>0?1:-1,p:+x.price,u:Math.abs(+x.size)*+x.price*gtCt[c]}))},
  E=[['bin',bin],['byb',byb],['okx',okx],['gat',gat]];
  return (await Promise.all(E.map(async([k,f])=>{const T=await lim(f());return [k,T?T.filter(x=>x.t>=t0):[]]}))).filter(x=>x[1].length)}
 // K — минутки монеты (как их отдаёт биржа), W — окно импульса в минутах

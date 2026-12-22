@@ -5,7 +5,9 @@ let ocDirty=0;const ocSave=()=>{try{OC.ev=OC.ev.slice(0,400);OC.dexEv=OC.dexEv.s
  const ks=Object.keys(OC.cseen);if(ks.length>6000){const keep=ks.sort((a,b)=>OC.cseen[b]-OC.cseen[a]).slice(0,4000),n={};keep.forEach(k=>n[k]=OC.cseen[k]);OC.cseen=n}
  const ws=Object.keys(OC.sm);if(ws.length>4000){ws.sort((a,b)=>(OC.sm[b].sc*10+OC.sm[b].tot)-(OC.sm[a].sc*10+OC.sm[a].tot)).slice(3000).forEach(k=>delete OC.sm[k])}
  localStorage.setItem('onch',JSON.stringify(OC))}catch(e){erq(e)}};setInterval(()=>{if(ocDirty){ocDirty=0;ocSave()}},8000);
-const ocOn=()=>cfg.ocOff!==true,ocFut=c=>{const b=c.replace(/^k(?=[A-Z])/,'1000'),s=b+'USDT';return D[s]?s:D['1000'+c+'USDT']?'1000'+c+'USDT':null};
+const ocOn=()=>cfg.ocOff!==true,ocFut=c=>{const s=c.replace(/^k(?=[A-Z])/,'1000')+'USDT';return D[s]?s:kxS(kx(s).b)},
+ // во сколько раз цена на графике больше, чем у Hyperliquid: kPEPE = 1000PEPE (×1), kDOGS против DOGSUSDT (×0.001)
+ ocMu=c=>{const s=ocFut(c);return s?kx(s).m/kx(c.replace(/^k(?=[A-Z])/,'1000')).m:1};
 const ocShort=a=>a?hx(String(a).slice(0,6)+'…'+String(a).slice(-4)):'',ocUsd=v=>'$'+fm(Math.abs(v));
 // киты по одной монете часто заходят пачкой (8 китов по BTC за 2.5 минуты — 8 сообщений подряд): первое приходит сразу,
 // следующие за 3 минуты собираются в одну сводку через минуту после первого из них
@@ -29,9 +31,9 @@ async function whTop(){if(!ocOn())return;if(OC.wl.length&&Date.now()-OC.wlT<6*36
 let whI=0;const ocErr={};
 async function whPoll(){if(!ocOn()||!OC.wl.length||document.hidden&&Math.random()<.5)return;const w=OC.wl[whI++%OC.wl.length];try{const r=await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'clearinghouseState',user:w.a})});HLT.wh=Date.now();
   const now=Date.now(),cur={};(r.assetPositions||[]).forEach(o=>{const p=o.position||{},sz=+p.szi;if(!sz||Math.abs(+p.positionValue)<1e4)return;   // остатки меньше $10K — пыль: не считаем ни в таблице, ни в событиях, ни на графике
-  cur[p.coin]={sz,px:+p.entryPx,v:Math.abs(+p.positionValue),liq:p.liquidationPx?+p.liquidationPx:0,lev:p.leverage&&p.leverage.value||0,up:+p.unrealizedPnl||0}});
+  const mu=ocMu(p.coin);cur[p.coin]={sz:sz/mu,mu,px:+p.entryPx*mu,v:Math.abs(+p.positionValue),liq:p.liquidationPx?+p.liquidationPx*mu:0,lev:p.leverage&&p.leverage.value||0,up:+p.unrealizedPnl||0}});
   w.eq=+(r.marginSummary&&r.marginSummary.accountValue)||w.av;const prev=OC.pos[w.a];OC.pos[w.a]={t:now,p:cur};ocDirty=1;if(!prev)return;
-  const coins=new Set([...Object.keys(prev.p),...Object.keys(cur)]),WA=[];for(const c of coins){const a=prev.p[c],b=cur[c],sa=a?a.sz:0,sb=b?b.sz:0;if(sa===sb)continue;const px=(b||a).px||1,mark=b&&b.sz?b.v/Math.abs(b.sz):(a.v/Math.abs(a.sz)),dv=(Math.abs(sb)-Math.abs(sa))*mark,flip=sa&&sb&&Math.sign(sa)!==Math.sign(sb);
+  const coins=new Set([...Object.keys(prev.p),...Object.keys(cur)]),WA=[];for(const c of coins){const a=prev.p[c],b=cur[c],sa=a?a.sz:0,sb=b?b.sz:0;if(sa===sb||a&&b&&(a.mu||1)!==(b.mu||1))continue;const px=(b||a).px||1,mark=b&&b.sz?b.v/Math.abs(b.sz):(a.v/Math.abs(a.sz)),dv=(Math.abs(sb)-Math.abs(sa))*mark,flip=sa&&sb&&Math.sign(sa)!==Math.sign(sb);
    let k='';if(!sa||flip)k='open';else if(!sb)k='close';else if(Math.abs(sb)>Math.abs(sa))k='add';else k='cut';const side=(sb||sa)>0?1:-1,val=k==='close'?a.v:Math.abs(dv);if(val<Math.max(5e4,(cfg.whMin||2e5)*.25))continue;
    const e={t:now,a:w.a,n:w.n,c,s:ocFut(c),k,side,dv:k==='close'?-a.v:k==='cut'?-Math.abs(dv):Math.abs(flip?b.v:dv),v:b?b.v:0,px:b?b.px:a.px,liq:b?b.liq:0,up:k==='close'||k==='cut'?a.up:0,lev:b?b.lev:a.lev};OC.ev.unshift(e);
    const subd=(cfg.whSub||[]).includes(w.a);
@@ -80,10 +82,10 @@ const EXPL={ethereum:'https://etherscan.io',bsc:'https://bscscan.com',arbitrum:'
 const ocAddrUrl=(ch,w,a=encodeURIComponent(w))=>ch==='solana'?`https://solscan.io/account/${a}`:EXPL[ch]?`${EXPL[ch]}/address/${a}`:`https://debank.com/profile/${a}`;
 let dmQ=[],dmBusy=0;
 function dmQueue(){const now=Date.now(),L=Object.keys(D).filter(s=>s.endsWith('USDT')&&D[s].vol>=(cfg.dexVol||2e7)).sort((a,b)=>D[b].vol-D[a].vol).slice(0,cfg.dexN||220);dmQ=L.filter(s=>{const m=OC.dm[s];return !m||now-m.t>(m.none?7:3)*864e5})}
-async function dmStep(){if(!ocOn()||dmBusy)return;if(!dmQ.length){if(Math.random()<.02)dmQueue();return}const s=dmQ.shift();dmBusy=1;const c=s.replace(/USDT$/,'').replace(/^1000+/,'');
+async function dmStep(){if(!ocOn()||dmBusy)return;if(!dmQ.length){if(Math.random()<.02)dmQueue();return}const s=dmQ.shift();dmBusy=1;const c=kx(s).b;
  try{const r=await jx('https://api.dexscreener.com/latest/dex/search?q='+encodeURIComponent(c));const P=(r.pairs||[]).filter(p=>String(p.baseToken&&p.baseToken.symbol||'').toUpperCase()===c&&(p.liquidity&&p.liquidity.usd||0)>=(cfg.dexLiq||1e5)&&/USD|ETH|BNB|SOL|WETH|WBNB|WSOL/i.test(p.quoteToken&&p.quoteToken.symbol||''));
   // защита от одноимённых мусорных токенов: цена на DEX должна быть близка к цене фьючерса
-  const fp=D[s]&&D[s].p*(s.startsWith('1000')?.001:1),ok=P.filter(p=>!fp||Math.abs(+p.priceUsd/fp-1)<.08).sort((a,b)=>b.liquidity.usd-a.liquidity.usd);const p=ok[0];
+  const fp=D[s]&&D[s].p/kx(s).m,ok=P.filter(p=>!fp||Math.abs(+p.priceUsd/fp-1)<.08).sort((a,b)=>b.liquidity.usd-a.liquidity.usd);const p=ok[0];
   OC.dm[s]=p?{t:Date.now(),ch:p.chainId,pa:p.pairAddress,ta:p.baseToken.address,dx:p.dexId,liq:p.liquidity.usd,url:p.url,q:p.quoteToken.symbol}:{t:Date.now(),none:1};ocDirty=1}catch(e){dmQ.push(s)}dmBusy=0}
 async function dexScan(){if(!ocOn())return;const G={};for(const s in OC.dm){const m=OC.dm[s];if(m.none||!m.pa)continue;(G[m.ch]||(G[m.ch]=[])).push([s,m])}const now=Date.now();
  for(const ch in G){const L=G[ch];for(let i=0;i<L.length;i+=30){const B=L.slice(i,i+30);try{const r=await jx(`https://api.dexscreener.com/latest/dex/pairs/${ch}/${B.map(x=>x[1].pa).join(',')}`);const by={};(r.pairs||[]).forEach(p=>by[String(p.pairAddress).toLowerCase()]=p);
@@ -114,9 +116,9 @@ const ESNO=new Set(lsGet('esno',[]));
 function cexList(){const L=new Set();(fav||[]).forEach(s=>L.add(s));if(sel)L.add(sel);OC.dexEv.slice(0,20).forEach(e=>L.add(e.s));Object.keys(OC.dm).filter(s=>D[s]).sort((a,b)=>Math.abs(D[b].ch||0)-Math.abs(D[a].ch||0)).slice(0,15).forEach(s=>L.add(s));return [...L].filter(s=>{const m=OC.dm[s];return m&&!m.none&&ESC[m.ch]&&!ESNO.has(m.ch)&&/^0x/.test(m.ta||'')})}
 async function cexStep(){if(!ocOn()||!cfg.esKey)return;const L=cexList();if(!L.length)return;const s=L[cexI++%L.length],m=OC.dm[s],d=D[s];if(!d)return;
  try{const r=await jx(`https://api.etherscan.io/v2/api?chainid=${ESC[m.ch]}&module=account&action=tokentx&contractaddress=${m.ta}&page=1&offset=100&sort=desc&apikey=${encodeURIComponent(cfg.esKey)}`);if(r.status!=='1'){const msg=String(typeof r.result==='string'?r.result:r.message||'');if(/not supported for this chain|upgrade your api plan/i.test(msg)){ESNO.add(m.ch);try{localStorage.setItem('esno',JSON.stringify([...ESNO]))}catch(e){erq(e)}ocErr.cex='';ocDirty=1;return}if(!/No transactions/i.test(r.message||'')&&typeof r.result==='string')ocErr.cex='Etherscan: '+r.result;return}ocErr.cex='';
-  const X=exa(),now=Date.now(),first=!OC.cfirst[s],price=d.p*(s.startsWith('1000')?.001:1);OC.cfirst[s]=1;
+  const X=exa(),now=Date.now(),first=!OC.cfirst[s],price=d.p/kx(s).m;OC.cfirst[s]=1;
   for(const t of r.result){const k=t.hash+t.from+t.to+t.value;if(OC.cseen[k])continue;OC.cseen[k]=now;const fr=String(t.from).toLowerCase(),to=String(t.to).toLowerCase(),ef=X[fr],et=X[to];if(!ef&&!et||ef&&et)continue;
-   const amt=+t.value/Math.pow(10,+t.tokenDecimal||18),usd=amt*price,ts=+t.timeStamp*1000;if(usd<(cfg.cexMin||2.5e5))continue;const dep=!!et,e={t:ts,s,dep,ex:et||ef,usd,amt,w:dep?fr:to,h:t.hash,ch:m.ch};OC.cex.unshift(e);ocDirty=1;
+   const amt=+t.value/10**(t.tokenDecimal===''||t.tokenDecimal==null||isNaN(t.tokenDecimal)?18:+t.tokenDecimal),usd=amt*price,ts=+t.timeStamp*1000;if(usd<(cfg.cexMin||2.5e5))continue;const dep=!!et,e={t:ts,s,dep,ex:et||ef,usd,amt,w:dep?fr:to,h:t.hash,ch:m.ch};OC.cex.unshift(e);ocDirty=1;
    if(!first&&now-ts<30*6e4){const c=s.replace('USDT',''),tt=`🏦 ${dep?'Завод на':'Вывод с'} ${e.ex}: ${fm(amt)} ${c} (${ocUsd(usd)})`;ocAlert('cex',s,tt,`🏦 <b>${dep?'Завод на биржу':'Вывод с биржи'} ${hx(e.ex)}</b>: <code>${hx(c)}</code> ${fm(amt)} шт. — <b>${ocUsd(usd)}</b>\n${dep?'Крупный завод на биржу часто готовят под продажу':'Вывод с биржи — обычно забирают себе, продавать не собираются'}\nКошелёк ${ocShort(e.w)} · ${hx(m.ch)}`)}}
   OC.cex.sort((a,b)=>b.t-a.t)}catch(e){ocErr.cex='Etherscan: '+e.message}}
 
@@ -125,7 +127,12 @@ function smBuy(w,s,t,usd,m){if(usd<(cfg.smMin||3e3))return;const W=OC.sm[w]||(OC
  if(OC.smo.some(o=>o.w===w&&o.s===s&&Math.abs(o.t-t)<36e5))return;const fp=D[s]?D[s].p:0;if(!fp)return;OC.smo.push({w,s,t,usd,f0:fp,mx:fp});
  const smart=W.sc>=2&&W.sc/W.tot>=.5;if(smart&&Date.now()-t<20*6e4){const e={t,w,s,usd,sc:W.sc,tot:W.tot,ch:m.ch,dx:m.dx};OC.smEv.unshift(e);const c=s.replace('USDT',''),tt=`🧠 Умный кошелёк ${ocShort(w)} купил ${c} на ${ocUsd(usd)}`;
   ocAlert('sm',s,tt,`🧠 <b>Умный кошелёк купил</b> <code>${hx(c)}</code> на <b>${ocUsd(usd)}</b>\n${ocShort(w)} — ${W.sc} из ${W.tot} прошлых ранних входов дали +${cfg.smWin||15}% и больше\n${hx(m.dx||'')} · ${hx(m.ch)}`)}}
-function smEval(){const now=Date.now(),win=cfg.smWin||15;let ch=0;OC.smo=OC.smo.filter(o=>{const d=D[o.s];if(d&&d.p>o.mx){o.mx=d.p;ch=1}const age=now-o.t;if(age<6*36e5)return true;const W=OC.sm[o.w];if(W){W.tot++;if((o.mx/o.f0-1)*100>=win){W.sc++;if(!W.c.includes(o.s))W.c=[o.s,...W.c].slice(0,8)}}ch=1;return false});if(ch)ocDirty=1}
+// прошло 6 часов — смотрим по свечам, докуда цена дошла после покупки. Раньше считался максимум, который застала открытая вкладка: выключил компьютер — и удачная покупка записывалась в неудачные
+let smBusy=0;async function smEval(){if(smBusy||!ocOn()||window.bnBan&&bnBan())return;smBusy=1;try{const now=Date.now(),win=cfg.smWin||15,done=new Set();
+  for(const o of OC.smo){const age=now-o.t;if(age<6*36e5)continue;if(age>7*864e5||!D[o.s]){done.add(o);continue}if(done.size>=5)break;
+   let K=null;try{K=await j(`${F}/fapi/v1/klines?symbol=${o.s}&interval=5m&startTime=${o.t}&endTime=${o.t+6*36e5}&limit=80`)}catch(e){erq(e)}if(!Array.isArray(K))break;if(K.length<60){done.add(o);continue}
+   const f0=+K[0][1],mx=Math.max(...K.map(x=>+x[2])),W=OC.sm[o.w];done.add(o);if(W&&f0>0){W.tot++;if((mx/f0-1)*100>=win){W.sc++;if(!W.c.includes(o.s))W.c=[o.s,...W.c].slice(0,8)}}}
+  if(done.size){OC.smo=OC.smo.filter(o=>!done.has(o));ocDirty=1}}finally{smBusy=0}}
 
 // ---------- расписание
 setTimeout(()=>{if(ocOn()){whTop();dmQueue()}},8000);setInterval(whTop,30*6e4);

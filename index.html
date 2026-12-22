@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-DBRrm/vG5fGdoaDeh22uQwI8My1RV9gvdXX5t2U+5Rk=' 'sha256-QK6F8h7T+ztcCMGms1Q2WUWvA47hiuOeNqJKqTTCu08=' https://telegram.org/js/; worker-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https: wss: data: blob: ws://127.0.0.1:* ws://localhost:*; frame-src 'self' https://oauth.telegram.org https://*.instagram.com https://*.facebook.com https://*.tiktok.com"><meta name="viewport" content="width=device-width,initial-scale=1"><title>mamkupiscreener</title><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0c0d10"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&family=Jura:wght@500;700&family=Play:wght@400;700&family=Comfortaa:wght@500;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Golos+Text:wght@400;500;600;700&display=swap">
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-DBRrm/vG5fGdoaDeh22uQwI8My1RV9gvdXX5t2U+5Rk=' 'sha256-QNxT1PS8MmdSvlFLVpzkIWi1IoyCcu7hYDo9yCWV/4I=' https://telegram.org/js/; worker-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https: wss: data: blob: ws://127.0.0.1:* ws://localhost:*; frame-src 'self' https://oauth.telegram.org https://*.instagram.com https://*.facebook.com https://*.tiktok.com"><meta name="viewport" content="width=device-width,initial-scale=1"><title>mamkupiscreener</title><link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0c0d10"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700&family=Jura:wght@500;700&family=Play:wght@400;700&family=Comfortaa:wght@500;700&family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Golos+Text:wght@400;500;600;700&display=swap">
 <script>/*!
  * @license
  * TradingView Lightweight Charts™ v4.1.3
@@ -1285,7 +1285,9 @@ let ocDirty=0;const ocSave=()=>{try{OC.ev=OC.ev.slice(0,400);OC.dexEv=OC.dexEv.s
  const ks=Object.keys(OC.cseen);if(ks.length>6000){const keep=ks.sort((a,b)=>OC.cseen[b]-OC.cseen[a]).slice(0,4000),n={};keep.forEach(k=>n[k]=OC.cseen[k]);OC.cseen=n}
  const ws=Object.keys(OC.sm);if(ws.length>4000){ws.sort((a,b)=>(OC.sm[b].sc*10+OC.sm[b].tot)-(OC.sm[a].sc*10+OC.sm[a].tot)).slice(3000).forEach(k=>delete OC.sm[k])}
  localStorage.setItem('onch',JSON.stringify(OC))}catch(e){erq(e)}};setInterval(()=>{if(ocDirty){ocDirty=0;ocSave()}},8000);
-const ocOn=()=>cfg.ocOff!==true,ocFut=c=>{const b=c.replace(/^k(?=[A-Z])/,'1000'),s=b+'USDT';return D[s]?s:D['1000'+c+'USDT']?'1000'+c+'USDT':null};
+const ocOn=()=>cfg.ocOff!==true,ocFut=c=>{const s=c.replace(/^k(?=[A-Z])/,'1000')+'USDT';return D[s]?s:kxS(kx(s).b)},
+ // во сколько раз цена на графике больше, чем у Hyperliquid: kPEPE = 1000PEPE (×1), kDOGS против DOGSUSDT (×0.001)
+ ocMu=c=>{const s=ocFut(c);return s?kx(s).m/kx(c.replace(/^k(?=[A-Z])/,'1000')).m:1};
 const ocShort=a=>a?hx(String(a).slice(0,6)+'…'+String(a).slice(-4)):'',ocUsd=v=>'$'+fm(Math.abs(v));
 // киты по одной монете часто заходят пачкой (8 китов по BTC за 2.5 минуты — 8 сообщений подряд): первое приходит сразу,
 // следующие за 3 минуты собираются в одну сводку через минуту после первого из них
@@ -1309,9 +1311,9 @@ async function whTop(){if(!ocOn())return;if(OC.wl.length&&Date.now()-OC.wlT<6*36
 let whI=0;const ocErr={};
 async function whPoll(){if(!ocOn()||!OC.wl.length||document.hidden&&Math.random()<.5)return;const w=OC.wl[whI++%OC.wl.length];try{const r=await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'clearinghouseState',user:w.a})});HLT.wh=Date.now();
   const now=Date.now(),cur={};(r.assetPositions||[]).forEach(o=>{const p=o.position||{},sz=+p.szi;if(!sz||Math.abs(+p.positionValue)<1e4)return;   // остатки меньше $10K — пыль: не считаем ни в таблице, ни в событиях, ни на графике
-  cur[p.coin]={sz,px:+p.entryPx,v:Math.abs(+p.positionValue),liq:p.liquidationPx?+p.liquidationPx:0,lev:p.leverage&&p.leverage.value||0,up:+p.unrealizedPnl||0}});
+  const mu=ocMu(p.coin);cur[p.coin]={sz:sz/mu,mu,px:+p.entryPx*mu,v:Math.abs(+p.positionValue),liq:p.liquidationPx?+p.liquidationPx*mu:0,lev:p.leverage&&p.leverage.value||0,up:+p.unrealizedPnl||0}});
   w.eq=+(r.marginSummary&&r.marginSummary.accountValue)||w.av;const prev=OC.pos[w.a];OC.pos[w.a]={t:now,p:cur};ocDirty=1;if(!prev)return;
-  const coins=new Set([...Object.keys(prev.p),...Object.keys(cur)]),WA=[];for(const c of coins){const a=prev.p[c],b=cur[c],sa=a?a.sz:0,sb=b?b.sz:0;if(sa===sb)continue;const px=(b||a).px||1,mark=b&&b.sz?b.v/Math.abs(b.sz):(a.v/Math.abs(a.sz)),dv=(Math.abs(sb)-Math.abs(sa))*mark,flip=sa&&sb&&Math.sign(sa)!==Math.sign(sb);
+  const coins=new Set([...Object.keys(prev.p),...Object.keys(cur)]),WA=[];for(const c of coins){const a=prev.p[c],b=cur[c],sa=a?a.sz:0,sb=b?b.sz:0;if(sa===sb||a&&b&&(a.mu||1)!==(b.mu||1))continue;const px=(b||a).px||1,mark=b&&b.sz?b.v/Math.abs(b.sz):(a.v/Math.abs(a.sz)),dv=(Math.abs(sb)-Math.abs(sa))*mark,flip=sa&&sb&&Math.sign(sa)!==Math.sign(sb);
    let k='';if(!sa||flip)k='open';else if(!sb)k='close';else if(Math.abs(sb)>Math.abs(sa))k='add';else k='cut';const side=(sb||sa)>0?1:-1,val=k==='close'?a.v:Math.abs(dv);if(val<Math.max(5e4,(cfg.whMin||2e5)*.25))continue;
    const e={t:now,a:w.a,n:w.n,c,s:ocFut(c),k,side,dv:k==='close'?-a.v:k==='cut'?-Math.abs(dv):Math.abs(flip?b.v:dv),v:b?b.v:0,px:b?b.px:a.px,liq:b?b.liq:0,up:k==='close'||k==='cut'?a.up:0,lev:b?b.lev:a.lev};OC.ev.unshift(e);
    const subd=(cfg.whSub||[]).includes(w.a);
@@ -1360,10 +1362,10 @@ const EXPL={ethereum:'https://etherscan.io',bsc:'https://bscscan.com',arbitrum:'
 const ocAddrUrl=(ch,w,a=encodeURIComponent(w))=>ch==='solana'?`https://solscan.io/account/${a}`:EXPL[ch]?`${EXPL[ch]}/address/${a}`:`https://debank.com/profile/${a}`;
 let dmQ=[],dmBusy=0;
 function dmQueue(){const now=Date.now(),L=Object.keys(D).filter(s=>s.endsWith('USDT')&&D[s].vol>=(cfg.dexVol||2e7)).sort((a,b)=>D[b].vol-D[a].vol).slice(0,cfg.dexN||220);dmQ=L.filter(s=>{const m=OC.dm[s];return !m||now-m.t>(m.none?7:3)*864e5})}
-async function dmStep(){if(!ocOn()||dmBusy)return;if(!dmQ.length){if(Math.random()<.02)dmQueue();return}const s=dmQ.shift();dmBusy=1;const c=s.replace(/USDT$/,'').replace(/^1000+/,'');
+async function dmStep(){if(!ocOn()||dmBusy)return;if(!dmQ.length){if(Math.random()<.02)dmQueue();return}const s=dmQ.shift();dmBusy=1;const c=kx(s).b;
  try{const r=await jx('https://api.dexscreener.com/latest/dex/search?q='+encodeURIComponent(c));const P=(r.pairs||[]).filter(p=>String(p.baseToken&&p.baseToken.symbol||'').toUpperCase()===c&&(p.liquidity&&p.liquidity.usd||0)>=(cfg.dexLiq||1e5)&&/USD|ETH|BNB|SOL|WETH|WBNB|WSOL/i.test(p.quoteToken&&p.quoteToken.symbol||''));
   // защита от одноимённых мусорных токенов: цена на DEX должна быть близка к цене фьючерса
-  const fp=D[s]&&D[s].p*(s.startsWith('1000')?.001:1),ok=P.filter(p=>!fp||Math.abs(+p.priceUsd/fp-1)<.08).sort((a,b)=>b.liquidity.usd-a.liquidity.usd);const p=ok[0];
+  const fp=D[s]&&D[s].p/kx(s).m,ok=P.filter(p=>!fp||Math.abs(+p.priceUsd/fp-1)<.08).sort((a,b)=>b.liquidity.usd-a.liquidity.usd);const p=ok[0];
   OC.dm[s]=p?{t:Date.now(),ch:p.chainId,pa:p.pairAddress,ta:p.baseToken.address,dx:p.dexId,liq:p.liquidity.usd,url:p.url,q:p.quoteToken.symbol}:{t:Date.now(),none:1};ocDirty=1}catch(e){dmQ.push(s)}dmBusy=0}
 async function dexScan(){if(!ocOn())return;const G={};for(const s in OC.dm){const m=OC.dm[s];if(m.none||!m.pa)continue;(G[m.ch]||(G[m.ch]=[])).push([s,m])}const now=Date.now();
  for(const ch in G){const L=G[ch];for(let i=0;i<L.length;i+=30){const B=L.slice(i,i+30);try{const r=await jx(`https://api.dexscreener.com/latest/dex/pairs/${ch}/${B.map(x=>x[1].pa).join(',')}`);const by={};(r.pairs||[]).forEach(p=>by[String(p.pairAddress).toLowerCase()]=p);
@@ -1394,9 +1396,9 @@ const ESNO=new Set(lsGet('esno',[]));
 function cexList(){const L=new Set();(fav||[]).forEach(s=>L.add(s));if(sel)L.add(sel);OC.dexEv.slice(0,20).forEach(e=>L.add(e.s));Object.keys(OC.dm).filter(s=>D[s]).sort((a,b)=>Math.abs(D[b].ch||0)-Math.abs(D[a].ch||0)).slice(0,15).forEach(s=>L.add(s));return [...L].filter(s=>{const m=OC.dm[s];return m&&!m.none&&ESC[m.ch]&&!ESNO.has(m.ch)&&/^0x/.test(m.ta||'')})}
 async function cexStep(){if(!ocOn()||!cfg.esKey)return;const L=cexList();if(!L.length)return;const s=L[cexI++%L.length],m=OC.dm[s],d=D[s];if(!d)return;
  try{const r=await jx(`https://api.etherscan.io/v2/api?chainid=${ESC[m.ch]}&module=account&action=tokentx&contractaddress=${m.ta}&page=1&offset=100&sort=desc&apikey=${encodeURIComponent(cfg.esKey)}`);if(r.status!=='1'){const msg=String(typeof r.result==='string'?r.result:r.message||'');if(/not supported for this chain|upgrade your api plan/i.test(msg)){ESNO.add(m.ch);try{localStorage.setItem('esno',JSON.stringify([...ESNO]))}catch(e){erq(e)}ocErr.cex='';ocDirty=1;return}if(!/No transactions/i.test(r.message||'')&&typeof r.result==='string')ocErr.cex='Etherscan: '+r.result;return}ocErr.cex='';
-  const X=exa(),now=Date.now(),first=!OC.cfirst[s],price=d.p*(s.startsWith('1000')?.001:1);OC.cfirst[s]=1;
+  const X=exa(),now=Date.now(),first=!OC.cfirst[s],price=d.p/kx(s).m;OC.cfirst[s]=1;
   for(const t of r.result){const k=t.hash+t.from+t.to+t.value;if(OC.cseen[k])continue;OC.cseen[k]=now;const fr=String(t.from).toLowerCase(),to=String(t.to).toLowerCase(),ef=X[fr],et=X[to];if(!ef&&!et||ef&&et)continue;
-   const amt=+t.value/Math.pow(10,+t.tokenDecimal||18),usd=amt*price,ts=+t.timeStamp*1000;if(usd<(cfg.cexMin||2.5e5))continue;const dep=!!et,e={t:ts,s,dep,ex:et||ef,usd,amt,w:dep?fr:to,h:t.hash,ch:m.ch};OC.cex.unshift(e);ocDirty=1;
+   const amt=+t.value/10**(t.tokenDecimal===''||t.tokenDecimal==null||isNaN(t.tokenDecimal)?18:+t.tokenDecimal),usd=amt*price,ts=+t.timeStamp*1000;if(usd<(cfg.cexMin||2.5e5))continue;const dep=!!et,e={t:ts,s,dep,ex:et||ef,usd,amt,w:dep?fr:to,h:t.hash,ch:m.ch};OC.cex.unshift(e);ocDirty=1;
    if(!first&&now-ts<30*6e4){const c=s.replace('USDT',''),tt=`🏦 ${dep?'Завод на':'Вывод с'} ${e.ex}: ${fm(amt)} ${c} (${ocUsd(usd)})`;ocAlert('cex',s,tt,`🏦 <b>${dep?'Завод на биржу':'Вывод с биржи'} ${hx(e.ex)}</b>: <code>${hx(c)}</code> ${fm(amt)} шт. — <b>${ocUsd(usd)}</b>\n${dep?'Крупный завод на биржу часто готовят под продажу':'Вывод с биржи — обычно забирают себе, продавать не собираются'}\nКошелёк ${ocShort(e.w)} · ${hx(m.ch)}`)}}
   OC.cex.sort((a,b)=>b.t-a.t)}catch(e){ocErr.cex='Etherscan: '+e.message}}
 
@@ -1405,7 +1407,12 @@ function smBuy(w,s,t,usd,m){if(usd<(cfg.smMin||3e3))return;const W=OC.sm[w]||(OC
  if(OC.smo.some(o=>o.w===w&&o.s===s&&Math.abs(o.t-t)<36e5))return;const fp=D[s]?D[s].p:0;if(!fp)return;OC.smo.push({w,s,t,usd,f0:fp,mx:fp});
  const smart=W.sc>=2&&W.sc/W.tot>=.5;if(smart&&Date.now()-t<20*6e4){const e={t,w,s,usd,sc:W.sc,tot:W.tot,ch:m.ch,dx:m.dx};OC.smEv.unshift(e);const c=s.replace('USDT',''),tt=`🧠 Умный кошелёк ${ocShort(w)} купил ${c} на ${ocUsd(usd)}`;
   ocAlert('sm',s,tt,`🧠 <b>Умный кошелёк купил</b> <code>${hx(c)}</code> на <b>${ocUsd(usd)}</b>\n${ocShort(w)} — ${W.sc} из ${W.tot} прошлых ранних входов дали +${cfg.smWin||15}% и больше\n${hx(m.dx||'')} · ${hx(m.ch)}`)}}
-function smEval(){const now=Date.now(),win=cfg.smWin||15;let ch=0;OC.smo=OC.smo.filter(o=>{const d=D[o.s];if(d&&d.p>o.mx){o.mx=d.p;ch=1}const age=now-o.t;if(age<6*36e5)return true;const W=OC.sm[o.w];if(W){W.tot++;if((o.mx/o.f0-1)*100>=win){W.sc++;if(!W.c.includes(o.s))W.c=[o.s,...W.c].slice(0,8)}}ch=1;return false});if(ch)ocDirty=1}
+// прошло 6 часов — смотрим по свечам, докуда цена дошла после покупки. Раньше считался максимум, который застала открытая вкладка: выключил компьютер — и удачная покупка записывалась в неудачные
+let smBusy=0;async function smEval(){if(smBusy||!ocOn()||window.bnBan&&bnBan())return;smBusy=1;try{const now=Date.now(),win=cfg.smWin||15,done=new Set();
+  for(const o of OC.smo){const age=now-o.t;if(age<6*36e5)continue;if(age>7*864e5||!D[o.s]){done.add(o);continue}if(done.size>=5)break;
+   let K=null;try{K=await j(`${F}/fapi/v1/klines?symbol=${o.s}&interval=5m&startTime=${o.t}&endTime=${o.t+6*36e5}&limit=80`)}catch(e){erq(e)}if(!Array.isArray(K))break;if(K.length<60){done.add(o);continue}
+   const f0=+K[0][1],mx=Math.max(...K.map(x=>+x[2])),W=OC.sm[o.w];done.add(o);if(W&&f0>0){W.tot++;if((mx/f0-1)*100>=win){W.sc++;if(!W.c.includes(o.s))W.c=[o.s,...W.c].slice(0,8)}}}
+  if(done.size){OC.smo=OC.smo.filter(o=>!done.has(o));ocDirty=1}}finally{smBusy=0}}
 
 // ---------- расписание
 setTimeout(()=>{if(ocOn()){whTop();dmQueue()}},8000);setInterval(whTop,30*6e4);
@@ -1599,7 +1606,7 @@ async function tgFind(){if(!tgTok())return toast('Сначала вставьт�
  if(!m)return toast('Напишите боту любое сообщение в Telegram и нажмите ещё раз');cfg.tgC=String(m.id);cfg.tgOn=true;save();cfgUI();toast('Chat id найден: '+m.id)}catch(e){toast('Не удалось связаться с Telegram: '+e.message)}}
 let ttFail=0,ttWarn=0;
 function tigerSend(s,combo){if(!cfg.tt)return toast('Включите связь с TigerTrade: настройки → Терминал');pfInc('term');
- const L=[{type:'setLinkSymbol',e:cfg.te,m:'FUTURES',symbol:s,linkGroup:String(cfg.tgr)}];if(combo??cfg.tCombo)(cfg.tCL||[]).forEach(x=>{if(x.on&&x.e&&x.g)L.push({type:'setLinkSymbol',e:x.e,m:x.m||'FUTURES',symbol:x.m==='SPOT'?s.replace(/^1000/,''):s,linkGroup:String(x.g)})});const m=L.map(x=>JSON.stringify(x));
+ const L=[{type:'setLinkSymbol',e:cfg.te,m:'FUTURES',symbol:s,linkGroup:String(cfg.tgr)}];if(combo??cfg.tCombo)(cfg.tCL||[]).forEach(x=>{if(x.on&&x.e&&x.g)L.push({type:'setLinkSymbol',e:x.e,m:x.m||'FUTURES',symbol:x.m==='SPOT'?kx(s).b+'USDT':s,linkGroup:String(x.g)})});const m=L.map(x=>JSON.stringify(x));
  if(tws&&tws.readyState===1){try{m.forEach(x=>tws.send(x))}catch(e){erq(e)}return}if(tws&&tws.readyState===0){tws.last=m;return}
  if(Date.now()-ttFail<30000)return;
  try{tws=new WebSocket('ws://127.0.0.1:'+cfg.tp)}catch(e){return toast('TigerTrade: '+e.message)}
@@ -1632,22 +1639,34 @@ function marks(){if(!cs)return;const out=[];
  try{ghMarks(out)}catch(e){erq(e)}
  try{cs.setMarkers(out.sort((x,y)=>x.time-y.time))}catch(e){erq(e)}}
 async function sgn(q){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(cfg.bs),{name:'HMAC',hash:'SHA-256'},false,['sign']),s=await crypto.subtle.sign('HMAC',k,e.encode(q));return [...new Uint8Array(s)].map(b=>b.toString(16).padStart(2,'0')).join('')}
-async function priv(path,params){if(srvOff==null){try{const t=await j(F+'/fapi/v1/time');srvOff=t.serverTime-Date.now()}catch(e){srvOff=0}}
+async function priv(path,params,again){if(srvOff==null){try{const t=await j(F+'/fapi/v1/time');srvOff=t.serverTime-Date.now()}catch(e){srvOff=0}}
  const q=new URLSearchParams({...params,recvWindow:10000,timestamp:Date.now()+srvOff}).toString();let r;
  try{r=await fetch(`${F}${path}?${q}&signature=${await sgn(q)}`,{headers:{'X-MBX-APIKEY':cfg.bk}})}catch(e){throw new Error('браузер не пустил запрос к Binance ('+e.message+')')}
- const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||('HTTP '+r.status));return d}
-function groupTr(fl){fl=fl.slice().sort((a,b)=>a.time-b.time||a.id-b.id);const out=[];let pos=0,cur=null;
+ const d=await r.json().catch(()=>({}));if(!r.ok){if(d.code===-1021&&!again){srvOff=null;return priv(path,params,1)}throw new Error(d.msg||('HTTP '+r.status))}return d}   // −1021: часы компьютера ушли (сон, перевод времени) — сверяемся заново
+// исполнения → сделки. В режиме хеджа лонг и шорт живут отдельно, поэтому считаем каждую сторону сама по себе
+function groupTr(fl){const G={};fl.forEach(f=>{const k=f.positionSide||'BOTH';(G[k]||(G[k]=[])).push(f)});return Object.values(G).flatMap(groupTr1).sort((a,b)=>a.start-b.start)}
+function groupTr1(fl){fl=fl.slice().sort((a,b)=>a.time-b.time||a.id-b.id);const out=[];let pos=0,cur=null;
+ const fee=f=>{const c=+f.commission||0;return /^(USDT|USDC|FDUSD|BUSD)$/.test(f.commissionAsset)?c:f.commissionAsset==='BNB'&&D.BNBUSDT?c*D.BNBUSDT.p:0};   // комиссию в BNB переводим в доллары по текущей цене
  const fin=T=>{const L=T.side==='L',en=T.fills.filter(f=>(f.side==='BUY')===L),ex=T.fills.filter(f=>(f.side==='BUY')!==L),s=(a,k)=>a.reduce((z,f)=>z+ +f[k],0),av=a=>s(a,'quoteQty')/(s(a,'qty')||1);
-  T.qIn=s(en,'qty');T.usdIn=s(en,'quoteQty');T.avgIn=av(en);T.avgOut=ex.length?av(ex):null;T.nIn=en.length;T.nOut=ex.length;T.pnl=s(T.fills,'realizedPnl');T.fee=T.fills.reduce((z,f)=>z+(f.commissionAsset==='USDT'||f.commissionAsset==='USDC'?+f.commission:0),0);T.net=T.pnl-T.fee;
+  T.qIn=s(en,'qty');T.usdIn=s(en,'quoteQty');T.avgIn=av(en);T.avgOut=ex.length?av(ex):null;T.nIn=en.length;T.nOut=ex.length;T.pnl=s(T.fills,'realizedPnl');T.fee=T.fills.reduce((z,f)=>z+fee(f),0);T.net=T.pnl-T.fee;
   T.pct=T.avgOut?(T.avgOut/T.avgIn-1)*100*(L?1:-1):null;T.start=T.fills[0].time;T.last=T.fills[T.fills.length-1].time;return T};
- for(const f of fl){const q=+f.qty*(f.side==='BUY'?1:-1);if(!cur)cur={side:q>0?'L':'S',fills:[],open:true};
-  const before=pos;pos=Math.round((pos+q)*1e9)/1e9;cur.fills.push(f);
-  if(pos===0||(before!==0&&Math.sign(pos)!==Math.sign(before))){cur.open=false;out.push(fin(cur));cur=null;if(pos!==0){cur={side:pos>0?'L':'S',fills:[],open:true}}}}
- if(cur&&cur.fills.length)out.push(fin(cur));return out}
-async function loadTr(s,quiet){if(!cfg.trOn||!cfg.bk||!cfg.bs||trBusy)return;trBusy=1;try{const end=Date.now(),days=Math.min(cfg.trDays,30);let all=[];
-  for(let st=end-days*864e5;st<end;st+=7*864e5){const fl=await priv('/fapi/v1/userTrades',{symbol:s,startTime:Math.floor(st),endTime:Math.floor(Math.min(st+7*864e5-1,end)),limit:1000});all=all.concat(fl)}
-  MT[s]=groupTr(all);trErr='';if(s===sel)marks();if(!quiet)toast(s.replace('USDT','')+': сделок за '+days+' дн. — '+MT[s].length)}
- catch(e){trErr=e.message;if(!quiet)toast('Мои сделки: '+e.message)}trBusy=0}
+ for(const f of fl){const q=+f.qty*(f.side==='BUY'?1:-1);
+  // закрытие позиции, открытой раньше выбранного срока: входа мы не видели — это не новая сделка в другую сторону
+  if(!cur&&(+f.realizedPnl||f.positionSide==='LONG'&&q<0||f.positionSide==='SHORT'&&q>0))continue;
+  if(!cur)cur={side:q>0?'L':'S',fills:[],open:true};const before=pos;pos=Math.round((pos+q)*1e9)/1e9;
+  if(before!==0&&pos!==0&&Math.sign(pos)!==Math.sign(before)){const k=Math.abs(before/q),cut=(m,qty,pn)=>Object.assign({},f,{qty,quoteQty:+f.quoteQty*m,commission:+f.commission*m,realizedPnl:pn});   // переворот одной заявкой: часть закрыла старую сделку, остаток открыл новую
+   cur.fills.push(cut(k,Math.abs(before),f.realizedPnl));cur.open=false;out.push(fin(cur));cur={side:pos>0?'L':'S',fills:[cut(1-k,Math.abs(pos),0)],open:true};continue}
+  cur.fills.push(f);if(pos===0){cur.open=false;out.push(fin(cur));cur=null}}
+ if(cur)out.push(fin(cur));return out}
+const MTF={};let trNext='';
+async function loadTr(s,quiet){if(!cfg.trOn||!cfg.bk||!cfg.bs)return;if(trBusy){trNext=s;return}trBusy=1;try{const end=Date.now(),days=Math.min(cfg.trDays,30),from=end-days*864e5,key=days+cfg.bk,O=MTF[s],o=O&&O.key===key?O:{key,m:new Map(),t:0};
+  // первый раз — весь срок по неделям, дальше только новое; 1000 исполнений — предел одного ответа, остаток той же недели добираем
+  for(let st=o.t?Math.max(from,o.t-3e5):from;st<end;){const to=Math.min(st+7*864e5-1,end),fl=await priv('/fapi/v1/userTrades',{symbol:s,startTime:Math.floor(st),endTime:Math.floor(to),limit:1000});fl.forEach(f=>o.m.set(f.id,f));
+   if(fl.length>=1000){const l=Math.max(...fl.map(f=>+f.time));st=l>st?l:l+1}else st=to+1}
+  o.t=end;MTF[s]=o;const was=MT[s]&&MT[s].n,L=groupTr([...o.m.values()].filter(f=>f.time>=from));L.n=o.m.size;MT[s]=L;trErr='';if(s===sel&&was!==L.n)marks();if(!quiet)toast(s.replace('USDT','')+': сделок за '+days+' дн. — '+L.length)}
+ catch(e){trErr=e.message;if(!quiet)toast('Мои сделки: '+e.message)}trBusy=0;if(trNext){const n=trNext;trNext='';if(n===sel&&!MT[n])loadTr(n,1)}}
+// новые сделки сами появляются на графике: раньше для этого нужно было перезагрузить страницу
+setInterval(()=>{if(cfg.trOn&&!document.hidden&&sel&&MT[sel])loadTr(sel,1)},60000);
 const dur=ms=>{const s=Math.round(ms/1000);return s<60?s+'с':s<3600?Math.floor(s/60)+'м '+(s%60)+'с':Math.floor(s/3600)+'ч '+Math.floor(s%3600/60)+'м'},usd=v=>(v<0?'-':'')+'$'+Math.abs(v).toFixed(Math.abs(v)<100?2:0);
 function mkTip(p){if(!p||!p.time)return '';const t0=p.time,pr=dp(D[sel]?D[sel].p:1),row=(a,b,c)=>`<div><span>${a}</span><b${c?` class="${c}"`:''}>${b}</b></div>`,tm=t=>new Date(t).toTimeString().slice(0,8);let out='';
  if(cfg.rbMk&&cfg.rbOn&&typeof RB!=='undefined'){RB.forEach(x=>{if(x.s!==sel||!x.tr)return;const hits=x.tr.filter(e=>bk(e.t)===t0);if(!hits.length)return;const u=hits.reduce((a,e)=>a+e.u,0);
@@ -1701,7 +1720,7 @@ function rows(){const u=qNorm(q),HVL=cfg.hideHv&&!u?hvList():null;
  /* «рост сверху, падение снизу» (просьба 21.12): сначала выросшие — от самого сильного роста, ниже упавшие — от самого сильного падения. Повторный клик — наоборот */
  if(chm==='split'&&/^ch/.test(sk)){const gv=d=>{const v=d[sk];return v==null||!isFinite(v)?null:v},up=sd<0;a.sort((x,y)=>{const p=gv(x),q2=gv(y);if(p==null||q2==null)return (p==null)-(q2==null);const gx=(p>=0)===up?0:1,gy=(q2>=0)===up?0:1;if(gx!==gy)return gx-gy;return (p>=0?q2-p:p-q2)})}
  else a.sort((x,y)=>sk==='s'?x.s.localeCompare(y.s)*-sd:(sv(x)-sv(y))*sd);
- a=[...a.filter(d=>fav.includes(d.s)),...a.filter(d=>!fav.includes(d.s))];if(u){const pr=d=>{const c=d.s.replace('USDT','');return c===u?0:c.startsWith(u)?1:c.replace(/^1000+/,'').startsWith(u)?2:3};a.sort((x,y)=>pr(x)-pr(y))}return a}
+ a=[...a.filter(d=>fav.includes(d.s)),...a.filter(d=>!fav.includes(d.s))];if(u){const pr=d=>{const c=d.s.replace('USDT','');return c===u?0:c.startsWith(u)?1:kx(c).b.startsWith(u)?2:3};a.sort((x,y)=>pr(x)-pr(y))}return a}
 $('list').addEventListener('scroll',e=>{const L=e.currentTarget;L.style.setProperty('--sl',L.scrollLeft+'px');dirty=1},{passive:true});
 let swMin=300,swMT=0;
 function swNeed(){const L=$('list'),S=$('side'),T=L.querySelector('table');if(!T||!S.offsetWidth||!L.clientWidth||L.style.display==='none')return swMin;/* список скрыт (режим «Ерши») — мерить нечего, иначе панель раздувалась бы с каждым замером */const w0=T.style.width;T.style.width='max-content';const tw=T.offsetWidth;T.style.width=w0;const cs=getComputedStyle(L),pd=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight);const z=+L.style.zoom||1;swMin=Math.max(300,Math.min(innerWidth-300,Math.ceil((tw+pd)*z+(S.offsetWidth-L.clientWidth*z)+4)));return swMin}
@@ -2004,11 +2023,11 @@ async function oiHist(e,s,v,mult){const r=await Promise.race([oiHistLoad(e,s,mul
  const i=[1,2].filter(i=>l[i]>0&&Math.abs(l[i]/v-1)<.3).sort((x,y)=>Math.abs(l[x]/v-1)-Math.abs(l[y]/v-1))[0];if(!i)return null;const a=r.map(x=>[x[0],x[i]]),now=Date.now();if(now>l[0])a.push([now,v]);return a}
 // 1000PEPE: на OKX, Gate, Bitget и других контракт на саму монету — имя без «1000», а ОИ в 1000 раз больше. Какое имя подошло — запоминаем
 const OIN={};
-async function oiGet(e,s){const s2=rbB2(s)+'USDT',k=e+s;if(s2===s||e==='bin'||e==='byb'||e==='hl'||e==='ast')return oiGet1(e,s);
- if(!OIN[k]&&(e==='okx'||e==='gat')){await psCt(e);const C=e==='okx'?okCt:gtCt,n=x=>x.replace('USDT',e==='okx'?'-USDT-SWAP':'_USDT');if(Object.keys(C).length)OIN[k]=C[n(s)]?1:2}
- if(OIN[k]!==2)try{const a=await oiGet1(e,s);OIN[k]=1;return a}catch(er){if(OIN[k]===1||!/нет монеты|нет данных| 40[04]/.test(er.message))throw er}
- const a=await oiGet1(e,s2);OIN[k]=2;return Object.assign(a.map(x=>[x[0],x[1]/1e3]),{hist:a.hist})}
-async function oiGet1(e,s){const b=s.replace('USDT','');let a,hist=true,mult=1;
+async function oiGet(e,s){const L=kxN(s),k=e+s;if(L.length<2||e==='bin'||e==='byb'||e==='hl'||e==='ast')return oiGet1(e,s);
+ if(!OIN[k]&&(e==='okx'||e==='gat'||e==='mexc')){await psCt(e);const C=CTO[e](),z=e==='okx'?'-USDT-SWAP':'_USDT';if(Object.keys(C).length){const n=L.find(b=>C[b+z]);if(!n)throw new Error('нет монеты');OIN[k]=n}}
+ const M=kx(s).m;for(const n of OIN[k]?[OIN[k]]:L.slice(0,2))try{const a=await oiGet1(e,n+'USDT',s);OIN[k]=n;const d=M/kx(n).m;return d===1?a:Object.assign(a.map(x=>[x[0],x[1]/d]),{hist:a.hist})}catch(er){if(OIN[k]||n!==L[0]||!/нет монеты|нет данных| 40[04]/.test(er.message))throw er}}
+async function oiGet1(e,s,S=s){   // S — имя на Binance, по нему берём цену
+ const b=s.replace('USDT','');let a,hist=true,mult=1;
  if(e==='bin')a=arr(await j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`)).map(x=>[+x.timestamp,+x.sumOpenInterest]);
  else if(e==='byb')a=(await jx(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${byN(s)}&intervalTime=5min&limit=200`)).result.list.map(x=>[+x.timestamp,+x.openInterest]);
  else if(e==='okx'){const r=await jx(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${b}-USDT-SWAP&period=5m&limit=100`);if(!r.data||!r.data.length)throw new Error('нет монеты');a=r.data.map(x=>[+x[0],+x[2]])}
@@ -2017,12 +2036,12 @@ async function oiGet1(e,s){const b=s.replace('USDT','');let a,hist=true,mult=1;
  else if(e==='ast'&&!acc.astnh){try{const r=await jx(`https://fapi.asterdex.com/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`);if(Array.isArray(r)&&r.length)a=r.map(x=>[+x.timestamp,+x.sumOpenInterest]);else acc.astnh=1}catch(er){acc.astnh=1}}
  if(!a){hist=false;let v;
   if(e==='bgt')v=+(await jx(`https://api.bitget.com/api/v2/mix/market/open-interest?symbol=${s}&productType=USDT-FUTURES`)).data.openInterestList[0].size;
-  else if(e==='bgx'){const r=await jx(`https://open-api.bingx.com/openApi/swap/v2/quote/openInterest?symbol=${b}-USDT`);if(!r.data)throw new Error('нет монеты');const pr=D[s]&&D[s].p;if(!pr)throw new Error('нет цены');v=+r.data.openInterest/pr}
+  else if(e==='bgx'){const r=await jx(`https://open-api.bingx.com/openApi/swap/v2/quote/openInterest?symbol=${b}-USDT`);if(!r.data)throw new Error('нет монеты');const pr=D[S]&&D[S].p*kx(s).m/kx(S).m;if(!pr)throw new Error('нет цены');v=+r.data.openInterest/pr}
   else if(e==='mexc'){const c=b+'_USDT',[t,dd]=await Promise.all([jx(`https://contract.mexc.com/api/v1/contract/ticker?symbol=${c}`),acc['mx'+c]?Promise.resolve(acc['mx'+c]):jx(`https://contract.mexc.com/api/v1/contract/detail?symbol=${c}`)]);acc['mx'+c]=dd;if(!t.data||!dd.data)throw new Error('нет монеты');v=+t.data.holdVol*(+dd.data.contractSize||1)}
   else if(e==='kuc'){const r=await jx(`https://api-futures.kucoin.com/api/v1/contracts/${b==='BTC'?'XBT':b}USDTM`);if(!r.data)throw new Error('нет монеты');mult=+r.data.multiplier||1;v=+r.data.openInterest*mult}
   else if(e==='ast')v=+(await jx(`https://fapi.asterdex.com/fapi/v1/openInterest?symbol=${s}`)).openInterest;
   else if(e==='krk'){const now=Date.now();if(!acc._krk||now-acc._krk.t>20000)acc._krk={t:now,d:(await jx('https://futures.kraken.com/derivatives/api/v3/tickers')).tickers};const k=(b==='BTC'?'XBT':b),x=acc._krk.d.find(z=>z.symbol==='PF_'+k+'USD');if(!x)throw new Error('нет монеты');v=+x.openInterest}
-  else if(e==='hl'){const now=Date.now();if(!acc._hl||now-acc._hl.t>15000)acc._hl={t:now,d:await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"metaAndAssetCtxs"}'})};const r=acc._hl.d,i=r[0].universe.findIndex(u=>u.name===b||u.name==='k'+b.replace('1000',''));if(i<0)throw new Error('нет монеты');v=+r[1][i].openInterest}
+  else if(e==='hl'){const now=Date.now();if(!acc._hl||now-acc._hl.t>15000)acc._hl={t:now,d:await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"metaAndAssetCtxs"}'})};const r=acc._hl.d,i=r[0].universe.findIndex(u=>u.name===b||kx(s).m===1e3&&u.name==='k'+kx(s).b);if(i<0)throw new Error('нет монеты');v=+r[1][i].openInterest}
   else throw new Error('нет данных');
   if(!(v>=0))throw new Error('нет монеты');if(e==='bgt'||e==='kuc'){const h=await oiHist(e,s,v,mult);if(h){h.hist=true;return h}}const key=e+s,z=oiAcc[key]=oiAcc[key]||[],now=Date.now();if(!z.length||now-z[z.length-1][0]>=25000)z.push([now,v]);else z[z.length-1]=[now,v];oiAccSave();a=z.slice()}
  a.sort((x,y)=>x[0]-y[0]);if(!a.length)throw new Error('нет данных');a.hist=hist;return a}
@@ -2363,12 +2382,12 @@ async function psFeed(k,syms){const tfB=cfg.psTf;
  if(k==='bin'){psWsOpen('bin',W+'/stream?streams='+syms.map(s=>s.toLowerCase()+'@kline_'+tfB).join('/'),d=>{const m=JSON.parse(d).data;if(m&&m.k)psChk(m.s,m.k,'bin')});return}
  if(k==='ast'){await psCt('ast');const L=astSy.size?syms.filter(s=>astSy.has(s)):syms;if(!L.length)return;psWsOpen('ast','wss://fstream.asterdex.com/stream?streams='+L.map(s=>s.toLowerCase()+'@kline_'+tfB).join('/'),d=>{const m=JSON.parse(d).data;if(m&&m.k)psChk(m.s,m.k,'ast')});return}
  if(k==='byb'){psWsOpen('byb','wss://stream.bybit.com/v5/public/linear',d=>{const m=JSON.parse(d);if(!m.topic||!m.data)return;const y=m.topic.split('.')[2],s=syms.find(z=>byN(z)===y)||y;m.data.forEach(x=>psAgg('byb',s,+x.start,+x.open,+x.high,+x.low,+x.close))},w=>{syms.forEach(s=>w.send(JSON.stringify({op:'subscribe',args:['kline.1.'+byN(s)]})));w._pi=setInterval(()=>{try{w.send('{"op":"ping"}')}catch(e){erq(e)}},20000)});return}
- if(k==='okx'){await psCt('okx');const mp={},args=[];syms.forEach(s=>{const c=[rbBase(s)+'-USDT-SWAP',rbB2(s)+'-USDT-SWAP'].find(i=>okCt[i]);if(c){mp[c]=s;args.push({channel:'candle1m',instId:c})}});if(!args.length)return;
+ if(k==='okx'){await psCt('okx');const mp={},args=[];syms.forEach(s=>{const c=kxN(s).map(b=>b+'-USDT-SWAP').find(i=>okCt[i]);if(c){mp[c]=s;args.push({channel:'candle1m',instId:c})}});if(!args.length)return;
   psWsOpen('okx','wss://ws.okx.com:8443/ws/v5/business',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;const s=mp[m.arg.instId];if(s)m.data.forEach(x=>psAgg('okx',s,+x[0],+x[1],+x[2],+x[3],+x[4]))},w=>{for(let i=0;i<args.length;i+=20)w.send(JSON.stringify({op:'subscribe',args:args.slice(i,i+20)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)});return}
- if(k==='bgt'){psWsOpen('bgt','wss://ws.bitget.com/v2/ws/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data||!Array.isArray(m.data))return;const s=m.arg.instId;m.data.forEach(x=>psAgg('bgt',s,+x[0],+x[1],+x[2],+x[3],+x[4]))},w=>{let i=0;const q=syms.slice(),t=setInterval(()=>{const a=q.splice(0,5);if(!a.length){clearInterval(t);return}try{w.send(JSON.stringify({op:'subscribe',args:a.map(s=>({instType:'USDT-FUTURES',channel:'candle1m',instId:s}))}))}catch(e){clearInterval(t)}},250);w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)});return}
- if(k==='gat'){await psCt('gat');const mp={};syms.forEach(s=>{const c=[rbBase(s)+'_USDT',rbB2(s)+'_USDT'].find(x=>gtCt[x]);if(c)mp[c]=s});const cs=Object.keys(mp);if(!cs.length)return;
+ if(k==='bgt'){const mp={};syms.forEach(s=>{mp[s]=s;const b=rbB2(s)+'USDT';if(!mp[b])mp[b]=s});psWsOpen('bgt','wss://ws.bitget.com/v2/ws/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data||!Array.isArray(m.data))return;const s=mp[m.arg.instId];if(s)m.data.forEach(x=>psAgg('bgt',s,+x[0],+x[1],+x[2],+x[3],+x[4]))},w=>{const q=Object.keys(mp),t=setInterval(()=>{const a=q.splice(0,5);if(!a.length){clearInterval(t);return}try{w.send(JSON.stringify({op:'subscribe',args:a.map(s=>({instType:'USDT-FUTURES',channel:'candle1m',instId:s}))}))}catch(e){clearInterval(t)}},250);w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)});return}
+ if(k==='gat'){await psCt('gat');const mp={};syms.forEach(s=>{const c=kxN(s).map(b=>b+'_USDT').find(x=>gtCt[x]);if(c)mp[c]=s});const cs=Object.keys(mp);if(!cs.length)return;
   psWsOpen('gat','wss://fx-ws.gateio.ws/v4/ws/usdt',d=>{const m=JSON.parse(d);if(m.channel!=='futures.candlesticks'||m.event!=='update')return;(m.result||[]).forEach(x=>{const s=mp[String(x.n).replace(/^1m_/,'')];if(s)psAgg('gat',s,x.t*1000,+x.o,+x.h,+x.l,+x.c)})},w=>{const T=()=>Math.floor(Date.now()/1000);cs.forEach(c=>w.send(JSON.stringify({time:T(),channel:'futures.candlesticks',event:'subscribe',payload:['1m',c]})));w._pi=setInterval(()=>{try{w.send(JSON.stringify({time:T(),channel:'futures.ping'}))}catch(e){erq(e)}},20000)});return}
- if(k==='mexc'){await psCt('mexc');const mp={};syms.forEach(s=>{const c=[rbBase(s)+'_USDT',rbB2(s)+'_USDT'].find(x=>mxCt[x]);if(c)mp[c]=s});const cs=Object.keys(mp);if(!cs.length)return;
+ if(k==='mexc'){await psCt('mexc');const mp={};syms.forEach(s=>{const c=kxN(s).map(b=>b+'_USDT').find(x=>mxCt[x]);if(c)mp[c]=s});const cs=Object.keys(mp);if(!cs.length)return;
   psWsOpen('mexc','wss://contract.mexc.com/edge',d=>{const m=JSON.parse(d);if(m.channel!=='push.kline'||!m.data)return;const x=m.data,s=mp[x.symbol||m.symbol];if(s)psAgg('mexc',s,x.t*1000,+x.o,+x.h,+x.l,+x.c)},w=>{cs.forEach(c=>w.send(JSON.stringify({method:'sub.kline',param:{symbol:c,interval:'Min1'}})));w._pi=setInterval(()=>{try{w.send('{"method":"ping"}')}catch(e){erq(e)}},15000)});return}
  if(k==='bgx'){if(!window.DecompressionStream)return;const mp={};syms.forEach(s=>mp[rbBase(s)+'-USDT']=s);
   psWsOpen('bgx','wss://open-api-swap.bingx.com/swap-market',async(d,w)=>{const t=typeof d==='string'?d:await gunz(d);if(t==='Ping'){try{w.send('Pong')}catch(e){erq(e)}return}const m=JSON.parse(t);if(!m.dataType||!m.data)return;const s=mp[m.dataType.split('@')[0]];if(!s)return;(Array.isArray(m.data)?m.data:[m.data]).forEach(x=>psAgg('bgx',s,Math.floor(+x.T/6e4)*6e4,+x.o,+x.h,+x.l,+x.c))},w=>{Object.keys(mp).forEach((c,i)=>w.send(JSON.stringify({id:'k'+i,reqType:'sub',dataType:c+'@kline_1m'})))})}}
@@ -2413,9 +2432,15 @@ const rbExN=k=>RBX[String(k).split('.')[0]]||k,rbIsSp=k=>String(k).endsWith('.s'
 const RBX={bin:'Binance',byb:'Bybit',okx:'OKX',bgt:'Bitget',gat:'Gate',mexc:'MEXC',bgx:'BingX',hl:'Hyperliquid',ast:'Aster'};const astSy=new Set(),hlSy=new Set();
 const RB=new Map(),rbTr={},rbBk={},rbWs={},rbSt={},rbAlT={},okCt={},okMap={};let rbRaf=0,rbSyms=[],rbKey='',rbF='all',rbFx='all',rbLines=[];
 const rbCnt={},rbRate={};setInterval(()=>{for(const k in rbCnt){rbRate[k]=rbCnt[k]||0;rbCnt[k]=0}},1000);
+// дешёвые монеты биржи продают пачками, и у каждой своя приставка: 1000PEPE, SHIB1000, 1000000MOG, 1MBABYDOGE, MBABYDOGE. kx разбирает имя: сама монета и сколько её в одной «штуке»
+function kx(s){const n=String(s).replace(/USDT$/,''),x=n.match(/^(1000000|10000|1000|1M)(?=[A-Z])/);if(x)return {b:n.slice(x[1].length),m:x[1]==='1M'?1e6:+x[1]};if(n==='SHIB1000')return {b:'SHIB',m:1e3};if(n==='MBABYDOGE')return {b:'BABYDOGE',m:1e6};return {b:n,m:1}}
+// под какими именами монета может быть на другой бирже, от самого похожего; первое — как на Binance
+function kxN(s){const n=String(s).replace(/USDT$/,''),k=kx(s);return k.m===1?[n]:[...new Set([n,k.b,'1000'+k.b,'10000'+k.b,'1000000'+k.b,'1M'+k.b,'M'+k.b,k.b+'1000'])]}
+// монета без приставки → имя на Binance: MOG → 1000000MOGUSDT
+let KXI=null,KXT=0;function kxS(b){if(D[b+'USDT'])return b+'USDT';if(!KXI||Date.now()-KXT>6e4){KXT=Date.now();KXI={};for(const s in D){const k=kx(s);if(k.m>1)KXI[k.b]=s}}return KXI[b]||null}
 // у 1000PEPE и подобных на OKX, Gate, MEXC и на споте торгуется сама монета: цена там в 1000 раз меньше, чем на графике
 // На Bybit SATS, наоборот, в 10 раз крупнее (10000SATS). 0 — цена не сходится и с множителем: на этой бирже под тем же именем другая монета
-const rbMul=(s,p)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,m=!/^1(000|M)/.test(s)?1:r>100?1000:r<.02?.001:r<.3?.1:1;return Math.abs(r/m-1)>.35?0:m};
+const rbMul=(s,p)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,m=kx(s).m===1&&r>.01?1:10**Math.round(Math.log10(r));return Math.abs(r/m-1)>.35?0:m};
 // как монета Binance называется на Bybit и Bitget, если иначе
 const BYN={'1000SHIBUSDT':'SHIB1000USDT','1000SATSUSDT':'10000SATSUSDT','1000CHEEMSUSDT':'1000000CHEEMSUSDT','1000WHYUSDT':'10000WHYUSDT','1MBABYDOGEUSDT':'1000000BABYDOGEUSDT'},byN=s=>BYN[s]||s;
 // MEXC и Bitget присылают пачку сделок от новых к старым. Без разворота соседние заявки одной стороны склеивались в одну большую, и робот на MEXC получал чужой размер
@@ -2542,25 +2567,25 @@ function rbByb(){const mp={},bk={},thr={};rbSyms.forEach(s=>mp[byN(s)]=s);const 
    const n=Date.now();if(n-(thr[s]||0)<300)return;thr[s]=n;rbBook('byb',s,[...b.b].sort((u,v)=>v[0]-u[0]).slice(0,20),[...b.a].sort((u,v)=>u[0]-v[0]).slice(0,20))}},
   w=>{bySub(w,ss);w._pi=setInterval(()=>{try{w.send('{"op":"ping"}')}catch(e){erq(e)}},20000)})}
 async function rbOkx(){rbSt.okx='…';await psCt('okx');if(!Object.keys(okCt).length)return rbFail('okx');
- const args=[];rbSyms.forEach(s=>{const b=s.replace(/USDT$/,''),c=[b+'-USDT-SWAP',b.replace(/^1000/,'')+'-USDT-SWAP'].find(i=>okCt[i]);if(!c)return;okMap[c]=s;args.push({channel:'trades',instId:c},{channel:'books5',instId:c})});if(!args.length)return;
+ const args=[];rbSyms.forEach(s=>{const c=kxN(s).map(b=>b+'-USDT-SWAP').find(i=>okCt[i]);if(!c)return;okMap[c]=s;args.push({channel:'trades',instId:c},{channel:'books5',instId:c})});if(!args.length)return;
  rbOpen('okx','wss://ws.okx.com:8443/ws/v5/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;rbSt.okx='ok';const inst=m.arg.instId,ct=okCt[inst],s=okMap[inst];if(!ct||!s)return;
   if(m.arg.channel==='trades')m.data.forEach(t=>rbTrade('okx',s,t.side==='buy'?'BUY':'SELL',+t.px,+(+t.sz*ct).toPrecision(10),+t.ts));
   else{const x=m.data[0];if(x)rbBook('okx',s,x.bids.map(v=>[+v[0],+(+v[1]*ct).toPrecision(10)]),x.asks.map(v=>[+v[0],+(+v[1]*ct).toPrecision(10)]))}},
   w=>{for(let i=0;i<args.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:args.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
-const rbBase=s=>s.replace(/USDT$/,''),rbB2=s=>rbBase(s).replace(/^1000/,'');
+const rbBase=s=>s.replace(/USDT$/,''),rbB2=s=>kx(s).b;
 function rbBgt(){const mp={};rbSyms.forEach(s=>{mp[s]=s;const b=rbB2(s)+'USDT';if(!mp[b])mp[b]=s});const ss=Object.keys(mp);/* PEPE, SHIB, FLOKI там без «1000», а BONK и SATS — с ним; незнакомое имя Bitget просто пропускает */rbSt.bgt='…';rbOpen('bgt','wss://ws.bitget.com/v2/ws/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;const s=mp[m.arg.instId];if(!s)return;
   if(m.arg.channel==='trade')oldFirst(m.data,'ts').forEach(t=>rbTrade('bgt',s,t.side==='buy'?'BUY':'SELL',+t.price,+t.size,+t.ts));
   else{const x=m.data[0];if(x)rbBook('bgt',s,x.bids.map(v=>[+v[0],+v[1]]),x.asks.map(v=>[+v[0],+v[1]]))}},
  w=>{const a=[];ss.forEach(s=>a.push({instType:'USDT-FUTURES',channel:'trade',instId:s},{instType:'USDT-FUTURES',channel:'books15',instId:s}));for(let i=0;i<a.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:a.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
 const gtCt={},mxCt={};
 async function rbGat(){rbSt.gat='…';await psCt('gat');if(!Object.keys(gtCt).length)return rbFail('gat');
- const map={};rbSyms.forEach(s=>{const c=[rbBase(s)+'_USDT',rbB2(s)+'_USDT'].find(x=>gtCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
+ const map={};rbSyms.forEach(s=>{const c=kxN(s).map(b=>b+'_USDT').find(x=>gtCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
  rbOpen('gat','wss://fx-ws.gateio.ws/v4/ws/usdt',d=>{const m=JSON.parse(d);if(m.event!=='update'&&m.event!=='all')return;
   if(m.channel==='futures.trades')(m.result||[]).forEach(t=>{const s=map[t.contract],ct=gtCt[t.contract];if(s&&ct)rbTrade('gat',s,t.size>0?'BUY':'SELL',+t.price,+(Math.abs(t.size)*ct).toPrecision(10),+t.create_time_ms||t.create_time*1000)});
   else if(m.channel==='futures.order_book'){const x=m.result,s=x&&map[x.contract],ct=x&&gtCt[x.contract];if(s&&ct)rbBook('gat',s,(x.bids||[]).map(v=>[+v.p,+(v.s*ct).toPrecision(10)]),(x.asks||[]).map(v=>[+v.p,+(v.s*ct).toPrecision(10)]))}},
   w=>{const T=()=>Math.floor(Date.now()/1000);cs.forEach(c=>{w.send(JSON.stringify({time:T(),channel:'futures.trades',event:'subscribe',payload:[c]}));w.send(JSON.stringify({time:T(),channel:'futures.order_book',event:'subscribe',payload:[c,'20','0']}))});w._pi=setInterval(()=>{try{w.send(JSON.stringify({time:T(),channel:'futures.ping'}))}catch(e){erq(e)}},20000)})}
 async function rbMexc(){rbSt.mexc='…';await psCt('mexc');if(!Object.keys(mxCt).length)return rbFail('mexc');
- const map={};rbSyms.forEach(s=>{const c=[rbBase(s)+'_USDT',rbB2(s)+'_USDT'].find(x=>mxCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
+ const map={};rbSyms.forEach(s=>{const c=kxN(s).map(b=>b+'_USDT').find(x=>mxCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
  rbOpen('mexc','wss://contract.mexc.com/edge',d=>{const m=JSON.parse(d);const s=map[m.symbol],ct=mxCt[m.symbol];if(!s||!ct)return;
   if(m.channel==='push.deal'){const a=Array.isArray(m.data)?m.data:[m.data];oldFirst(a.filter(Boolean),'t').forEach(t=>rbTrade('mexc',s,t.T===1?'BUY':'SELL',+t.p,+(t.v*ct).toPrecision(10),+t.t))}
   else if(m.channel==='push.depth.full'&&m.data)rbBook('mexc',s,(m.data.bids||[]).map(v=>[+v[0],+(v[1]*ct).toPrecision(10)]),(m.data.asks||[]).map(v=>[+v[0],+(v[1]*ct).toPrecision(10)]))},
@@ -2571,7 +2596,7 @@ function rbBgx(){if(!window.DecompressionStream){rbSt.bgx='err';return}rbSt.bgx=
   if(ch==='trade')oldFirst(Array.isArray(m.data)?m.data:[m.data],'T').forEach(x=>rbTrade('bgx',s,x.m?'SELL':'BUY',+x.p,+x.q,+x.T));
   else if(ch.startsWith('depth'))rbBook('bgx',s,(m.data.bids||[]).map(v=>[+v[0],+v[1]]),(m.data.asks||[]).map(v=>[+v[0],+v[1]]))},
   w=>{Object.keys(map).forEach((c,i)=>{w.send(JSON.stringify({id:'t'+i,reqType:'sub',dataType:c+'@trade'}));w.send(JSON.stringify({id:'d'+i,reqType:'sub',dataType:c+'@depth20@500ms'}))})})}
-async function rbHl(){rbSt.hl='…';await psCt('hl');if(!hlSy.size)return rbFail('hl');const map={};rbSyms.forEach(s=>{map[rbBase(s)]=s;map[rbB2(s)]=s;if(rbBase(s)!==rbB2(s))map['k'+rbB2(s)]=s});const coins=[...new Set(rbSyms.map(s=>rbBase(s).startsWith('1000')?'k'+rbB2(s):rbBase(s)))].filter(c=>hlSy.has(c));if(!coins.length){rbSt.hl='нет монет';return}
+async function rbHl(){rbSt.hl='…';await psCt('hl');if(!hlSy.size)return rbFail('hl');const map={};rbSyms.forEach(s=>{map[rbBase(s)]=s;map[rbB2(s)]=s;if(rbBase(s)!==rbB2(s))map['k'+rbB2(s)]=s;else if(!hlSy.has(rbBase(s))&&hlSy.has('k'+rbBase(s)))map['k'+rbBase(s)]=s});const coins=[...new Set(rbSyms.map(s=>['k'+rbB2(s),rbB2(s),rbBase(s)].find(c=>hlSy.has(c)&&map[c]===s)))].filter(c=>hlSy.has(c));if(!coins.length){rbSt.hl='нет монет';return}
  rbOpen('hl','wss://api.hyperliquid.xyz/ws',d=>{const m=JSON.parse(d);if(m.channel==='trades')(m.data||[]).forEach(t=>{const s=map[t.coin];if(s&&Date.now()-t.time<6e4)rbTrade('hl',s,t.side==='B'?'BUY':'SELL',+t.px,+t.sz,+t.time)});
   else if(m.channel==='l2Book'&&m.data){const s=map[m.data.coin],L=m.data.levels;if(s&&L)rbBook('hl',s,L[0].map(v=>[+v.px,+v.sz]),L[1].map(v=>[+v.px,+v.sz]))}},
   w=>{coins.forEach(c=>{w.send(JSON.stringify({method:'subscribe',subscription:{type:'trades',coin:c}}));w.send(JSON.stringify({method:'subscribe',subscription:{type:'l2Book',coin:c}}))});w._pi=setInterval(()=>{try{w.send('{"method":"ping"}')}catch(e){erq(e)}},50000)})}
@@ -2870,7 +2895,8 @@ function cvdSet(s,k){cvdLay();if(!cvdOn()){if(cvF){cvF.setData([]);cvS.setData([
  let cum=0;const d=k.map(x=>{cum+=cvdD(x);return {time:x[0]/1000-o,value:cum}}),L=k[k.length-1];CV={s,tf,lt:L[0]/1000-o,ld:cvdD(L)};CV.base=cum-CV.ld;cvF.setData(d);cvdSpot(s,k)}
 function cvdLive(x,t){if(!cvF||!cvdOn()||CV.s!==sel||CV.tf!==tf||x.Q==null)return;if(t>CV.lt){CV.base+=CV.ld;CV.lt=t}CV.ld=2*(+x.Q)-(+x.q);try{cvF.update({time:t,value:CV.base+CV.ld})}catch(e){erq(e)}}
 async function cvdSpot(s,k){if(!cvS)return;if(!cvdOn()||cfg.cvdSp===false){cvS.setData([]);return}const my=s+tf+k.length;cvSpT=my;
- try{if(CVNS.has(s)){cvS.setData([]);return}const q=async sy=>{const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${sy}&interval=${tf}&limit=${Math.min(1000,k.length)}`);return r.ok?r.json():null};let a=await q(s).catch(()=>null);if(!Array.isArray(a)&&/^1000+/.test(s))a=await q(s.replace(/^1000+/,'')).catch(()=>null);
+ try{if(CVNS.has(s)){cvS.setData([]);return}const q=async sy=>{const r=await fetch(`https://api.binance.com/api/v3/klines?symbol=${sy}&interval=${tf}&limit=${Math.min(1000,k.length)}`);if(r.ok)return r.json();if(r.status===400)return null;throw new Error('HTTP '+r.status)};let a=await q(s);if(!Array.isArray(a)&&kx(s).m>1)a=await q(kx(s).b+'USDT');   // 400 — такой пары нет; сбой сети — не повод навсегда считать, что у монеты нет спота
+ 
   if(cvSpT!==my||sel!==s)return;if(!Array.isArray(a)||!a.length){CVNS.add(s);cvS.setData([]);return}const o=off(),t0=+k[0][0];let cum=0;cvS.setData(a.filter(x=>+x[0]>=t0).map(x=>{cum+=cvdD(x);return {time:x[0]/1000-o,value:cum}}))}catch(e){try{cvS.setData([])}catch(_){erq(_)}}}
 setInterval(()=>{if(cvdOn()&&!document.hidden&&sel&&!/s$/.test(tf)&&CV.s===sel){const c=KC.get(sel+tf);if(c&&c.k)cvdSpot(sel,c.k)}},20000);
 // ===== ТЕПЛОВАЯ КАРТА СТАКАНА (как в Bookmap): по выбранной монете держим весь стакан Binance по потоку изменений,
@@ -3244,7 +3270,7 @@ const ABM={};async function abMeta(k,url,ttl,fn){const o=ABM[k];if(o&&Date.now()
 const nfUp=m=>{if(!m.nf)return 0;const p=m.iv*36e5,n=Date.now();return m.nf>n?m.nf:m.nf+Math.ceil((n-m.nf)/p)*p};
 // 1000PEPE на Binance — это PEPE на OKX, Gate, MEXC и споте, SHIB1000 на Bybit. Сводим к имени Binance и множителю цены, иначе таких монет в арбитраже нет
 const ABAL={};
-function abAl(k,raw,p){const n=abN(raw);if(D[n]||!(p>0))return [n,1];const c=n.slice(0,-4),b=c.replace(/^1000(?=[A-Z])|1000$/,'');for(const [s,m] of [['1000'+b+'USDT',b===c?1000:1]]){const P=D[s]&&D[s].p;if(P>0&&Math.abs(p*m/P-1)<.3){ABAL[k+'|'+n]=s;return [s,m]}}return [n,1]}
+function abAl(k,raw,p){const n=abN(raw);if(D[n]||!(p>0))return [n,1];const q=kx(n),s=kxS(q.b),P=s&&D[s]&&D[s].p;if(!(P>0))return [n,1];const m=kx(s).m/q.m;if(Math.abs(p*m/P-1)<.3){ABAL[k+'|'+n]=s;return [s,m]}return [n,1]}
 const abMu=(p,m)=>m===1?p:+(p*m).toPrecision(10);   // без хвостов вида 0.0040120000000000005
 // цена так, как она стоит на самой бирже: PEPE на OKX — 0.000004, а не 0.004
 const abPx=(x,p)=>x.mu&&x.mu!==1?+(p/x.mu).toPrecision(8):p;
@@ -3293,7 +3319,7 @@ const abFeeOf=(a,b)=>cfg.abFee===false?0:((ABFEE[a]||.1)+(ABFEE[b]||.1))*2;
 // статус ввода/вывода (публично отдают только Gate и Bitget)
 async function abWd(){try{(await jx('https://api.gateio.ws/api/v4/spot/currencies')).forEach(c=>{ABW['gat|'+c.currency]={d:!c.deposit_disabled,w:!c.withdraw_disabled,ch:(c.chains||[]).map(z=>({n:z.name,w:!z.withdraw_disabled,d:!z.deposit_disabled}))}})}catch(e){erq(e)}
  try{(await jx('https://api.bitget.com/api/v2/spot/public/coins')).data.forEach(c=>{const ch=c.chains||[];ABW['bgt|'+c.coin]={d:ch.some(x=>x.rechargeable==='true'),w:ch.some(x=>x.withdrawable==='true'),ch:ch.map(z=>({n:z.chain,w:z.withdrawable==='true',d:z.rechargeable==='true',fee:+z.withdrawFee}))}})}catch(e){erq(e)}}
-const abWs=(k,s)=>{const b=k.split('.')[0],c=s.replace(/USDT$/,'').replace(/^1000/,'');return ABW[b+'|'+c]};
+const abWs=(k,s)=>{const b=k.split('.')[0],c=kx(s).b;return ABW[b+'|'+c]};
 const ABVIA={mexc:'https://contract.mexc.com/api/v1/contract/ticker',bgx:'https://open-api.bingx.com/openApi/swap/v2/quote/ticker'};
 async function abPoll(){if(abBusy)return;abBusy=1;const ex=(cfg.abEx||Object.keys(ABX)).filter(k=>ABX[k]);await Promise.all(ex.map(async k=>{if(ABVIA[k]&&ABD[k]&&!ABD[k].err&&Date.now()-ABD[k].t<(cfg.abView?19e3:44e3)&&jxVia(ABVIA[k]))return;try{const nm=await abFetch(k),om=ABD[k]&&ABD[k].m,nw=Date.now();if(om)nm.forEach((e,s)=>{const o=om.get(s);if(o&&o.lt&&nw-o.lt<5000){e.b=o.b;e.a=o.a;e.lt=o.lt}});ABD[k]={m:nm,t:nw,err:''}}catch(e){ABD[k]=Object.assign(ABD[k]||{m:new Map(),t:0},{err:e.message})}}));abBusy=0;abLast=Date.now();abCalc();
  // глубина для верхних связок, которые сейчас видны
@@ -3476,7 +3502,7 @@ async function pmK(k,c){const N=40,sp=k.endsWith('.s'),x=k.split('.')[0];let a=[
  return a.filter(z=>z[1]>0&&isFinite(z[2])).sort((p,q)=>p[0]-q[0])}
 async function pmWhere(o){const c=o.s.replace(/USDT$/,'');const R=[];
  // 1000PEPE на OKX, Gate, Bitget и споте называется PEPE, 1000SHIB на Bybit — SHIB1000: не нашли под одним именем — пробуем второе
- const c2=c.replace(/^1000(?=[A-Z])/,''),N2=k=>k==='byb'?[byN(o.s).replace(/USDT$/,'')]:c2===c||k==='bin'||k==='ast'?[c]:k==='bgt'||k==='mexc'||k==='bgx'?[c,c2]:[c2];
+ const NN=kxN(o.s),c2=NN[1]||c,N2=k=>k==='byb'?[byN(o.s).replace(/USDT$/,'')]:c2===c||k==='bin'||k==='ast'?[c]:k==='mexc'?NN.slice(0,5):k==='gat'?[...new Set([c2,...NN])].filter(b=>!Object.keys(gtCt).length||gtCt[b+'_USDT']):k==='bgt'||k==='bgx'?[c,c2]:[c2];
  await Promise.all(Object.keys(PMEX).map(async k=>{try{let a=[];for(const q of N2(k)){try{a=await pmK(k,q)}catch(e){a=[]}if(a.length>=25)break}if(a.length<25)return;const n=a.length,b=pmMed(a.slice(0,n-15).map(z=>z[2])),rec=a.slice(n-15).reduce((s,z)=>s+z[2],0),ref=a[n-16][1],mv=(a[n-1][1]/ref-1)*100;
   let t0=null;const thr=Math.max(.5,Math.min(1.5,mv/2));for(let i=n-15;i<n;i++)if((a[i][1]/ref-1)*100>=thr){t0=a[i][0];break}
   R.push({k,mult:b>0?rec/(b*15):null,add:Math.max(0,rec-b*15),vol:rec,mv,t0})}catch(e){erq(e)}}));
@@ -4944,8 +4970,9 @@ function tourGo(i){if(i<0)return;if(i>=TOUR.length)return tourEnd();const tdir=i
  cd.style.left=Math.max(10,Math.min(innerWidth-cw-10,x))+'px';cd.style.top=Math.max(10,Math.min(innerHeight-ch-10,y))+'px'}
 addEventListener('keydown',e=>{const T=$('tour');if(!T||T.hidden)return;if(e.key==='ArrowRight'||e.key==='Enter'){e.preventDefault();e.stopPropagation();tourGo(tourI+1)}else if(e.key==='ArrowLeft'){e.preventDefault();e.stopPropagation();tourGo(tourI-1)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd()}},true);
 addEventListener('resize',()=>{const T=$('tour');if(T&&!T.hidden)tourGo(tourI)});
-const APPV='2026.12.23c';
-const NEWS=[{v:'2026.12.23c',d:'23 декабря',items:[['⇄','Арбитраж без пустышек','Алерт приходит, а призрак входит, только если связка на самом деле есть в стаканах. Связки, которых в стаканах уже нет, бледные и стоят внизу. «С $1000» больше не обещает прибыль, если на $1000 не хватает заявок.','Вкладка «Арбитраж»'],['🤖','Размер робота считается верно','MEXC и Bitget присылают сделки от новых к старым, и две разные заявки склеивались в одну. Теперь каждая считается отдельно.','Вкладка «Роботы»'],['🐸','Цены и ссылки для PEPE, SHIB, BONK','В подробностях арбитража цена такая, как на самой бирже, ссылка ведёт на нужную пару, а графики двух бирж совпадают по масштабу.','Арбитраж → строка связки']]},
+const APPV='2026.12.23d';
+const NEWS=[{v:'2026.12.23d',d:'23 декабря',items:[['📒','«Мои сделки» считаются верно','Переворот позиции одной заявкой, режим хеджа, комиссия в BNB и больше 1000 исполнений за неделю раньше давали неверный вход и прибыль. И новые сделки появляются на графике сами, без перезагрузки.','⚙ → «Мои сделки»'],['🐸','MOG, BABYDOGE, CHEEMS на всех биржах','У каждой биржи своя приставка: 1000000MOG, 1MBABYDOGE, 1MCHEEMS. Теперь скринер понимает их все — в роботах, арбитраже, ОИ и ончейне.','Вкладки «Роботы» и «Арбитраж»'],['🧠','Умные кошельки — по-честному','Удачность покупки проверяется по свечам биржи за 6 часов. Раньше, если компьютер был выключен, удачные покупки записывались в неудачные.','Ончейн → Умные кошельки']]},
+ {v:'2026.12.23c',d:'23 декабря',items:[['⇄','Арбитраж без пустышек','Алерт приходит, а призрак входит, только если связка на самом деле есть в стаканах. Связки, которых в стаканах уже нет, бледные и стоят внизу. «С $1000» больше не обещает прибыль, если на $1000 не хватает заявок.','Вкладка «Арбитраж»'],['🤖','Размер робота считается верно','MEXC и Bitget присылают сделки от новых к старым, и две разные заявки склеивались в одну. Теперь каждая считается отдельно.','Вкладка «Роботы»'],['🐸','Цены и ссылки для PEPE, SHIB, BONK','В подробностях арбитража цена такая, как на самой бирже, ссылка ведёт на нужную пару, а графики двух бирж совпадают по масштабу.','Арбитраж → строка связки']]},
  {v:'2026.12.23b',d:'23 декабря',items:[['🔐','Ключи не уходят с настройками','В тексте «Экспорт и импорт» раньше были вход в Telegram, токен бота и ключи Binance: кто получил этот текст, получал и доступ. Теперь их там нет, а чужой вход из вставленного текста не принимается.','⚙ → Основное → «Перенос настроек»'],['🩹','Скринер всегда открывается','Если в браузере испортилась одна настройка или запись истории, скринер возьмёт для неё обычное значение. Раньше из-за этого он мог не открыться совсем.','']]},
  {v:'2026.12.23a',d:'23 декабря',items:[['🤖','Роботы видны на всех биржах','Спот Bybit и Gate и фьючерсы Hyperliquid молчали, если хотя бы одной монеты на бирже не было. Теперь слушаются все, и роботов находится больше.','Вкладка «Роботы»'],['🐸','PEPE, SHIB, BONK, SATS на всех биржах','На разных биржах эти монеты называются по-разному (1000PEPE, PEPE, SHIB1000). Роботы, арбитраж, лента и ОИ теперь понимают, что это одна монета.',''],['💸','Честный фандинг в арбитраже','У MEXC, OKX и Aster учитывается настоящий период выплат (1, 4 или 8 часов). Раньше часовой фандинг считался восьмичасовым и рисовал прибыль, которой нет.','Вкладка «Арбитраж» → «Фандинг»']]},
  {v:'2026.12.22z',d:'22 декабря',items:[['📏','Линейка на колёсике мыши','Зажмите колёсико на графике и тяните: проценты, число свечей и время. Отпустили — исчезла. Shift + левая кнопка тоже работает.','Все графики: основной, ОИ, арбитраж, окна роботов, сделки призрака']]},
@@ -5379,11 +5406,11 @@ function whyText(x,m,pf){const up=x.dir>0,R=[],tp=(x.tape||[]).filter(q=>q[1]&&q
 function whyWalls(d,L){const n=Date.now(),W=d.wl||(d.wl={});for(const x of L){const k=x.side+':'+x.p,o=W[k];W[k]={side:x.side,p:x.p,usd:Math.max(x.usd,o?o.usd:0),t:n}}for(const k in W)if(n-W[k].t>6e5)delete W[k]}
 var WLQ={};
 function whyLiq(s,side,usd,t){if(!(usd>0))return;const a=WLQ[s]||(WLQ[s]=[]),n=Date.now();a.push([t||n,side,usd]);while(a.length&&(a[0][0]<n-96e4||a.length>600))a.shift()}
-async function whyTapes(s,t0,tm){const lim=p=>Promise.race([p.catch(()=>null),new Promise(r=>setTimeout(r,2200,null))]),b=s.replace(/USDT$/,''),alt=b.replace(/^1000/,''),
+async function whyTapes(s,t0,tm){const lim=p=>Promise.race([p.catch(()=>null),new Promise(r=>setTimeout(r,2200,null))]),NN=kxN(s),
  bin=async()=>{let R=[],q=`&startTime=${tm}`;for(let i=0;i<3;i++){const a=await j(`${F}/fapi/v1/aggTrades?symbol=${s}${q}&limit=1000`);if(!Array.isArray(a)||!a.length)break;R=R.concat(a.map(x=>({t:x.T,d:x.m?-1:1,p:+x.p,u:+x.p*+x.q})));if(a.length<1000||a[a.length-1].T>tm+9e4)break;q=`&fromId=${a[a.length-1].a+1}`}return R},
  byb=async()=>{const r=await jx(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${byN(s)}&limit=1000`);return ((r.result&&r.result.list)||[]).map(x=>({t:+x.time,d:x.side==='Buy'?1:-1,p:+x.price,u:+x.price*+x.size}))},
- okx=async()=>{await psCt('okx');const c=[b,alt].map(x=>x+'-USDT-SWAP').find(x=>okCt[x]);if(!c)return null;const r=await jx(`https://www.okx.com/api/v5/market/trades?instId=${c}&limit=500`);return (r.data||[]).map(x=>({t:+x.ts,d:x.side==='buy'?1:-1,p:+x.px,u:+x.px*+x.sz*okCt[c]}))},
- gat=async()=>{await psCt('gat');const c=[b,alt].map(x=>x+'_USDT').find(x=>gtCt[x]);if(!c)return null;const r=await jx(`https://api.gateio.ws/api/v4/futures/usdt/trades?contract=${c}&limit=1000`);return (Array.isArray(r)?r:[]).map(x=>({t:Math.round(+x.create_time_ms*1e3)||+x.create_time*1e3,d:+x.size>0?1:-1,p:+x.price,u:Math.abs(+x.size)*+x.price*gtCt[c]}))},
+ okx=async()=>{await psCt('okx');const c=NN.map(x=>x+'-USDT-SWAP').find(x=>okCt[x]);if(!c)return null;const r=await jx(`https://www.okx.com/api/v5/market/trades?instId=${c}&limit=500`);return (r.data||[]).map(x=>({t:+x.ts,d:x.side==='buy'?1:-1,p:+x.px,u:+x.px*+x.sz*okCt[c]}))},
+ gat=async()=>{await psCt('gat');const c=NN.map(x=>x+'_USDT').find(x=>gtCt[x]);if(!c)return null;const r=await jx(`https://api.gateio.ws/api/v4/futures/usdt/trades?contract=${c}&limit=1000`);return (Array.isArray(r)?r:[]).map(x=>({t:Math.round(+x.create_time_ms*1e3)||+x.create_time*1e3,d:+x.size>0?1:-1,p:+x.price,u:Math.abs(+x.size)*+x.price*gtCt[c]}))},
  E=[['bin',bin],['byb',byb],['okx',okx],['gat',gat]];
  return (await Promise.all(E.map(async([k,f])=>{const T=await lim(f());return [k,T?T.filter(x=>x.t>=t0):[]]}))).filter(x=>x[1].length)}
 // K — минутки монеты (как их отдаёт биржа), W — окно импульса в минутах

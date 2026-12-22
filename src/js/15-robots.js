@@ -4,9 +4,15 @@ const rbExN=k=>RBX[String(k).split('.')[0]]||k,rbIsSp=k=>String(k).endsWith('.s'
 const RBX={bin:'Binance',byb:'Bybit',okx:'OKX',bgt:'Bitget',gat:'Gate',mexc:'MEXC',bgx:'BingX',hl:'Hyperliquid',ast:'Aster'};const astSy=new Set(),hlSy=new Set();
 const RB=new Map(),rbTr={},rbBk={},rbWs={},rbSt={},rbAlT={},okCt={},okMap={};let rbRaf=0,rbSyms=[],rbKey='',rbF='all',rbFx='all',rbLines=[];
 const rbCnt={},rbRate={};setInterval(()=>{for(const k in rbCnt){rbRate[k]=rbCnt[k]||0;rbCnt[k]=0}},1000);
+// дешёвые монеты биржи продают пачками, и у каждой своя приставка: 1000PEPE, SHIB1000, 1000000MOG, 1MBABYDOGE, MBABYDOGE. kx разбирает имя: сама монета и сколько её в одной «штуке»
+function kx(s){const n=String(s).replace(/USDT$/,''),x=n.match(/^(1000000|10000|1000|1M)(?=[A-Z])/);if(x)return {b:n.slice(x[1].length),m:x[1]==='1M'?1e6:+x[1]};if(n==='SHIB1000')return {b:'SHIB',m:1e3};if(n==='MBABYDOGE')return {b:'BABYDOGE',m:1e6};return {b:n,m:1}}
+// под какими именами монета может быть на другой бирже, от самого похожего; первое — как на Binance
+function kxN(s){const n=String(s).replace(/USDT$/,''),k=kx(s);return k.m===1?[n]:[...new Set([n,k.b,'1000'+k.b,'10000'+k.b,'1000000'+k.b,'1M'+k.b,'M'+k.b,k.b+'1000'])]}
+// монета без приставки → имя на Binance: MOG → 1000000MOGUSDT
+let KXI=null,KXT=0;function kxS(b){if(D[b+'USDT'])return b+'USDT';if(!KXI||Date.now()-KXT>6e4){KXT=Date.now();KXI={};for(const s in D){const k=kx(s);if(k.m>1)KXI[k.b]=s}}return KXI[b]||null}
 // у 1000PEPE и подобных на OKX, Gate, MEXC и на споте торгуется сама монета: цена там в 1000 раз меньше, чем на графике
 // На Bybit SATS, наоборот, в 10 раз крупнее (10000SATS). 0 — цена не сходится и с множителем: на этой бирже под тем же именем другая монета
-const rbMul=(s,p)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,m=!/^1(000|M)/.test(s)?1:r>100?1000:r<.02?.001:r<.3?.1:1;return Math.abs(r/m-1)>.35?0:m};
+const rbMul=(s,p)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,m=kx(s).m===1&&r>.01?1:10**Math.round(Math.log10(r));return Math.abs(r/m-1)>.35?0:m};
 // как монета Binance называется на Bybit и Bitget, если иначе
 const BYN={'1000SHIBUSDT':'SHIB1000USDT','1000SATSUSDT':'10000SATSUSDT','1000CHEEMSUSDT':'1000000CHEEMSUSDT','1000WHYUSDT':'10000WHYUSDT','1MBABYDOGEUSDT':'1000000BABYDOGEUSDT'},byN=s=>BYN[s]||s;
 // MEXC и Bitget присылают пачку сделок от новых к старым. Без разворота соседние заявки одной стороны склеивались в одну большую, и робот на MEXC получал чужой размер
@@ -133,25 +139,25 @@ function rbByb(){const mp={},bk={},thr={};rbSyms.forEach(s=>mp[byN(s)]=s);const 
    const n=Date.now();if(n-(thr[s]||0)<300)return;thr[s]=n;rbBook('byb',s,[...b.b].sort((u,v)=>v[0]-u[0]).slice(0,20),[...b.a].sort((u,v)=>u[0]-v[0]).slice(0,20))}},
   w=>{bySub(w,ss);w._pi=setInterval(()=>{try{w.send('{"op":"ping"}')}catch(e){erq(e)}},20000)})}
 async function rbOkx(){rbSt.okx='…';await psCt('okx');if(!Object.keys(okCt).length)return rbFail('okx');
- const args=[];rbSyms.forEach(s=>{const b=s.replace(/USDT$/,''),c=[b+'-USDT-SWAP',b.replace(/^1000/,'')+'-USDT-SWAP'].find(i=>okCt[i]);if(!c)return;okMap[c]=s;args.push({channel:'trades',instId:c},{channel:'books5',instId:c})});if(!args.length)return;
+ const args=[];rbSyms.forEach(s=>{const c=kxN(s).map(b=>b+'-USDT-SWAP').find(i=>okCt[i]);if(!c)return;okMap[c]=s;args.push({channel:'trades',instId:c},{channel:'books5',instId:c})});if(!args.length)return;
  rbOpen('okx','wss://ws.okx.com:8443/ws/v5/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;rbSt.okx='ok';const inst=m.arg.instId,ct=okCt[inst],s=okMap[inst];if(!ct||!s)return;
   if(m.arg.channel==='trades')m.data.forEach(t=>rbTrade('okx',s,t.side==='buy'?'BUY':'SELL',+t.px,+(+t.sz*ct).toPrecision(10),+t.ts));
   else{const x=m.data[0];if(x)rbBook('okx',s,x.bids.map(v=>[+v[0],+(+v[1]*ct).toPrecision(10)]),x.asks.map(v=>[+v[0],+(+v[1]*ct).toPrecision(10)]))}},
   w=>{for(let i=0;i<args.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:args.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
-const rbBase=s=>s.replace(/USDT$/,''),rbB2=s=>rbBase(s).replace(/^1000/,'');
+const rbBase=s=>s.replace(/USDT$/,''),rbB2=s=>kx(s).b;
 function rbBgt(){const mp={};rbSyms.forEach(s=>{mp[s]=s;const b=rbB2(s)+'USDT';if(!mp[b])mp[b]=s});const ss=Object.keys(mp);/* PEPE, SHIB, FLOKI там без «1000», а BONK и SATS — с ним; незнакомое имя Bitget просто пропускает */rbSt.bgt='…';rbOpen('bgt','wss://ws.bitget.com/v2/ws/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;const s=mp[m.arg.instId];if(!s)return;
   if(m.arg.channel==='trade')oldFirst(m.data,'ts').forEach(t=>rbTrade('bgt',s,t.side==='buy'?'BUY':'SELL',+t.price,+t.size,+t.ts));
   else{const x=m.data[0];if(x)rbBook('bgt',s,x.bids.map(v=>[+v[0],+v[1]]),x.asks.map(v=>[+v[0],+v[1]]))}},
  w=>{const a=[];ss.forEach(s=>a.push({instType:'USDT-FUTURES',channel:'trade',instId:s},{instType:'USDT-FUTURES',channel:'books15',instId:s}));for(let i=0;i<a.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:a.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
 const gtCt={},mxCt={};
 async function rbGat(){rbSt.gat='…';await psCt('gat');if(!Object.keys(gtCt).length)return rbFail('gat');
- const map={};rbSyms.forEach(s=>{const c=[rbBase(s)+'_USDT',rbB2(s)+'_USDT'].find(x=>gtCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
+ const map={};rbSyms.forEach(s=>{const c=kxN(s).map(b=>b+'_USDT').find(x=>gtCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
  rbOpen('gat','wss://fx-ws.gateio.ws/v4/ws/usdt',d=>{const m=JSON.parse(d);if(m.event!=='update'&&m.event!=='all')return;
   if(m.channel==='futures.trades')(m.result||[]).forEach(t=>{const s=map[t.contract],ct=gtCt[t.contract];if(s&&ct)rbTrade('gat',s,t.size>0?'BUY':'SELL',+t.price,+(Math.abs(t.size)*ct).toPrecision(10),+t.create_time_ms||t.create_time*1000)});
   else if(m.channel==='futures.order_book'){const x=m.result,s=x&&map[x.contract],ct=x&&gtCt[x.contract];if(s&&ct)rbBook('gat',s,(x.bids||[]).map(v=>[+v.p,+(v.s*ct).toPrecision(10)]),(x.asks||[]).map(v=>[+v.p,+(v.s*ct).toPrecision(10)]))}},
   w=>{const T=()=>Math.floor(Date.now()/1000);cs.forEach(c=>{w.send(JSON.stringify({time:T(),channel:'futures.trades',event:'subscribe',payload:[c]}));w.send(JSON.stringify({time:T(),channel:'futures.order_book',event:'subscribe',payload:[c,'20','0']}))});w._pi=setInterval(()=>{try{w.send(JSON.stringify({time:T(),channel:'futures.ping'}))}catch(e){erq(e)}},20000)})}
 async function rbMexc(){rbSt.mexc='…';await psCt('mexc');if(!Object.keys(mxCt).length)return rbFail('mexc');
- const map={};rbSyms.forEach(s=>{const c=[rbBase(s)+'_USDT',rbB2(s)+'_USDT'].find(x=>mxCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
+ const map={};rbSyms.forEach(s=>{const c=kxN(s).map(b=>b+'_USDT').find(x=>mxCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
  rbOpen('mexc','wss://contract.mexc.com/edge',d=>{const m=JSON.parse(d);const s=map[m.symbol],ct=mxCt[m.symbol];if(!s||!ct)return;
   if(m.channel==='push.deal'){const a=Array.isArray(m.data)?m.data:[m.data];oldFirst(a.filter(Boolean),'t').forEach(t=>rbTrade('mexc',s,t.T===1?'BUY':'SELL',+t.p,+(t.v*ct).toPrecision(10),+t.t))}
   else if(m.channel==='push.depth.full'&&m.data)rbBook('mexc',s,(m.data.bids||[]).map(v=>[+v[0],+(v[1]*ct).toPrecision(10)]),(m.data.asks||[]).map(v=>[+v[0],+(v[1]*ct).toPrecision(10)]))},
@@ -162,7 +168,7 @@ function rbBgx(){if(!window.DecompressionStream){rbSt.bgx='err';return}rbSt.bgx=
   if(ch==='trade')oldFirst(Array.isArray(m.data)?m.data:[m.data],'T').forEach(x=>rbTrade('bgx',s,x.m?'SELL':'BUY',+x.p,+x.q,+x.T));
   else if(ch.startsWith('depth'))rbBook('bgx',s,(m.data.bids||[]).map(v=>[+v[0],+v[1]]),(m.data.asks||[]).map(v=>[+v[0],+v[1]]))},
   w=>{Object.keys(map).forEach((c,i)=>{w.send(JSON.stringify({id:'t'+i,reqType:'sub',dataType:c+'@trade'}));w.send(JSON.stringify({id:'d'+i,reqType:'sub',dataType:c+'@depth20@500ms'}))})})}
-async function rbHl(){rbSt.hl='…';await psCt('hl');if(!hlSy.size)return rbFail('hl');const map={};rbSyms.forEach(s=>{map[rbBase(s)]=s;map[rbB2(s)]=s;if(rbBase(s)!==rbB2(s))map['k'+rbB2(s)]=s});const coins=[...new Set(rbSyms.map(s=>rbBase(s).startsWith('1000')?'k'+rbB2(s):rbBase(s)))].filter(c=>hlSy.has(c));if(!coins.length){rbSt.hl='нет монет';return}
+async function rbHl(){rbSt.hl='…';await psCt('hl');if(!hlSy.size)return rbFail('hl');const map={};rbSyms.forEach(s=>{map[rbBase(s)]=s;map[rbB2(s)]=s;if(rbBase(s)!==rbB2(s))map['k'+rbB2(s)]=s;else if(!hlSy.has(rbBase(s))&&hlSy.has('k'+rbBase(s)))map['k'+rbBase(s)]=s});const coins=[...new Set(rbSyms.map(s=>['k'+rbB2(s),rbB2(s),rbBase(s)].find(c=>hlSy.has(c)&&map[c]===s)))].filter(c=>hlSy.has(c));if(!coins.length){rbSt.hl='нет монет';return}
  rbOpen('hl','wss://api.hyperliquid.xyz/ws',d=>{const m=JSON.parse(d);if(m.channel==='trades')(m.data||[]).forEach(t=>{const s=map[t.coin];if(s&&Date.now()-t.time<6e4)rbTrade('hl',s,t.side==='B'?'BUY':'SELL',+t.px,+t.sz,+t.time)});
   else if(m.channel==='l2Book'&&m.data){const s=map[m.data.coin],L=m.data.levels;if(s&&L)rbBook('hl',s,L[0].map(v=>[+v.px,+v.sz]),L[1].map(v=>[+v.px,+v.sz]))}},
   w=>{coins.forEach(c=>{w.send(JSON.stringify({method:'subscribe',subscription:{type:'trades',coin:c}}));w.send(JSON.stringify({method:'subscribe',subscription:{type:'l2Book',coin:c}}))});w._pi=setInterval(()=>{try{w.send('{"method":"ping"}')}catch(e){erq(e)}},50000)})}

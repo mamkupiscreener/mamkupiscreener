@@ -10,7 +10,7 @@ const ABM={};async function abMeta(k,url,ttl,fn){const o=ABM[k];if(o&&Date.now()
 const nfUp=m=>{if(!m.nf)return 0;const p=m.iv*36e5,n=Date.now();return m.nf>n?m.nf:m.nf+Math.ceil((n-m.nf)/p)*p};
 // 1000PEPE на Binance — это PEPE на OKX, Gate, MEXC и споте, SHIB1000 на Bybit. Сводим к имени Binance и множителю цены, иначе таких монет в арбитраже нет
 const ABAL={};
-function abAl(k,raw,p){const n=abN(raw);if(D[n]||!(p>0))return [n,1];const c=n.slice(0,-4),b=c.replace(/^1000(?=[A-Z])|1000$/,'');for(const [s,m] of [['1000'+b+'USDT',b===c?1000:1]]){const P=D[s]&&D[s].p;if(P>0&&Math.abs(p*m/P-1)<.3){ABAL[k+'|'+n]=s;return [s,m]}}return [n,1]}
+function abAl(k,raw,p){const n=abN(raw);if(D[n]||!(p>0))return [n,1];const q=kx(n),s=kxS(q.b),P=s&&D[s]&&D[s].p;if(!(P>0))return [n,1];const m=kx(s).m/q.m;if(Math.abs(p*m/P-1)<.3){ABAL[k+'|'+n]=s;return [s,m]}return [n,1]}
 const abMu=(p,m)=>m===1?p:+(p*m).toPrecision(10);   // без хвостов вида 0.0040120000000000005
 // цена так, как она стоит на самой бирже: PEPE на OKX — 0.000004, а не 0.004
 const abPx=(x,p)=>x.mu&&x.mu!==1?+(p/x.mu).toPrecision(8):p;
@@ -59,7 +59,7 @@ const abFeeOf=(a,b)=>cfg.abFee===false?0:((ABFEE[a]||.1)+(ABFEE[b]||.1))*2;
 // статус ввода/вывода (публично отдают только Gate и Bitget)
 async function abWd(){try{(await jx('https://api.gateio.ws/api/v4/spot/currencies')).forEach(c=>{ABW['gat|'+c.currency]={d:!c.deposit_disabled,w:!c.withdraw_disabled,ch:(c.chains||[]).map(z=>({n:z.name,w:!z.withdraw_disabled,d:!z.deposit_disabled}))}})}catch(e){erq(e)}
  try{(await jx('https://api.bitget.com/api/v2/spot/public/coins')).data.forEach(c=>{const ch=c.chains||[];ABW['bgt|'+c.coin]={d:ch.some(x=>x.rechargeable==='true'),w:ch.some(x=>x.withdrawable==='true'),ch:ch.map(z=>({n:z.chain,w:z.withdrawable==='true',d:z.rechargeable==='true',fee:+z.withdrawFee}))}})}catch(e){erq(e)}}
-const abWs=(k,s)=>{const b=k.split('.')[0],c=s.replace(/USDT$/,'').replace(/^1000/,'');return ABW[b+'|'+c]};
+const abWs=(k,s)=>{const b=k.split('.')[0],c=kx(s).b;return ABW[b+'|'+c]};
 const ABVIA={mexc:'https://contract.mexc.com/api/v1/contract/ticker',bgx:'https://open-api.bingx.com/openApi/swap/v2/quote/ticker'};
 async function abPoll(){if(abBusy)return;abBusy=1;const ex=(cfg.abEx||Object.keys(ABX)).filter(k=>ABX[k]);await Promise.all(ex.map(async k=>{if(ABVIA[k]&&ABD[k]&&!ABD[k].err&&Date.now()-ABD[k].t<(cfg.abView?19e3:44e3)&&jxVia(ABVIA[k]))return;try{const nm=await abFetch(k),om=ABD[k]&&ABD[k].m,nw=Date.now();if(om)nm.forEach((e,s)=>{const o=om.get(s);if(o&&o.lt&&nw-o.lt<5000){e.b=o.b;e.a=o.a;e.lt=o.lt}});ABD[k]={m:nm,t:nw,err:''}}catch(e){ABD[k]=Object.assign(ABD[k]||{m:new Map(),t:0},{err:e.message})}}));abBusy=0;abLast=Date.now();abCalc();
  // глубина для верхних связок, которые сейчас видны
