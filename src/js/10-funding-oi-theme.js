@@ -15,15 +15,16 @@ const arr=r=>{if(!Array.isArray(r))throw new Error(r.msg||'ошибка');return
 let oiAcc={};try{oiAcc=JSON.parse(localStorage.getItem('oiacc')||'{}');for(const k in oiAcc)if(k.startsWith('bgx')&&oiAcc[k].some(z=>z[1]>5e6))delete oiAcc[k]}catch(e){erq(e)}let oiAccT=0;
 function oiAccSave(){if(Date.now()-oiAccT<20000)return;oiAccT=Date.now();const lim=Date.now()-24*36e5;for(const k in oiAcc){oiAcc[k]=oiAcc[k].filter(x=>x[0]>lim);if(!oiAcc[k].length)delete oiAcc[k]}try{localStorage.setItem('oiacc',JSON.stringify(oiAcc))}catch(e){erq(e)}}
 // запрос к бирже: сначала напрямую, при запрете браузера — через воркер. У воркера дневной лимит запросов общий с ботом, поэтому зря его не тратим:
-// «такой монеты нет» (400/404) — ответ окончательный; биржа, которая трижды подряд не пустила напрямую, 10 минут идёт сразу через воркер; если и он трижды не смог — пауза от 30 с до 5 минут
-const JXH={};
-async function jx(u,opt){let h='';try{h=new URL(u).host}catch(e){}const H=JXH[h]||(JXH[h]={n:0,skip:0,pn:0,wait:0});let er=null;
- if(H.skip<=Date.now()){let r=null;try{r=await fetch(u,opt)}catch(e){er=e}
-  if(r){H.n=0;if(r.ok)return await r.json();er=new Error('HTTP '+r.status);if(r.status===400||r.status===404)throw er}
-  else if(++H.n>=3&&WORKER_URL){H.n=0;H.skip=Date.now()+6e5}}
- if(!WORKER_URL)throw er||new Error('нет связи');if(H.wait>Date.now())throw new Error('биржа не отвечает');
+// «такой монеты нет» (400/404) — ответ окончательный; раздел биржи, который трижды подряд не пустил напрямую, а через воркер ответил, 10 минут идёт сразу через воркер.
+// Считаем по разделам, а не по бирже целиком: у OKX браузеру закрыта только история ОИ, и раньше за ней в воркер на 10 минут уходили и цены, и стаканы. Воркер трижды не смог — пауза от 30 с до 5 минут
+const JXH={};let jxW=0;const jxK=u=>{try{const x=new URL(u);return x.host+x.pathname.split('/').slice(0,4).join('/')}catch(e){return ''}},jxVia=u=>(JXH[jxK(u)]||{skip:0}).skip>Date.now();
+async function jx(u,opt){const k=jxK(u),H=JXH[k]||(JXH[k]={n:0,skip:0,pn:0,wait:0});let er=null,shut=false;
+ if(H.skip<=Date.now()){let r=null;try{r=await fetch(u,opt)}catch(e){er=e;shut=true}
+  if(r){H.n=0;if(r.ok)return await r.json();er=new Error('HTTP '+r.status);if(r.status===400||r.status===404)throw er}}
+ if(!WORKER_URL)throw er||new Error('нет связи');if(Math.max(H.wait,jxW)>Date.now())throw new Error('биржа не отвечает');
  let r=null;try{r=await fetch(WORKER_URL+'/px?u='+encodeURIComponent(u),opt&&opt.method==='POST'?{method:'POST',headers:{'Content-Type':'application/json'},body:opt.body}:undefined)}catch(e){er=e}
- if(r&&r.ok){H.pn=0;return r.json()}if(!r||r.status!==400&&r.status!==404){if(++H.pn>=3)H.wait=Date.now()+Math.min(3e5,3e4*2**(H.pn-3))}throw new Error('прокси '+(r?r.status:'недоступен'))}
+ if(r&&r.ok){H.pn=0;if(shut&&++H.n>=3){H.n=0;H.skip=Date.now()+6e5}return r.json()}
+ if(r&&r.status===429)jxW=Date.now()+6e4;else if(!r||r.status!==400&&r.status!==404){if(++H.pn>=3)H.wait=Date.now()+Math.min(3e5,3e4*2**(H.pn-3))}throw new Error('прокси '+(r?r.status:'недоступен'))}
 const OIC=new Map();let oiLayT=0;
 function oiLay(){if(oiLayT)return;oiLayT=requestAnimationFrame(()=>{oiLayT=0;try{const N=$('oin');if(N&&Object.values(oc).some(o=>o.a))N.textContent='';layoutOI();syncR();oiWaitNote()}catch(e){erq(e)}})}
 function oiGetC(e,s,ttl){const k=e+'|'+s,c=OIC.get(k),now=Date.now();if(c&&c.a&&(c.p||now-c.t<(ttl||25000)))return Promise.resolve(c.a);if(c&&c.p)return c.p;
@@ -41,13 +42,19 @@ function oiHistLoad(e,s,mult){const k=e+s,c=OIH.get(k),now=Date.now();if(c&&c.p)
  if(OIH.size>300)OIH.delete(OIH.keys().next().value);OIH.set(k,{t:c?c.t:0,r:c&&c.r,p});return p}
 async function oiHist(e,s,v,mult){const r=await Promise.race([oiHistLoad(e,s,mult),new Promise(z=>setTimeout(()=>z(null),4000))]);if(!r||!(v>0))return null;const l=r[r.length-1];if(Date.now()-l[0]>36e5)return null;
  const i=[1,2].filter(i=>l[i]>0&&Math.abs(l[i]/v-1)<.3).sort((x,y)=>Math.abs(l[x]/v-1)-Math.abs(l[y]/v-1))[0];if(!i)return null;const a=r.map(x=>[x[0],x[i]]),now=Date.now();if(now>l[0])a.push([now,v]);return a}
-async function oiGet(e,s){const b=s.replace('USDT','');let a,hist=true,mult=1;
+// 1000PEPE: на OKX, Gate, Bitget и других контракт на саму монету — имя без «1000», а ОИ в 1000 раз больше. Какое имя подошло — запоминаем
+const OIN={};
+async function oiGet(e,s){const s2=rbB2(s)+'USDT',k=e+s;if(s2===s||e==='bin'||e==='byb'||e==='hl'||e==='ast')return oiGet1(e,s);
+ if(!OIN[k]&&(e==='okx'||e==='gat')){await psCt(e);const C=e==='okx'?okCt:gtCt,n=x=>x.replace('USDT',e==='okx'?'-USDT-SWAP':'_USDT');if(Object.keys(C).length)OIN[k]=C[n(s)]?1:2}
+ if(OIN[k]!==2)try{const a=await oiGet1(e,s);OIN[k]=1;return a}catch(er){if(OIN[k]===1||!/нет монеты|нет данных| 40[04]/.test(er.message))throw er}
+ const a=await oiGet1(e,s2);OIN[k]=2;return Object.assign(a.map(x=>[x[0],x[1]/1e3]),{hist:a.hist})}
+async function oiGet1(e,s){const b=s.replace('USDT','');let a,hist=true,mult=1;
  if(e==='bin')a=arr(await j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`)).map(x=>[+x.timestamp,+x.sumOpenInterest]);
- else if(e==='byb')a=(await jx(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${s}&intervalTime=5min&limit=200`)).result.list.map(x=>[+x.timestamp,+x.openInterest]);
+ else if(e==='byb')a=(await jx(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${byN(s)}&intervalTime=5min&limit=200`)).result.list.map(x=>[+x.timestamp,+x.openInterest]);
  else if(e==='okx'){const r=await jx(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${b}-USDT-SWAP&period=5m&limit=100`);if(!r.data||!r.data.length)throw new Error('нет монеты');a=r.data.map(x=>[+x[0],+x[2]])}
- else if(e==='gat'){const c=b+'_USDT',[st,ct]=await Promise.all([jx(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${c}&interval=5m&limit=200`),jx(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${c}`)]);a=st.map(x=>[x.time*1000,x.open_interest*(+ct.quanto_multiplier||1)])}
+ else if(e==='gat'){const c=b+'_USDT';if(Object.keys(gtCt).length&&!gtCt[c])throw new Error('нет монеты');const [st,ct]=await Promise.all([jx(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${c}&interval=5m&limit=200`),jx(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${c}`)]);a=st.map(x=>[x.time*1000,x.open_interest*(+ct.quanto_multiplier||1)])}
  else if(e==='htx'){const r=await jx(`https://api.hbdm.com/linear-swap-api/v1/swap_his_open_interest?contract_code=${b}-USDT&period=5min&amount_type=2&size=200`);if(!r.data||!r.data.tick||!r.data.tick.length)throw new Error('нет монеты');a=r.data.tick.map(x=>[+x.ts,+x.volume])}
- else if(e==='ast'&&!acc['astnh'+s]){try{const r=await jx(`https://fapi.asterdex.com/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`);if(Array.isArray(r)&&r.length)a=r.map(x=>[+x.timestamp,+x.sumOpenInterest]);else acc['astnh'+s]=1}catch(er){acc['astnh'+s]=1}}
+ else if(e==='ast'&&!acc.astnh){try{const r=await jx(`https://fapi.asterdex.com/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`);if(Array.isArray(r)&&r.length)a=r.map(x=>[+x.timestamp,+x.sumOpenInterest]);else acc.astnh=1}catch(er){acc.astnh=1}}
  if(!a){hist=false;let v;
   if(e==='bgt')v=+(await jx(`https://api.bitget.com/api/v2/mix/market/open-interest?symbol=${s}&productType=USDT-FUTURES`)).data.openInterestList[0].size;
   else if(e==='bgx'){const r=await jx(`https://open-api.bingx.com/openApi/swap/v2/quote/openInterest?symbol=${b}-USDT`);if(!r.data)throw new Error('нет монеты');const pr=D[s]&&D[s].p;if(!pr)throw new Error('нет цены');v=+r.data.openInterest/pr}

@@ -1,12 +1,15 @@
 // ===== robots
 const RBT={buyer:['Покупашка','#2ebd85'],seller:['Продавашка','#f6465d'],clock:['TWAP','#fbbf24'],mm:['Маркетмейкер','#94a3b8'],mover:['Переставляшка','#a78bfa'],uptick:['Аптик','#22d3ee'],ice:['Айсберг','#60a5fa']};
 const rbExN=k=>RBX[String(k).split('.')[0]]||k,rbIsSp=k=>String(k).endsWith('.s'),rbMkN=k=>rbIsSp(k)?'Спот':'Фьючерсы',RBSP={bin:1,byb:1,okx:1,bgt:1,gat:1,ast:1};
-const RBX={bin:'Binance',byb:'Bybit',okx:'OKX',bgt:'Bitget',gat:'Gate',mexc:'MEXC',bgx:'BingX',hl:'Hyperliquid',ast:'Aster'};const astSy=new Set();
+const RBX={bin:'Binance',byb:'Bybit',okx:'OKX',bgt:'Bitget',gat:'Gate',mexc:'MEXC',bgx:'BingX',hl:'Hyperliquid',ast:'Aster'};const astSy=new Set(),hlSy=new Set();
 const RB=new Map(),rbTr={},rbBk={},rbWs={},rbSt={},rbAlT={},okCt={},okMap={};let rbRaf=0,rbSyms=[],rbKey='',rbF='all',rbFx='all',rbLines=[];
 const rbCnt={},rbRate={};setInterval(()=>{for(const k in rbCnt){rbRate[k]=rbCnt[k]||0;rbCnt[k]=0}},1000);
 // у 1000PEPE и подобных на OKX, Gate, MEXC и на споте торгуется сама монета: цена там в 1000 раз меньше, чем на графике
-const rbMul=(s,p)=>s.startsWith('1000')&&D[s]&&D[s].p>p*100?1000:1;
-function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p);if(m>1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());const A=bk&&bk.up&&bk.up.p.get(p);if(A)for(const u of A)if(u.side!==side&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});rbIce(ex,s,side,p,q);
+// На Bybit SATS, наоборот, в 10 раз крупнее (10000SATS). 0 — цена не сходится и с множителем: на этой бирже под тем же именем другая монета
+const rbMul=(s,p)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,m=!/^1(000|M)/.test(s)?1:r>100?1000:r<.02?.001:r<.3?.1:1;return Math.abs(r/m-1)>.35?0:m};
+// как монета Binance называется на Bybit и Bitget, если иначе
+const BYN={'1000SHIBUSDT':'SHIB1000USDT','1000SATSUSDT':'10000SATSUSDT','1000CHEEMSUSDT':'1000000CHEEMSUSDT','1000WHYUSDT':'10000WHYUSDT','1MBABYDOGEUSDT':'1000000BABYDOGEUSDT'},byN=s=>BYN[s]||s;
+function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p);if(!m)return;if(m!==1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());const A=bk&&bk.up&&bk.up.p.get(p);if(A)for(const u of A)if(u.side!==side&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});rbIce(ex,s,side,p,q);
  if(c.cur&&c.cur.side===side&&T-c.cur.T<=5){c.cur.q+=q;c.cur.pq+=p*q;c.cur.at=Date.now();return}
  if(c.cur)rbOrder(ex,s,c.cur,c);c.cur={side,T,q,pq:p*q,at:Date.now()}}
 setInterval(()=>{const n=Date.now();for(const k in rbTr){const c=rbTr[k];if(c.cur&&n-c.cur.at>80){const [ex,s]=k.split('|');rbOrder(ex,s,c.cur,c);c.cur=null}}},100);
@@ -60,7 +63,7 @@ function rbUpt(ex,s,st,side,p,q,opp){const ub=st.ub||(st.ub={}),prev=ub[side];ub
  const rq=(()=>{const e=Math.pow(10,Math.floor(Math.log10(q)));return Math.abs(q/e-Math.round(q/e))<1e-6})(),nMin=Math.max(cfg.rbMv||3,rq?8:5);
  if(u.n>=nMin&&u.j>=Math.ceil(u.n*.7)&&(u.t1||0)>=Math.ceil(u.n*.6)&&(u.ins||0)>=Math.ceil(u.n*.6)){const dp=(D[s]&&D[s].p)||p,B=side==='BUY',mins=Math.max(.25,(now-u.t0)/6e4),ticks=st.tick?Math.round(Math.abs(p-u.p0)/st.tick):null,avgStep=u.stp.length?u.stp.reduce((a,b)=>a+b,0)/u.stp.length:1;
   rbHit({ex,s,type:'uptick',side,q,p,usd:p*q,n:u.n,jumps:u.j,move:(p/u.p0-1)*100,key:+u.q.toPrecision(5),push:(B?dp/u.pm0-1:1-dp/u.pm0)*100,near:B?dp>=p*(1-(cfg.rbUpNear||.25)/100):dp<=p*(1+(cfg.rbUpNear||.25)/100),gap,spm:u.n/mins,ticks,avgStep,fill:u.fill,lead:u.n?u.lead/u.n*100:0,ref:u.rf||0,t1r:(u.t1||0)/u.n,insr:(u.ins||0)/u.n})}}
-function rbBook(ex,s,B,A){if(!B.length||!A.length)return;{const m=rbMul(s,B[0][0]);if(m>1)B=B.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m]),A=A.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m])}const k=ex+'|'+s,st=rbBk[k]||(rbBk[k]={pv:null,up:upNew(),mv:{},ice:{}}),now=Date.now();rbSt[ex]='ok';
+function rbBook(ex,s,B,A){if(!B.length||!A.length)return;{const m=rbMul(s,B[0][0]);if(!m)return;if(m!==1)B=B.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m]),A=A.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m])}const k=ex+'|'+s,st=rbBk[k]||(rbBk[k]={pv:null,up:upNew(),mv:{},ice:{}}),now=Date.now();rbSt[ex]='ok';
  let bb=B[0],ba=A[0];for(const x of B)if(x[0]>bb[0])bb=x;for(const x of A)if(x[0]<ba[0])ba=x;
  rbUpt(ex,s,st,'BUY',bb[0],bb[1],ba[0]);rbUpt(ex,s,st,'SELL',ba[0],ba[1],bb[0]);
  for(const [sd,b] of [['BUY',bb],['SELL',ba]]){const e=st.ice[sd+b[0]];if(e){if(e.lq!=null&&b[1]>e.lq*1.05)e.rf++;e.lq=b[1]}}
@@ -84,7 +87,7 @@ let rbVer=0;
 function rbIsMM(r){if(r.type!=='uptick'&&r.type!=='mover')return false;const st=rbBk[r.ex+'|'+r.s],now=Date.now(),os=r.side==='BUY'?'SELL':'BUY',near=q=>Math.abs(q/r.q-1)<=.35;if(st&&st.mmT&&now-st.mmT<120000)return true;
  // такая же заявка (±7% по объёму) стоит и с другой стороны стакана — это маркетмейкер, а не робот
  if(st){const O=r.side==='BUY'?st.A:st.B;if(O&&O.slice(0,20).some(x=>Math.abs(x[1]/r.q-1)<=.07)){st.mmT=now;return true}}
- if(st){for(const k in st.up){const u=st.up[k];if(u.side===os&&near(u.q)&&u.n>=1&&now-u.t<60000)return true}for(const k in st.mv){const m=st.mv[k];if(k.startsWith(os)&&near(+k.slice(os.length))&&m.n>=1&&now-m.t<60000)return true}}
+ if(st){if(st.up)for(const a of st.up.p.values())for(const u of a)if(u.side===os&&u.n>=1&&now-u.t<60000&&near(u.q))return true;for(const k in st.mv){const m=st.mv[k];if(k.startsWith(os)&&near(+k.slice(os.length))&&m.n>=1&&now-m.t<60000)return true}}
  for(const y of RB.values())if(y.ex===r.ex&&y.s===r.s&&y.side===os&&(y.type==='uptick'||y.type==='mover')&&near(y.q)&&now-y.last<60000)return true;return false}
 function rbHit(r){if((r.type==='uptick'||r.type==='mover')&&rbIsMM(r)){for(const [k,y] of RB)if(y.ex===r.ex&&y.s===r.s&&(y.type==='uptick'||y.type==='mover')&&Math.abs(y.q/r.q-1)<=.35)RB.delete(k);r=Object.assign({},r,{type:'mm',side:'BUY',key:'mm'+(+(+r.q).toPrecision(2))})}
  if(!cfg.rbT.includes(r.type)||rbMuted(r.s,r.q)||rbHv().has(r.s))return;const id=[r.ex,r.s,r.type,r.side,r.key!=null?r.key:+(+r.q).toPrecision(6)].join('|'),now=Date.now();let x=RB.get(id);const H=r.hist;delete r.hist;
@@ -108,7 +111,8 @@ function rbList(){const hv=rbHv();return Object.values(D).filter(okS).filter(d=>
 function rbStop(){for(const k in rbWs){const w=rbWs[k];if(w){w.onclose=null;clearInterval(w._pi);try{w.close()}catch(e){erq(e)}}delete rbWs[k]}for(const k in RBX)rbSt[k]=''}
 function rbStart(force){const L=cfg.rbOn?rbList():[],RX=eco()?cfg.rbEx.filter(k=>k==='bin'):cfg.rbEx,key=L.join()+'|'+RX.join()+(eco()?'|eco':'');if(!force&&key===rbKey)return;rbKey=key;rbSyms=L;rbStop();if(!L.length)return;
  const FN={bin:rbBin,byb:rbByb,okx:rbOkx,bgt:rbBgt,gat:rbGat,mexc:rbMexc,bgx:rbBgx,hl:rbHl,ast:rbAst};if(cfg.rbMkt.includes('fut'))RX.forEach(k=>{try{FN[k]&&FN[k]()}catch(e){rbSt[k]='err'}});if(cfg.rbMkt.includes('spot')&&!eco())RX.filter(k=>RBSP[k]).forEach(k=>{try{rbSpot(k)}catch(e){rbSt[k+'.s']='err'}});rbRender()}
-function rbOpen(name,url,on,onopen){const w=new WebSocket(url);rbWs[name]=w;w.onmessage=e=>{w._got=1;try{on(e.data)}catch(_){erq(_)}};w.onopen=()=>{w._op=Date.now();if(onopen)onopen(w)};w.onclose=e=>{clearInterval(w._pi);if(rbWs[name]===w){delete rbWs[name];setTimeout(()=>{if(cfg.rbOn&&!rbWs[name])rbRe(name)},wsBack('rb'+name,5000,e))}};return w}
+const rbFail=k=>{rbSt[k]='err';setTimeout(()=>{if(cfg.rbOn&&rbSt[k]==='err')rbRe(k)},6e4)};
+function rbOpen(name,url,on,onopen){const o=rbWs[name];if(o){o.onclose=null;o.onmessage=null;clearInterval(o._pi);try{o.close()}catch(e){erq(e)}}/* второй такой же поток удвоил бы каждую сделку */const w=new WebSocket(url);rbWs[name]=w;w.onmessage=e=>{w._got=1;try{on(e.data)}catch(_){erq(_)}};w.onopen=()=>{w._op=Date.now();if(onopen)onopen(w)};w.onclose=e=>{clearInterval(w._pi);if(rbWs[name]===w){delete rbWs[name];setTimeout(()=>{if(cfg.rbOn&&!rbWs[name])rbRe(name)},wsBack('rb'+name,5000,e))}};return w}
 /* оборвался один поток роботов — переподключаем только его биржу (раньше перезапускались все девять бирж и оба потока Binance) */
 function rbRe(name){const sp=name[0]==='s'&&!!RBSP[name.slice(1)],k=sp?name.slice(1):({bint:'bin',bind:'bin',astt:'ast',astd:'ast'})[name]||name;
  if(!rbSyms.length||!cfg.rbEx.includes(k)||!cfg.rbMkt.includes(sp?'spot':'fut')||(eco()&&(sp||k!=='bin')))return;
@@ -118,31 +122,33 @@ function rbBin(){const ss=rbSyms.map(s=>s.toLowerCase());rbSt.bin='…';
  rbOpen('bint',W+'/stream?streams='+ss.map(s=>s+'@aggTrade').join('/'),d=>{const m=JSON.parse(d).data;if(m){rbSt.bin='ok';rbTrade('bin',m.s,m.m?'SELL':'BUY',+m.p,+m.q,m.T)}});
  const dep=(base,fb)=>{const w=rbOpen('bind',base+'/stream?streams='+ss.map(s=>s+'@depth20@500ms').concat(ss.map(s=>s+'@bookTicker')).join('/'),d=>{const m=JSON.parse(d).data;if(!m)return;if(m.e==='bookTicker'){const st=rbBk['bin|'+m.s];if(st){rbUpt('bin',m.s,st,'BUY',+m.b,+m.B,+m.a);rbUpt('bin',m.s,st,'SELL',+m.a,+m.A,+m.b)}return}if(m.b)rbBook('bin',m.s,m.b.map(x=>[+x[0],+x[1]]),m.a.map(x=>[+x[0],+x[1]]))});
   if(!fb)setTimeout(()=>{if(rbWs.bind===w&&!w._got){w.onclose=null;try{w.close()}catch(e){erq(e)}delete rbWs.bind;dep(W.replace(/\/market$/,'/public'),1)}},4000);return w};dep(W)}
-function rbByb(){const ss=rbSyms,bk={},thr={};rbSt.byb='…';
+// Bybit отклоняет подписку ЦЕЛИКОМ, если в ней есть хоть одна незнакомая монета (так же Gate, а Hyperliquid и вовсе рвёт связь). Поэтому на каждую монету — своё сообщение
+const bySub=(w,L)=>L.forEach(s=>w.send(JSON.stringify({op:'subscribe',args:['publicTrade.'+s,'orderbook.50.'+s]})));
+function rbByb(){const mp={},bk={},thr={};rbSyms.forEach(s=>mp[byN(s)]=s);const ss=Object.keys(mp);rbSt.byb='…';
  rbOpen('byb','wss://stream.bybit.com/v5/public/linear',d=>{const m=JSON.parse(d);if(!m.topic)return;rbSt.byb='ok';
-  if(m.topic.startsWith('publicTrade.'))m.data.forEach(t=>rbTrade('byb',t.s,t.S==='Buy'?'BUY':'SELL',+t.p,+t.v,+t.T));
-  else if(m.topic.startsWith('orderbook.')){const x=m.data,s=x.s;let b=bk[s];if(m.type==='snapshot'||!b)b=bk[s]={b:new Map(),a:new Map()};x.b.forEach(([p,q])=>{+q?b.b.set(+p,+q):b.b.delete(+p)});x.a.forEach(([p,q])=>{+q?b.a.set(+p,+q):b.a.delete(+p)});
+  if(m.topic.startsWith('publicTrade.'))m.data.forEach(t=>rbTrade('byb',mp[t.s]||t.s,t.S==='Buy'?'BUY':'SELL',+t.p,+t.v,+t.T));
+  else if(m.topic.startsWith('orderbook.')){const x=m.data,s=mp[x.s]||x.s;let b=bk[s];if(m.type==='snapshot'||!b)b=bk[s]={b:new Map(),a:new Map()};x.b.forEach(([p,q])=>{+q?b.b.set(+p,+q):b.b.delete(+p)});x.a.forEach(([p,q])=>{+q?b.a.set(+p,+q):b.a.delete(+p)});
    const n=Date.now();if(n-(thr[s]||0)<300)return;thr[s]=n;rbBook('byb',s,[...b.b].sort((u,v)=>v[0]-u[0]).slice(0,20),[...b.a].sort((u,v)=>u[0]-v[0]).slice(0,20))}},
-  w=>{const args=[];ss.forEach(s=>args.push('publicTrade.'+s,'orderbook.50.'+s));for(let i=0;i<args.length;i+=10)w.send(JSON.stringify({op:'subscribe',args:args.slice(i,i+10)}));w._pi=setInterval(()=>{try{w.send('{"op":"ping"}')}catch(e){erq(e)}},20000)})}
-async function rbOkx(){rbSt.okx='…';if(!Object.keys(okCt).length){try{(await jx('https://www.okx.com/api/v5/public/instruments?instType=SWAP')).data.forEach(x=>{if(x.settleCcy==='USDT')okCt[x.instId]=+x.ctVal})}catch(e){rbSt.okx='err';return}}
+  w=>{bySub(w,ss);w._pi=setInterval(()=>{try{w.send('{"op":"ping"}')}catch(e){erq(e)}},20000)})}
+async function rbOkx(){rbSt.okx='…';await psCt('okx');if(!Object.keys(okCt).length)return rbFail('okx');
  const args=[];rbSyms.forEach(s=>{const b=s.replace(/USDT$/,''),c=[b+'-USDT-SWAP',b.replace(/^1000/,'')+'-USDT-SWAP'].find(i=>okCt[i]);if(!c)return;okMap[c]=s;args.push({channel:'trades',instId:c},{channel:'books5',instId:c})});if(!args.length)return;
  rbOpen('okx','wss://ws.okx.com:8443/ws/v5/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;rbSt.okx='ok';const inst=m.arg.instId,ct=okCt[inst],s=okMap[inst];if(!ct||!s)return;
   if(m.arg.channel==='trades')m.data.forEach(t=>rbTrade('okx',s,t.side==='buy'?'BUY':'SELL',+t.px,+(+t.sz*ct).toPrecision(10),+t.ts));
   else{const x=m.data[0];if(x)rbBook('okx',s,x.bids.map(v=>[+v[0],+(+v[1]*ct).toPrecision(10)]),x.asks.map(v=>[+v[0],+(+v[1]*ct).toPrecision(10)]))}},
   w=>{for(let i=0;i<args.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:args.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
 const rbBase=s=>s.replace(/USDT$/,''),rbB2=s=>rbBase(s).replace(/^1000/,'');
-function rbBgt(){const ss=rbSyms;rbSt.bgt='…';rbOpen('bgt','wss://ws.bitget.com/v2/ws/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;const s=m.arg.instId;
+function rbBgt(){const mp={};rbSyms.forEach(s=>{mp[s]=s;const b=rbB2(s)+'USDT';if(!mp[b])mp[b]=s});const ss=Object.keys(mp);/* PEPE, SHIB, FLOKI там без «1000», а BONK и SATS — с ним; незнакомое имя Bitget просто пропускает */rbSt.bgt='…';rbOpen('bgt','wss://ws.bitget.com/v2/ws/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;const s=mp[m.arg.instId];if(!s)return;
   if(m.arg.channel==='trade')m.data.forEach(t=>rbTrade('bgt',s,t.side==='buy'?'BUY':'SELL',+t.price,+t.size,+t.ts));
   else{const x=m.data[0];if(x)rbBook('bgt',s,x.bids.map(v=>[+v[0],+v[1]]),x.asks.map(v=>[+v[0],+v[1]]))}},
  w=>{const a=[];ss.forEach(s=>a.push({instType:'USDT-FUTURES',channel:'trade',instId:s},{instType:'USDT-FUTURES',channel:'books15',instId:s}));for(let i=0;i<a.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:a.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
 const gtCt={},mxCt={};
-async function rbGat(){rbSt.gat='…';if(!Object.keys(gtCt).length){try{(await jx('https://api.gateio.ws/api/v4/futures/usdt/contracts')).forEach(c=>gtCt[c.name]=+c.quanto_multiplier)}catch(e){rbSt.gat='err';return}}
+async function rbGat(){rbSt.gat='…';await psCt('gat');if(!Object.keys(gtCt).length)return rbFail('gat');
  const map={};rbSyms.forEach(s=>{const c=[rbBase(s)+'_USDT',rbB2(s)+'_USDT'].find(x=>gtCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
  rbOpen('gat','wss://fx-ws.gateio.ws/v4/ws/usdt',d=>{const m=JSON.parse(d);if(m.event!=='update'&&m.event!=='all')return;
   if(m.channel==='futures.trades')(m.result||[]).forEach(t=>{const s=map[t.contract],ct=gtCt[t.contract];if(s&&ct)rbTrade('gat',s,t.size>0?'BUY':'SELL',+t.price,+(Math.abs(t.size)*ct).toPrecision(10),+t.create_time_ms||t.create_time*1000)});
   else if(m.channel==='futures.order_book'){const x=m.result,s=x&&map[x.contract],ct=x&&gtCt[x.contract];if(s&&ct)rbBook('gat',s,(x.bids||[]).map(v=>[+v.p,+(v.s*ct).toPrecision(10)]),(x.asks||[]).map(v=>[+v.p,+(v.s*ct).toPrecision(10)]))}},
-  w=>{const T=()=>Math.floor(Date.now()/1000);w.send(JSON.stringify({time:T(),channel:'futures.trades',event:'subscribe',payload:cs}));cs.forEach(c=>w.send(JSON.stringify({time:T(),channel:'futures.order_book',event:'subscribe',payload:[c,'20','0']})));w._pi=setInterval(()=>{try{w.send(JSON.stringify({time:T(),channel:'futures.ping'}))}catch(e){erq(e)}},20000)})}
-async function rbMexc(){rbSt.mexc='…';if(!Object.keys(mxCt).length){try{(await jx('https://contract.mexc.com/api/v1/contract/detail')).data.forEach(c=>mxCt[c.symbol]=+c.contractSize)}catch(e){rbSt.mexc='err';return}}
+  w=>{const T=()=>Math.floor(Date.now()/1000);cs.forEach(c=>{w.send(JSON.stringify({time:T(),channel:'futures.trades',event:'subscribe',payload:[c]}));w.send(JSON.stringify({time:T(),channel:'futures.order_book',event:'subscribe',payload:[c,'20','0']}))});w._pi=setInterval(()=>{try{w.send(JSON.stringify({time:T(),channel:'futures.ping'}))}catch(e){erq(e)}},20000)})}
+async function rbMexc(){rbSt.mexc='…';await psCt('mexc');if(!Object.keys(mxCt).length)return rbFail('mexc');
  const map={};rbSyms.forEach(s=>{const c=[rbBase(s)+'_USDT',rbB2(s)+'_USDT'].find(x=>mxCt[x]);if(c)map[c]=s});const cs=Object.keys(map);if(!cs.length)return;
  rbOpen('mexc','wss://contract.mexc.com/edge',d=>{const m=JSON.parse(d);const s=map[m.symbol],ct=mxCt[m.symbol];if(!s||!ct)return;
   if(m.channel==='push.deal'){const a=Array.isArray(m.data)?m.data:[m.data];a.forEach(t=>t&&rbTrade('mexc',s,t.T===1?'BUY':'SELL',+t.p,+(t.v*ct).toPrecision(10),+t.t))}
@@ -154,8 +160,8 @@ function rbBgx(){if(!window.DecompressionStream){rbSt.bgx='err';return}rbSt.bgx=
   if(ch==='trade')(Array.isArray(m.data)?m.data:[m.data]).forEach(x=>rbTrade('bgx',s,x.m?'SELL':'BUY',+x.p,+x.q,+x.T));
   else if(ch.startsWith('depth'))rbBook('bgx',s,(m.data.bids||[]).map(v=>[+v[0],+v[1]]),(m.data.asks||[]).map(v=>[+v[0],+v[1]]))},
   w=>{Object.keys(map).forEach((c,i)=>{w.send(JSON.stringify({id:'t'+i,reqType:'sub',dataType:c+'@trade'}));w.send(JSON.stringify({id:'d'+i,reqType:'sub',dataType:c+'@depth20@500ms'}))})})}
-function rbHl(){rbSt.hl='…';const map={};rbSyms.forEach(s=>{map[rbBase(s)]=s;map[rbB2(s)]=s;if(rbBase(s)!==rbB2(s))map['k'+rbB2(s)]=s});const coins=[...new Set(rbSyms.map(s=>rbBase(s).startsWith('1000')?'k'+rbB2(s):rbBase(s)))];
- rbOpen('hl','wss://api.hyperliquid.xyz/ws',d=>{const m=JSON.parse(d);if(m.channel==='trades')(m.data||[]).forEach(t=>{const s=map[t.coin];if(s)rbTrade('hl',s,t.side==='B'?'BUY':'SELL',+t.px,+t.sz,+t.time)});
+async function rbHl(){rbSt.hl='…';await psCt('hl');if(!hlSy.size)return rbFail('hl');const map={};rbSyms.forEach(s=>{map[rbBase(s)]=s;map[rbB2(s)]=s;if(rbBase(s)!==rbB2(s))map['k'+rbB2(s)]=s});const coins=[...new Set(rbSyms.map(s=>rbBase(s).startsWith('1000')?'k'+rbB2(s):rbBase(s)))].filter(c=>hlSy.has(c));if(!coins.length){rbSt.hl='нет монет';return}
+ rbOpen('hl','wss://api.hyperliquid.xyz/ws',d=>{const m=JSON.parse(d);if(m.channel==='trades')(m.data||[]).forEach(t=>{const s=map[t.coin];if(s&&Date.now()-t.time<6e4)rbTrade('hl',s,t.side==='B'?'BUY':'SELL',+t.px,+t.sz,+t.time)});
   else if(m.channel==='l2Book'&&m.data){const s=map[m.data.coin],L=m.data.levels;if(s&&L)rbBook('hl',s,L[0].map(v=>[+v.px,+v.sz]),L[1].map(v=>[+v.px,+v.sz]))}},
   w=>{coins.forEach(c=>{w.send(JSON.stringify({method:'subscribe',subscription:{type:'trades',coin:c}}));w.send(JSON.stringify({method:'subscribe',subscription:{type:'l2Book',coin:c}}))});w._pi=setInterval(()=>{try{w.send('{"method":"ping"}')}catch(e){erq(e)}},50000)})}
 async function rbAst(){rbSt.ast='…';await psCt('ast');const ss=(astSy.size?rbSyms.filter(s=>astSy.has(s)):rbSyms).map(s=>s.toLowerCase());if(!ss.length){rbSt.ast='нет монет';return}
@@ -169,7 +175,7 @@ function rbSpot(k){const ex=k+'.s',map={};rbSyms.forEach(s=>{map[rbB2(s)+'USDT']
  else if(k==='byb'){const bk={},thr={};rbOpen('sbyb','wss://stream.bybit.com/v5/public/spot',d=>{const m=JSON.parse(d);if(!m.topic)return;
    if(m.topic.startsWith('publicTrade.'))m.data.forEach(t=>{const s=map[t.s];if(s)rbTrade(ex,s,t.S==='Buy'?'BUY':'SELL',+t.p,+t.v,+t.T)});
    else if(m.topic.startsWith('orderbook.')){const x=m.data,s=map[x.s];if(!s)return;let b=bk[x.s];if(m.type==='snapshot'||!b)b=bk[x.s]={b:new Map(),a:new Map()};x.b.forEach(([p,q])=>{+q?b.b.set(+p,+q):b.b.delete(+p)});x.a.forEach(([p,q])=>{+q?b.a.set(+p,+q):b.a.delete(+p)});const n=Date.now();if(n-(thr[x.s]||0)<300)return;thr[x.s]=n;rbBook(ex,s,[...b.b],[...b.a])}},
-  w=>{const a=[];sp.forEach(x=>a.push('publicTrade.'+x,'orderbook.50.'+x));for(let i=0;i<a.length;i+=10)w.send(JSON.stringify({op:'subscribe',args:a.slice(i,i+10)}));w._pi=setInterval(()=>{try{w.send('{"op":"ping"}')}catch(e){erq(e)}},20000)})}
+  w=>{bySub(w,sp);w._pi=setInterval(()=>{try{w.send('{"op":"ping"}')}catch(e){erq(e)}},20000)})}
  else if(k==='okx'){const im={};sp.forEach(x=>im[x.replace(/USDT$/,'')+'-USDT']=map[x]);rbOpen('sokx','wss://ws.okx.com:8443/ws/v5/public',d=>{if(d==='pong')return;const m=JSON.parse(d);if(!m.arg||!m.data)return;const s=im[m.arg.instId];if(!s)return;
    if(m.arg.channel==='trades')m.data.forEach(t=>rbTrade(ex,s,t.side==='buy'?'BUY':'SELL',+t.px,+t.sz,+t.ts));else{const x=m.data[0];if(x)rbBook(ex,s,x.bids.map(v=>[+v[0],+v[1]]),x.asks.map(v=>[+v[0],+v[1]]))}},
   w=>{const a=[];Object.keys(im).forEach(i=>a.push({channel:'trades',instId:i},{channel:'books5',instId:i}));for(let i=0;i<a.length;i+=40)w.send(JSON.stringify({op:'subscribe',args:a.slice(i,i+40)}));w._pi=setInterval(()=>{try{w.send('ping')}catch(e){erq(e)}},25000)})}
@@ -179,7 +185,7 @@ function rbSpot(k){const ex=k+'.s',map={};rbSyms.forEach(s=>{map[rbB2(s)+'USDT']
  else if(k==='gat'){const gm={};sp.forEach(x=>gm[x.replace(/USDT$/,'')+'_USDT']=map[x]);const cs=Object.keys(gm);rbOpen('sgat','wss://api.gateio.ws/ws/v4/',d=>{const m=JSON.parse(d);if(m.event!=='update'&&m.event!=='all')return;
    if(m.channel==='spot.trades'){const t=m.result,s=t&&gm[t.currency_pair];if(s)rbTrade(ex,s,t.side==='buy'?'BUY':'SELL',+t.price,+t.amount,+t.create_time_ms||t.create_time*1000)}
    else if(m.channel==='spot.order_book'){const x=m.result,s=x&&gm[x.s];if(s)rbBook(ex,s,(x.bids||[]).map(v=>[+v[0],+v[1]]),(x.asks||[]).map(v=>[+v[0],+v[1]]))}},
-  w=>{const T=()=>Math.floor(Date.now()/1000);w.send(JSON.stringify({time:T(),channel:'spot.trades',event:'subscribe',payload:cs}));cs.forEach(c=>w.send(JSON.stringify({time:T(),channel:'spot.order_book',event:'subscribe',payload:[c,'20','100ms']})));w._pi=setInterval(()=>{try{w.send(JSON.stringify({time:T(),channel:'spot.ping'}))}catch(e){erq(e)}},20000)})}}
+  w=>{const T=()=>Math.floor(Date.now()/1000);cs.forEach(c=>{w.send(JSON.stringify({time:T(),channel:'spot.trades',event:'subscribe',payload:[c]}));w.send(JSON.stringify({time:T(),channel:'spot.order_book',event:'subscribe',payload:[c,'20','100ms']}))});w._pi=setInterval(()=>{try{w.send(JSON.stringify({time:T(),channel:'spot.ping'}))}catch(e){erq(e)}},20000)})}}
 const rbAct=x=>Date.now()-x.last<Math.max(30000,(x.iv||0)*4000);
 // доля робота в объёме монеты и активность по минутам
 const rbShare=x=>{const d=D[x.s];if(!d||!d.vol||!x.vol)return null;const mins=Math.max(1,(x.last-x.first)/6e4);return x.vol/mins/(d.vol/1440)*100};
