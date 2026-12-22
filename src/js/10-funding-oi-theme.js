@@ -23,7 +23,17 @@ function oiGetC(e,s,ttl){const k=e+'|'+s,c=OIC.get(k),now=Date.now();if(c&&c.a&&
  if(c&&c.a){c.p=p;return Promise.resolve(c.a)}OIC.set(k,{t:0,p});return p}
 let oiHvT=0;$('tb').addEventListener('mouseover',e=>{const tr=e.target.closest('tr[data-s]');if(!tr)return;clearTimeout(oiHvT);oiHvT=setTimeout(()=>oiPre(tr.dataset.s),180)});
 let oiPreT=0;function oiPre(s){if(!cfg.oi||!D[s]||Date.now()-oiPreT<2500||(window.bnBan&&bnBan()))return;oiPreT=Date.now();Object.keys(oc).filter(k=>k!=='bin'&&k!=='ast').forEach(k=>oiGetC(k,s,60000).catch(()=>{}))}
-async function oiGet(e,s){const b=s.replace('USDT','');let a,hist=true;
+// ===== ИСТОРИЯ ОИ У KUCOIN И BITGET: отдают ряд по 5 минут. Единицы сверяем с текущим ОИ той же биржи (лоты, монеты, одна или обе стороны) — не сошлось, значит истории нет и точки копятся сами
+const OIH=new Map();
+function oiHistLoad(e,s,mult){const k=e+s,c=OIH.get(k),now=Date.now();if(c&&c.p)return c.p;if(c&&now-c.t<(c.r?15e4:6e5))return Promise.resolve(c.r);
+ const b=s.replace('USDT',''),p=(e==='bgt'?jx(`https://api.bitget.com/api/v3/market/open-interest-history?symbol=${s}&period=5m`).then(r=>r.data.list.map(x=>[+x.timestamp,+x.openInterest,+x.oneSideOpenInterest]))
+  :jx(`https://api.kucoin.com/api/ua/v1/market/open-interest?symbol=${b==='BTC'?'XBT':b}USDTM&interval=5min&pageSize=200`).then(r=>r.data.map(x=>[+x.ts,+x.openInterest*mult,+x.openInterest])))
+  .then(r=>{r=r.filter(x=>x[0]>0&&x[1]>0).map(x=>x[0]<1e12?[x[0]*1000,x[1],x[2]]:x).sort((x,y)=>x[0]-y[0]);if(r.length<12)throw new Error('мало точек');OIH.set(k,{t:Date.now(),r});return r})
+  .catch(()=>{const r=c&&c.r&&now-c.r[c.r.length-1][0]<18e5?c.r:null;OIH.set(k,{t:Date.now(),r});return r});
+ if(OIH.size>300)OIH.delete(OIH.keys().next().value);OIH.set(k,{t:c?c.t:0,r:c&&c.r,p});return p}
+async function oiHist(e,s,v,mult){const r=await Promise.race([oiHistLoad(e,s,mult),new Promise(z=>setTimeout(()=>z(null),4000))]);if(!r||!(v>0))return null;const l=r[r.length-1];if(Date.now()-l[0]>36e5)return null;
+ const i=[1,2].filter(i=>l[i]>0&&Math.abs(l[i]/v-1)<.3).sort((x,y)=>Math.abs(l[x]/v-1)-Math.abs(l[y]/v-1))[0];if(!i)return null;const a=r.map(x=>[x[0],x[i]]),now=Date.now();if(now>l[0])a.push([now,v]);return a}
+async function oiGet(e,s){const b=s.replace('USDT','');let a,hist=true,mult=1;
  if(e==='bin')a=arr(await j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`)).map(x=>[+x.timestamp,+x.sumOpenInterest]);
  else if(e==='byb')a=(await jx(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${s}&intervalTime=5min&limit=200`)).result.list.map(x=>[+x.timestamp,+x.openInterest]);
  else if(e==='okx'){const r=await jx(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${b}-USDT-SWAP&period=5m&limit=100`);if(!r.data||!r.data.length)throw new Error('нет монеты');a=r.data.map(x=>[+x[0],+x[2]])}
@@ -34,12 +44,12 @@ async function oiGet(e,s){const b=s.replace('USDT','');let a,hist=true;
   if(e==='bgt')v=+(await jx(`https://api.bitget.com/api/v2/mix/market/open-interest?symbol=${s}&productType=USDT-FUTURES`)).data.openInterestList[0].size;
   else if(e==='bgx'){const r=await jx(`https://open-api.bingx.com/openApi/swap/v2/quote/openInterest?symbol=${b}-USDT`);if(!r.data)throw new Error('нет монеты');const pr=D[s]&&D[s].p;if(!pr)throw new Error('нет цены');v=+r.data.openInterest/pr}
   else if(e==='mexc'){const c=b+'_USDT',[t,dd]=await Promise.all([jx(`https://contract.mexc.com/api/v1/contract/ticker?symbol=${c}`),acc['mx'+c]?Promise.resolve(acc['mx'+c]):jx(`https://contract.mexc.com/api/v1/contract/detail?symbol=${c}`)]);acc['mx'+c]=dd;if(!t.data||!dd.data)throw new Error('нет монеты');v=+t.data.holdVol*(+dd.data.contractSize||1)}
-  else if(e==='kuc'){const r=await jx(`https://api-futures.kucoin.com/api/v1/contracts/${b==='BTC'?'XBT':b}USDTM`);if(!r.data)throw new Error('нет монеты');v=+r.data.openInterest*(+r.data.multiplier||1)}
+  else if(e==='kuc'){const r=await jx(`https://api-futures.kucoin.com/api/v1/contracts/${b==='BTC'?'XBT':b}USDTM`);if(!r.data)throw new Error('нет монеты');mult=+r.data.multiplier||1;v=+r.data.openInterest*mult}
   else if(e==='ast')v=+(await jx(`https://fapi.asterdex.com/fapi/v1/openInterest?symbol=${s}`)).openInterest;
   else if(e==='krk'){const now=Date.now();if(!acc._krk||now-acc._krk.t>20000)acc._krk={t:now,d:(await jx('https://futures.kraken.com/derivatives/api/v3/tickers')).tickers};const k=(b==='BTC'?'XBT':b),x=acc._krk.d.find(z=>z.symbol==='PF_'+k+'USD');if(!x)throw new Error('нет монеты');v=+x.openInterest}
   else if(e==='hl'){const now=Date.now();if(!acc._hl||now-acc._hl.t>15000)acc._hl={t:now,d:await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"metaAndAssetCtxs"}'})};const r=acc._hl.d,i=r[0].universe.findIndex(u=>u.name===b||u.name==='k'+b.replace('1000',''));if(i<0)throw new Error('нет монеты');v=+r[1][i].openInterest}
   else throw new Error('нет данных');
-  if(!(v>=0))throw new Error('нет монеты');const key=e+s,z=oiAcc[key]=oiAcc[key]||[],now=Date.now();if(!z.length||now-z[z.length-1][0]>=25000)z.push([now,v]);else z[z.length-1]=[now,v];oiAccSave();a=z.slice()}
+  if(!(v>=0))throw new Error('нет монеты');if(e==='bgt'||e==='kuc'){const h=await oiHist(e,s,v,mult);if(h){h.hist=true;return h}}const key=e+s,z=oiAcc[key]=oiAcc[key]||[],now=Date.now();if(!z.length||now-z[z.length-1][0]>=25000)z.push([now,v]);else z[z.length-1]=[now,v];oiAccSave();a=z.slice()}
  a.sort((x,y)=>x[0]-y[0]);if(!a.length)throw new Error('нет данных');a.hist=hist;return a}
 const uq=a=>[...new Map(a.map(d=>[d.time,d])).values()];
 function agg(a,sec){const bk=new Map(),out=[];let pc=null;for(const x of a){const k=Math.floor(x[0]/1000/sec)*sec;if(!bk.has(k))bk.set(k,[]);bk.get(k).push(x[1])}
@@ -47,12 +57,13 @@ function agg(a,sec){const bk=new Map(),out=[];let pc=null;for(const x of a){cons
 function oiPx(ms){const b=bars[bk(ms)];return b?b[3]:(D[sel]?D[sel].p:1)}
 // у бирж без истории ОИ точки копятся, пока скринер открыт; после перерыва (закрытая вкладка, сон) старый кусок не склеиваем со свежим — берём только последний непрерывный
 function oiSeg(a){if(a.hist!==false)return a;let i=a.length-1;while(i>0&&a[i][0]-a[i-1][0]<=10*6e4)i--;return i>0?Object.assign(a.slice(i),{hist:false}):a}
-// биржи без своей истории ОИ, пока точек мало, не показываем пустыми окнами — только строкой «копят данные: …»
-function oiWaitNote(){const N=$('oin');if(!N)return;const w=Object.keys(oc).filter(k=>oc[k].wait);const has=Object.values(oc).some(o=>o.a&&!o.wait);if(has||!w.length)N.textContent=w.length?'⏳ копят данные (появятся через ~10 мин): '+w.map(k=>EXS[k]).join(', '):N.textContent;N.classList.toggle('oiw',!!w.length&&has)}
-function oiDraw(o){let a=o.a;if(!a)return;a=oiSeg(a);{const w=a.hist===false&&a.length<20,dsp=w?'none':'';if(!!o.wait!==w||o.el.style.display!==dsp){o.wait=w;o.el.style.display=dsp;layoutOI();setTimeout(oiWaitNote,0)}if(w)return}const f=off(),U=cfg.oiUsd;if(U)a=Object.assign(a.map(x=>[x[0],x[1]*oiPx(x[0])]),{hist:a.hist});
+// биржи без своей истории ОИ показываем, когда накопился хотя бы час подряд; до этого — только строкой «копят данные: …»
+const OIMIN=36e5,oiYoung=a=>a.hist===false&&(a.length<3||a[a.length-1][0]-a[0][0]<OIMIN);
+function oiWaitNote(){const N=$('oin');if(!N)return;const w=Object.keys(oc).filter(k=>oc[k].wait);const has=Object.values(oc).some(o=>o.a&&!o.wait);if(w.length)N.textContent='⏳ копят данные (появятся, когда наберётся час): '+w.map(k=>EXS[k]).join(', ');N.classList.toggle('oiw',!!w.length&&has)}
+function oiDraw(o){let a=o.a;if(!a)return;a=oiSeg(a);{const w=oiYoung(a),dsp=w?'none':'';if(!!o.wait!==w||o.el.style.display!==dsp){o.wait=w;o.el.style.display=dsp;layoutOI();setTimeout(oiWaitNote,0)}if(w)return}const f=off(),U=cfg.oiUsd;if(U)a=Object.assign(a.map(x=>[x[0],x[1]*oiPx(x[0])]),{hist:a.hist});
  const shortA=a.hist===false&&a.length<40;if(o.sl){o.sl.applyOptions({color:cfg.col.oil});o.sl.setData(o.cd&&shortA?uq(a.map(x=>({time:Math.floor(x[0]/1000)-f,value:x[1]}))):[])}o.per=o.cd?Math.max(300,TSEC[tf]):(a.length>2?Math.max(60,(a[a.length-1][0]-a[Math.max(0,a.length-11)][0])/1000/Math.min(10,a.length-1)):300);const sd=o.cd?(shortA?[]:uq(agg(a,Math.max(300,TSEC[tf])).map(x=>({time:x.k-f,open:x.o,high:x.h,low:x.l,close:x.c})))):uq(a.map(x=>({time:Math.floor(x[0]/1000)-f,value:x[1]})));o.T=sd.map(x=>x.time);o.D=sd;o.se.setData(sd);
  const v=a[a.length-1][1];o.t.textContent=(U?'$'+fm(v):fm(v)+' монет')+(a.hist===false?` · ${a.length<3?'копится — только начал':`копится ${(m=>m<60?m+' мин':Math.floor(m/60)+' ч '+(m%60)+' мин')(Math.max(1,Math.round((a[a.length-1][0]-a[0][0])/6e4)))}`}`:'')}
-function layoutOI(){const P=$('oip');if(!cfg.oi)return;const N0=$('oin'),none=!!(N0&&N0.textContent&&/Нет данных/.test(N0.textContent));P.style.height=none?'38px':cfg.oh+'%';P.classList.toggle('oinone',none);   // нет ОИ по монете — панель сжимается до строки, график получает место
+function layoutOI(){const P=$('oip');if(!cfg.oi)return;const N0=$('oin'),none=!!(N0&&N0.textContent&&/Нет данных/.test(N0.textContent))||(Object.values(oc).some(o=>o.wait)&&!Object.values(oc).some(o=>o.a&&!o.wait));P.style.height=none?'38px':cfg.oh+'%';P.classList.toggle('oinone',none);   // нет ОИ по монете — панель сжимается до строки, график получает место
  const v=Object.values(oc).filter(o=>o.el.style.display!=='none').length||1,sh=cfg.oiShape||'rect';let c;
  P.classList.toggle('strip',sh==='strip');
  if(sh==='strip'){c=1}else if(sh==='sq'){c=Math.ceil(v/Math.min(cfg.oiRows||2,v))}else c=cfg.oc||Math.min(v,4);
@@ -60,8 +71,8 @@ function layoutOI(){const P=$('oip');if(!cfg.oi)return;const N0=$('oin'),none=!!
  const ub=P.querySelector('.oiu');if(ub)ub.querySelectorAll('[data-osh]').forEach(b=>b.classList.toggle('on',b.dataset.osh===sh))}
 const oiShort=o=>!o.a||(o.a.hist===false&&oiSeg(o.a).length<40);
 let prevS='';
-async function oiLoad(){const s=sel;lastOI=s;if(s!==prevS){prevS=s;for(const k in oc){oc[k].se.setData([]);oc[k].a=null;oc[k].el.style.display=''}}
- await Promise.all(Object.keys(oc).map(async k=>{const o=oc[k];try{const a=await oiGetC(k,s);if(s!==sel||oc[k]!==o)return;o.a=a;o.err='';o.el.style.display='';oiDraw(o);oiLay()}catch(e){if(oc[k]!==o)return;o.a=null;o.err=e.message;o.se.setData([]);o.el.style.display='none'}}));
+async function oiLoad(){const s=sel;lastOI=s;if(s!==prevS){prevS=s;for(const k in oc){oc[k].se.setData([]);oc[k].a=null;oc[k].wait=false;oc[k].el.style.display=''}}
+ await Promise.all(Object.keys(oc).map(async k=>{const o=oc[k];try{const a=await oiGetC(k,s);if(s!==sel||oc[k]!==o)return;o.a=a;o.err='';o.el.style.display='';oiDraw(o);oiLay()}catch(e){if(oc[k]!==o)return;o.a=null;o.wait=false;o.err=e.message;o.se.setData([]);o.el.style.display='none'}}));
  if(s!==sel)return;const n=Object.values(oc).filter(o=>o.a).length,N=$('oin');if(N)N.textContent=n||!Object.keys(oc).length?'':'Нет данных ОИ по этой монете';oiWaitNote();if(N)N.title=n?'':Object.keys(oc).map(k=>EXS[k]+': '+oc[k].err).join('\n');layoutOI();   // панель ОИ могли убрать, пока шёл запрос (переход на 1m выключает ОИ) — раньше тут падало «Cannot set properties of null»
 syncR();setTimeout(()=>{const i=vis.indexOf(s);if(vis[i+1])oiPre(vis[i+1])},3000)}
 let nBars=0;
@@ -86,6 +97,13 @@ function syncBtns(){const TT={ruler:cfg.hk.ruler==='Shift'&&cfg.rulM==='drag'?'�
 function snapM(t,y,pr,mode){if(mode==='off'||t==null)return pr;const b=bars[t];if(!b)return pr;let best=pr,bd=1e9;b.forEach(v=>{const yy=cs.priceToCoordinate(v);if(yy==null)return;const d=Math.abs(yy-y);if(d<bd){bd=d;best=v}});return mode==='strong'||bd<=14?best:pr}
 const magFor=tl=>tl==='ray'&&cfg.rayMag?'strong':cfg.mag;
 function snap(p,pr){return snapM(p.time,p.point.y,pr,magFor(tool))}
+/* хаи запампленной монеты: памп — рост от 20% за сутки. Берём вершину и следующие за ней хаи, которые цена потом не перебила (до 4 штук, 15-минутки, последние 3 дня).
+   Вершина считается, когда после неё прошло хотя бы 3 свечи */
+function alPk(K,now){const n=K.length,W=3,H=K.map(x=>+x[2]),L=K.map(x=>+x[3]),T=K.map(x=>+x[0]),st=[];let mx=0;
+ for(let i=n-1;i>=1&&T[i]>now-3*864e5;i--){if(H[i]>mx){let ok=i<=n-1-W;for(let q=Math.max(0,i-W);ok&&q<i;q++)if(H[q]>H[i])ok=false;if(ok)st.push(i);mx=H[i]}}
+ st.reverse();const k=st.findIndex(i=>{let lo=L[i];for(let q=i;q>=0&&T[q]>=T[i]-864e5;q--)lo=Math.min(lo,L[q]);return H[i]/lo>=1.2});if(k<0)return [];
+ const out=[];for(const i of st.slice(k)){if(out.length>=4)break;if(out.length&&out[out.length-1].p/H[i]-1<.015)continue;out.push({p:H[i],kind:'pk',str:true,lab:out.length?'Хай':'Хай пампа',dir:'h',rec:T[i],ts:T[i],t0:T[i]})}return out}
+setInterval(()=>{if(cfg.alOn&&!document.hidden&&sel)alevLoad(sel)},6e4);   // уровни открытой монеты обновляются сами (запрос не чаще раза в 10 минут)
 async function alevLoad(s,force){if(!cfg.alOn)return alevDraw();const c=ALC[s];if(c&&c.v===ALV&&!force&&Date.now()-c.t<10*6e4)return alevDraw();
  try{const [k1,kd,k15]=await Promise.all([j(`${F}/fapi/v1/klines?symbol=${s}&interval=1h&limit=500`),j(`${F}/fapi/v1/klines?symbol=${s}&interval=1d&limit=15`),j(`${F}/fapi/v1/klines?symbol=${s}&interval=15m&limit=500`)]);
   const H=k1.map(x=>+x[2]),L=k1.map(x=>+x[3]),T=k1.map(x=>+x[0]),C=k1.map(x=>+x[4]),N=5,piv=[];
@@ -99,16 +117,17 @@ async function alevLoad(s,force){if(!cfg.alOn)return alevDraw();const c=ALC[s];i
   if(D.length>=8){const wk=D.slice(-8,-1),hi=Math.max(...wk.map(z=>z.h)),lo=Math.min(...wk.map(z=>z.l)),b0=D.length-8;{const ih=b0+wk.findIndex(z=>z.h===hi),il=b0+wk.findIndex(z=>z.l===lo);lv.push({p:hi,kind:'w',str:true,lab:'7D H',dir:'h',rec:td-1,ts:xT(hi,dT0(ih),dT0(ih)+864e5,1)},{p:lo,kind:'w',str:true,lab:'7D L',dir:'l',rec:td-1,ts:xT(lo,dT0(il),dT0(il)+864e5,0)})}}
   {const t15=+k15[0][0],cc=k1.filter(x=>+x[0]<t15).concat(k15).slice(0,-1).map(x=>[+x[0],+x[4]]);const nowT=Date.now();lv.forEach(x=>{const e=x.p*.0008,t1=Math.min(x.kind==='sw'?x.t0:x.kind==='r'?nowT-864e5:td,nowT-(cfg.alBrkH||24)*36e5);x.t1=t1;x.ab=cc.some(([t,c])=>t>=t1&&c>x.p+e);x.bl=cc.some(([t,c])=>t>=t1&&c<x.p-e);x.brk=(x.ab&&x.bl)||(!!x.dir&&cc.some(([t,c])=>t>x.rec&&(x.dir==='h'?c>x.p+x.p*.001:c<x.p-x.p*.001)))})}
   {const mag=Math.pow(10,Math.floor(Math.log10(last))),stp=[1,2,5].map(m=>m*mag/10).find(x=>last*.004<=x)||mag/10;for(let q=-6;q<=6;q++){const p=(Math.round(last/stp)+q)*stp;if(p>0)lv.push({p,kind:'r',str:p%(stp*5)<1e-9,lab:''})}}
+  lv.push(...alPk(k15,Date.now()));
   ALC[s]={t:Date.now(),lv,v:ALV}}catch(e){erq(e)}alevDraw()}
 function alevLive(){const c=ALC[sel];if(!c||!cfg.alOn||!firstT)return;const o=off(),t0=c.t/1000-o;let ch=0;
  const lp=D[sel]&&D[sel].p;const chk=(cl,x)=>{const e=x.p*.0008;if(cl>x.p+e)x.ab=true;if(cl<x.p-e)x.bl=true};if(lp)c.lv.forEach(x=>{if(!x.brk){chk(lp,x);if(x.ab&&x.bl){x.brk=true;ch=1}}});
- const LB=(cfg.alBrkH||24)*3600;for(const t in bars){if(+t<lastT-LB)continue;const cl=bars[t][3];c.lv.forEach(x=>{if(x.brk)return;const e=x.p*.0008;if(cl>x.p+e)x.ab=true;if(cl<x.p-e)x.bl=true;if((x.ab&&x.bl)||(+t>t0&&x.dir&&(x.dir==='h'?cl>x.p+x.p*.001:cl<x.p-x.p*.001))){x.brk=true;ch=1}})}if(ch)alevDraw()}
+ const LB=(cfg.alBrkH||24)*3600;for(const t in bars){if(+t<lastT-LB)continue;const cl=bars[t][3];c.lv.forEach(x=>{if(x.brk||(x.kind==='pk'&&+t<=x.ts/1000-o))return;/* хай пампа пробивают только свечи после него */const e=x.p*.0008;if(cl>x.p+e)x.ab=true;if(cl<x.p-e)x.bl=true;if((x.ab&&x.bl)||(+t>t0&&x.dir&&(x.dir==='h'?cl>x.p+x.p*.001:cl<x.p-x.p*.001))){x.brk=true;ch=1}})}if(ch)alevDraw()}
 setInterval(alevLive,1000);
 let alRays=[];
 function alevDraw(){alLines.forEach(l=>{try{cs.removePriceLine(l)}catch(e){erq(e)}});alLines=[];alRays=[];if(!cfg.alOn)return;const c=ALC[sel],d=D[sel];if(!c||!d)return;
- const R=cfg.alRange/100,ok=x=>!(x.brk&&cfg.alBrk==='hide')&&Math.abs(x.p/d.p-1)<=R&&((x.kind==='d'&&cfg.alDay)||(x.kind==='w'&&cfg.alWeek)||(x.kind==='sw'&&cfg.alSwing)||(x.kind==='r'&&cfg.alRound))&&(cfg.alMode==='all'||x.str);
- let a=c.lv.filter(ok);if(cfg.alMode==='strong'&&cfg.alSwing){const rest=c.lv.filter(x=>x.kind==='sw'&&!x.str&&!x.brk&&Math.abs(x.p/d.p-1)<=R);[1,-1].forEach(sd=>{const have=a.filter(x=>x.kind==='sw'&&!x.brk&&(x.p-d.p)*sd>0).length;if(have<3)rest.filter(x=>(x.p-d.p)*sd>0).sort((x,y)=>(y.sc-x.sc)||(Math.abs(x.p-d.p)-Math.abs(y.p-d.p))).slice(0,3-have).forEach(x=>a.push(Object.assign({},x,{str:true})))})}{const mt=.0025,pr=x=>x.kind==='d'||x.kind==='w'?2:x.kind==='sw'?1:0,S=a.slice().sort((x,y)=>x.p-y.p),M=[];for(const x of S){const g=M[M.length-1];if(g&&x.kind!=='r'&&g.kind!=='r'&&!!x.brk===!!g.brk&&Math.abs(x.p/g.p-1)<=mt){const m=Object.assign({},pr(x)>pr(g)?x:g);m.lab=[...new Set([g.lab,x.lab].join(' · ').split(' · ').filter(Boolean))].join(' · ');m.ts=Math.min(g.ts||Infinity,x.ts||Infinity);if(!isFinite(m.ts))m.ts=0;m.str=g.str||x.str;M[M.length-1]=m}else M.push(x)}a=M}
- a=a.slice(0,40);const col=cfg.col.alv||'#ff9f1c';
+ const R=cfg.alRange/100,ok=x=>!(x.brk&&cfg.alBrk==='hide')&&(x.kind==='pk'||Math.abs(x.p/d.p-1)<=R)&&((x.kind==='pk'&&cfg.alPump!==false)||(x.kind==='d'&&cfg.alDay)||(x.kind==='w'&&cfg.alWeek)||(x.kind==='sw'&&cfg.alSwing)||(x.kind==='r'&&cfg.alRound))&&(cfg.alMode==='all'||x.str);
+ let a=c.lv.filter(ok);if(cfg.alMode==='strong'&&cfg.alSwing){const rest=c.lv.filter(x=>x.kind==='sw'&&!x.str&&!x.brk&&Math.abs(x.p/d.p-1)<=R);[1,-1].forEach(sd=>{const have=a.filter(x=>x.kind==='sw'&&!x.brk&&(x.p-d.p)*sd>0).length;if(have<3)rest.filter(x=>(x.p-d.p)*sd>0).sort((x,y)=>(y.sc-x.sc)||(Math.abs(x.p-d.p)-Math.abs(y.p-d.p))).slice(0,3-have).forEach(x=>a.push(Object.assign({},x,{str:true})))})}{const mt=.0025,pr=x=>x.kind==='pk'?3:x.kind==='d'||x.kind==='w'?2:x.kind==='sw'?1:0,S=a.slice().sort((x,y)=>x.p-y.p),M=[];for(const x of S){const g=M[M.length-1];if(g&&x.kind!=='r'&&g.kind!=='r'&&!!x.brk===!!g.brk&&Math.abs(x.p/g.p-1)<=mt){const m=Object.assign({},pr(x)>pr(g)?x:g);m.lab=[...new Set([g.lab,x.lab].join(' · ').split(' · ').filter(Boolean))].join(' · ');m.ts=Math.min(g.ts||Infinity,x.ts||Infinity);if(!isFinite(m.ts))m.ts=0;m.str=g.str||x.str;M[M.length-1]=m}else M.push(x)}a=M}
+ a=a.sort((x,y)=>(y.kind==='pk')-(x.kind==='pk')).slice(0,40);const col=cfg.col.alv||'#ff9f1c';
  alRays=a.map(x=>({p:x.p,ts:x.ts||0,str:x.str,brk:x.brk,lab:cfg.alLbl?(x.brk?(x.lab+' пробит').trim():x.lab):'',w:x.str&&x.kind!=='r'?2:1}));a.forEach(x=>{if(!x.brk)alLines.push(cs.createPriceLine({price:x.p,color:col+(x.str?'':'99'),lineVisible:false,axisLabelVisible:true,title:''}))})}
 function lines(){pl.forEach(l=>{try{cs.removePriceLine(l)}catch(e){erq(e)}});pl=[];
  (cfg.lv[sel]||[]).forEach(p=>pl.push(cs.createPriceLine({price:p,color:cfg.col.lv,lineWidth:1,lineStyle:0,axisLabelVisible:true,title:''})));

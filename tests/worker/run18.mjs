@@ -15,6 +15,9 @@ eq('на свечах рост — шлём, биржа Gate', [W.sent.length, /
 W.http['gateio.ws/api/v4/futures/usdt/tickers'] = () => 403;
 W.http['contract.mexc.com/api/v1/contract/ticker'] = () => ({ data: [{ symbol: 'AAA_USDT', lastPrice: 1.02, amount24: 5e7, high24Price: 1.1, lower24Price: 1 }] });
 eq('Gate тоже молчит — MEXC', (await mod.srvTickers()).ex, 'MEXC');
+// запуск на границе минут: снимок пишется в минуту по расписанию, соседняя не затирается
+await DB.prepare('DELETE FROM px').run(); await mod.srvScan(env, (m - 1) * 6e4); await mod.srvScan(env, m * 6e4);
+eq('два запуска в одну минуту — два снимка', (await DB.prepare('SELECT m FROM px ORDER BY m').all()).results.map((r) => r.m - m), [-1, 0]);
 W.http['contract.mexc.com/api/v1/contract/ticker'] = () => 403;
 eq('никто не ответил — null', await mod.srvTickers(), null);
 await mod.srvScan(env); eq('пропуск записан в журнал', (await DB.prepare("SELECT COUNT(*) n FROM srvlog WHERE s='PX' AND ok=0").first()).n, 1);

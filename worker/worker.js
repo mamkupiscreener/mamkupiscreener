@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 69;
+const VERSION = 70;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -936,7 +936,7 @@ async function grpEdit(env, u, x, r, fmtP, kb, now) {
   if (r.al) { try { await env.DB.prepare('UPDATE al SET t=?, text=? WHERE id=?').bind(now, text, r.al).run(); } catch {} }
   return true;
 }
-async function srvScan(env) {
+async function srvScan(env, plan) {
   if (!env.DB || !env.KV) return;
   await env.DB.batch([env.DB.prepare('CREATE TABLE IF NOT EXISTS px (m INTEGER PRIMARY KEY, ex TEXT, data TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvd (k TEXT PRIMARY KEY, t INTEGER)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS srvlog (t INTEGER, s TEXT, ok INTEGER, info TEXT)'), env.DB.prepare('CREATE TABLE IF NOT EXISTS smsg (uid TEXT, s TEXT, mid INTEGER, ph INTEGER, t INTEGER, a INTEGER, d INTEGER, m REAL, n INTEGER, al INTEGER, text TEXT, PRIMARY KEY (uid, s))')]);
   // старые отметки «уже присылали» — чистим изредка (frv: хранит не время, а размер фандинга)
@@ -954,7 +954,8 @@ async function srvScan(env) {
             const r3 = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: '2.9.4', backgroundColor: '#17181d', width: 640, height: H, devicePixelRatio: 0.5, format: 'webp', chart }) });
             const b = new Uint8Array(await r3.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
             await env.DB.prepare('INSERT OR REPLACE INTO srvimg (k,b) VALUES (?,?)').bind('t' + k, btoa(s)).run(); await srvLog(env, 'TESTIMG' + k, r3.ok ? 1 : 0, r3.status + ' ' + (r3.headers.get('x-quickchart-error') || '') + ' ' + b.length); } catch (e) { await srvLog(env, 'TESTIMG' + k, 0, String(e && e.message || e)); } } } } } } catch {}
-  const m = Math.floor(Date.now() / 60e3), cur = {}, RG = {};
+  // минута — по расписанию, а не по часам: запуск бывает на границе минут, и два снимка попадали в одну минуту, а соседняя пропадала
+  const m = Math.floor((plan || Date.now()) / 60e3), cur = {}, RG = {};
   for (const [s, p, v, rg] of T.L) if (p > 0 && v >= SRV.minVol) { cur[s] = [p, v]; RG[s] = rg || 0; }
   await env.DB.prepare('INSERT OR REPLACE INTO px (m,ex,data) VALUES (?,?,?)').bind(m, T.ex, JSON.stringify(cur)).run();
   if (m % 10 === 0) { await env.DB.prepare('DELETE FROM px WHERE m < ?').bind(m - 20).run(); await env.DB.prepare('DELETE FROM srvlog WHERE t < ?').bind(Date.now() - 3 * 864e5).run(); await env.DB.prepare('DELETE FROM smsg WHERE a < ?').bind(Date.now() - 864e5).run(); }
@@ -1029,9 +1030,9 @@ async function srvScan(env) {
 
 export default {
   async scheduled(ev, env, ctx) {
-    SUB = 0;
+    SUB = 0; const plan = +(ev && ev.scheduledTime) || Date.now();
     ctx.waitUntil((async () => {
-      await srvScan(env).catch(() => {});
+      await srvScan(env, plan).catch(() => {});
       // листинги — после алертов: им нужно 6 запросов, а карточкам — сколько останется
       if (!env.DB || !env.KV) return;
       let users = []; try { users = JSON.parse((await env.KV.get('srvU')) || '[]'); } catch {}
@@ -1079,7 +1080,7 @@ export default {
       const no = await guard(req, env, 'px', 300); if (no) return no;
       let t; try { t = new URL(url.searchParams.get('u') || ''); } catch { return json(req, { ok: false, error: 'bad url' }, 400); }
       const HOSTS = ['fapi.binance.com', 'api.bybit.com', 'www.okx.com', 'api.gateio.ws', 'api.bitget.com', 'open-api.bingx.com', 'contract.mexc.com',
-        'api-futures.kucoin.com', 'api.hbdm.com', 'fapi.asterdex.com', 'futures.kraken.com', 'api.hyperliquid.xyz',
+        'api-futures.kucoin.com', 'api.kucoin.com', 'api.hbdm.com', 'fapi.asterdex.com', 'futures.kraken.com', 'api.hyperliquid.xyz',
         'stats-data.hyperliquid.xyz', 'api.dexscreener.com', 'api.geckoterminal.com', 'api.etherscan.io'];
       if (t.protocol !== 'https:' || !HOSTS.includes(t.hostname)) return json(req, { ok: false, error: 'host not allowed' }, 403);
       // POST нужен только Hyperliquid (у него все запросы такие)

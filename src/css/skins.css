@@ -399,3 +399,7 @@ body.easy #sgv .sgcl{display:grid;grid-template-columns:repeat(auto-fill,minmax(
 .sgezb{align-self:flex-end;border:1px solid var(--l);background:var(--p);color:var(--t);border-radius:99px;padding:7px 14px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}.sgezb:hover{border-color:var(--a)}
 body.easy #rail#rail .rit[data-rv=dmap],body.easy #rail#rail .rit[data-rv=robots],body.easy #rail#rail .rit[data-rv=grid],body.easy #rail#rail .rit[data-rv=mtf],body.easy #rail#rail .rit[data-rv=arb],body.easy #rail#rail .rit[data-rv=spread],body.easy #rail#rail .rit[data-rv=chain],body.easy #rail#rail .rit[data-rv=dos],body.easy #rail#rail .rit[data-rv=reels],body.easy #rail#rail .rit[data-rv=tiktok]{display:none!important}
 .sgezb{margin-left:auto}
+/* профиль, мини-игра, «Что нового» и настройки — только слева внизу; справа вверху остаются на телефоне, где нижнюю панель надо листать (просьба 22.12) */
+@media(min-width:761px){body.ui2 #me,body.ui2 #bgame,body.ui2 #bnew,body.ui2 #gear{display:none!important}}
+body.nwdot #rail .rit[data-rv=news]:before{content:'';position:absolute;top:6px;right:8px;left:auto;bottom:auto;width:8px;height:8px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 0 2px var(--p)}
+#rail .rit.rme{position:relative}#rail .rit.rme .melv{position:absolute;right:-5px;bottom:-3px;left:auto;top:auto;transform:none;display:block}

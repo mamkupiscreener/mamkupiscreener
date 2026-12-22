@@ -2,7 +2,7 @@
    Цена линии в момент времени — по прямой между точками; при пробое ценой — алерт (всплывашка, звук, Telegram) */
 /* ===== автонаклонки: как автоуровни, но наклонные — линия через ≥3 точки разворота (касания) без закрытия свечей за ней.
    Считаются по свечам открытого таймфрейма (последние 300), пересчёт раз в 3 с при новой свече или смене монеты/ТФ */
-const ATC={k:'',L:[]};
+const ATC={k:'',L:[]},AT_FAR=5;
 function atCalc(B,N){const n=B.length,out=[];if(n<30)return out;let atr=0;for(let i=Math.max(1,n-100);i<n;i++)atr+=B[i][2]-B[i][3];atr/=Math.min(99,n-1);const tol=Math.max(atr*.3,B[n-1][4]*.0008);
  const piv=(i,hi)=>{const v=B[i][hi?2:3];for(let k=1;k<=5;k++){if(i-k<0||i+k>=n)return false;const a=B[i-k][hi?2:3],b=B[i+k][hi?2:3];if(hi?(a>v||b>=v):(a<v||b<=v))return false}return true};
  for(const hi of [false,true]){const P=[];for(let i=5;i<n-5;i++)if(piv(i,hi))P.push(i);const C=[];
@@ -14,6 +14,8 @@ function atCalc(B,N){const n=B.length,out=[];if(n<30)return out;let atr=0;for(le
    {let k=T[T.length-1]+10,last=-1;for(;k<n;k++){const w=B[k][hi?2:3];if(Math.abs(w-f(k))<=tol){if(last<0||k-last>=10||Math.abs(w-f(k))<Math.abs(B[last][hi?2:3]-f(last))){if(last>=0&&k-last<10)T.pop();T.push(k);last=k}}}}
    if(T.length<3||T[T.length-1]-T[0]<60)continue;
    if(Math.abs(B[n-1][4]-f(n-1))/B[n-1][4]>.08)continue;   /* слишком далеко от цены — бесполезна для скальпа */
+   /* цена гуляла далеко от линии (памп от дна и т.п.) — касания случайные, не рисуем (просьба 22.12). Меряем средним размахом свечи на том же отрезке: на реальных свечах 20 монет у обычных линий выходит 2–4, здесь порог 5 */
+   {let g=0,r=0;for(let x=i,e=T[T.length-1];x<=e;x++){g+=hi?f(x)-B[x][2]:B[x][3]-f(x);r+=B[x][2]-B[x][3]}if(g>r*AT_FAR)continue}
    C.push({hi,i,j:T[T.length-1],t:T,yi,sl,sc:T.length*10+(T[T.length-1]-T[0])/n*20+T[T.length-1]/n*5})}
   C.sort((a,b)=>b.sc-a.sc);const used=[];for(const c of C){if(used.length>=N)break;if(used.some(u=>c.t.filter(x=>u.t.includes(x)).length>=2))continue;used.push(c)}out.push(...used)}
  return out}
