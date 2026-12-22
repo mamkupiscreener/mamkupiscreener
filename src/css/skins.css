@@ -376,6 +376,8 @@ body.sk-light #cinfo .cic{background:var(--p);box-shadow:0 1px 2px rgba(0,0,0,.0
 /* узкая панель списка (300–340 px): кнопки в шапке списка не помещались — шестерёнка уезжала за край. Мини-игру прячем, она есть в левой панели */
 #bar{container-type:inline-size}@container (max-width:345px){#bgame{display:none!important}}
 #xhp{position:absolute;z-index:4;pointer-events:none;box-sizing:border-box;padding:3px 6px;border-radius:3px 0 0 3px;font:600 10.5px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--p);border:1px solid var(--l);border-right:0;display:none;font-variant-numeric:tabular-nums}#xhp.up{color:var(--g)}#xhp.dn{color:var(--r)}
+#hrb{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:34px;pointer-events:none;padding:4px 10px;border-radius:9px;background:var(--p);border:1px solid var(--l);color:var(--t);font-size:12px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;max-width:calc(100% - 90px);overflow:hidden;text-overflow:ellipsis}#hrb.now{border-color:#fbbf24}#hrb[hidden]{display:none}@media(max-width:700px){#hrb{white-space:normal;text-align:center;font-size:11px;padding:3px 8px;width:max-content;max-width:calc(100% - 100px)}}
+.rbbl .rbx em{cursor:pointer}
 #cdn{position:absolute;z-index:3;pointer-events:none;box-sizing:border-box;padding:3px 5px 3px 6px;border-radius:3px 0 0 3px;text-align:center;font:600 10.5px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#fff;opacity:.92;display:none;font-variant-numeric:tabular-nums}#cdn.cdsoon{opacity:1;box-shadow:0 0 0 1px rgba(255,255,255,.55) inset}
 /* во время обучения всплывашки не закрывают то, о чём рассказываем */
 body.touring #ctoasts,body.touring #toasts{display:none!important}

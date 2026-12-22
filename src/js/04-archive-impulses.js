@@ -1,9 +1,9 @@
 // ===== archive of all alerts
 let ARC=[];try{ARC=JSON.parse(localStorage.getItem('arc')||'[]')}catch(e){erq(e)}
-const ARK={ru:['Ерши','#fb923c'],ca:['Свои условия','#c084fc'],mg:['Магнит','#f43f5e'],fr:['Фандинг','#e879f9'],ice:['Айсберг','#38bdf8'],lst:['Листинги','#14b8a6'],lc:['Каскад ликвидаций','#ef4444'],flow:['Поток','#22c55e'],wh:['Кит Hyperliquid','#38bdf8'],dex:['DEX','#a78bfa'],cex:['Завод/вывод','#f59e0b'],sm:['Умный кошелёк','#e7b84a'],imp:['Импульс','#f0b90b'],pd:['Памп / дамп','#f97316'],ps:['Прострел','#a78bfa'],rb:['Робот','#22d3ee'],al:['Ценовой алерт','#60a5fa'],den:['Плотность','#2ebd85'],sx:['Спред BingX','#14b8a6']};
+const ARK={ru:['Ерши','#fb923c'],ca:['Свои условия','#c084fc'],mg:['Магнит','#f43f5e'],fr:['Фандинг','#e879f9'],bz:['Фьючерс/спот','#2dd4bf'],ice:['Айсберг','#38bdf8'],lst:['Листинги','#14b8a6'],lc:['Каскад ликвидаций','#ef4444'],flow:['Поток','#22c55e'],wh:['Кит Hyperliquid','#38bdf8'],dex:['DEX','#a78bfa'],cex:['Завод/вывод','#f59e0b'],sm:['Умный кошелёк','#e7b84a'],imp:['Импульс','#f0b90b'],pd:['Памп / дамп','#f97316'],ps:['Прострел','#a78bfa'],rb:['Робот','#22d3ee'],al:['Ценовой алерт','#60a5fa'],den:['Плотность','#2ebd85'],sx:['Спред BingX','#14b8a6']};
 let arSave=null;
 // автоотсев: тип алертов, который через 15 минут угадывает реже порога (от 30 случаев), не звенит, не всплывает и не идёт в Telegram — но в архив пишется и статистика считается дальше
-const ALW=['imp','pd','ps','rb','den','lc','ice','mg','fr'];
+const ALW=['imp','pd','ps','rb','den','lc','ice','mg','fr','bz'];
 function alWeak(k){if(!cfg.alAuto||!ALW.includes(k))return false;const c=ALS.st[k]&&ALS.st[k][15];return !!(c&&c.n>=30&&c.w/c.n*100<(cfg.alAutoP||45))}
 const alMuted=k=>!!(cfg.alMute&&cfg.alMute[k])||alWeak(k);
 function arch(k,s,txt,dir,extra){try{pfInc(k)}catch(e){erq(e)}if(alMuted(k)&&k!=='al'&&k!=='flow'){MUTE_S={s,t:Date.now()};weakT=Date.now();try{document.querySelectorAll('#ctoasts .ct').forEach(e=>{if(e.dataset.s===s&&Date.now()-(e._t0||0)<600)e.remove()})}catch(e){erq(e)}}const d=D[s];let st=null;try{const src={rb:'rb',imp:'imp',pd:'pm'}[k];if(src&&dir){const g=ghVerdict(src,dir,s)||(k==='pd'?ghVerdict('imp',dir,s):null);st=g&&!/мало сделок/.test(g.t)?g.v:null}}catch(e){erq(e)}
