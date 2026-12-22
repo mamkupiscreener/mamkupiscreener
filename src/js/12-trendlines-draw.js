@@ -99,7 +99,9 @@ function setTool(t){tool=tool===t?null:t;pend=null;tlPend=null;if(tool==='tl')to
 
 // ---- плавный зум графиков: колесо мыши / тачпад меняют масштаб не рывками, а плавно, относительно точки под курсором
 // мульти-ОИ: вертикальное колесо не масштабирует панель, а листает страницу (вниз — к «Всё о монете»); масштаб ОИ следует за главным графиком
-function oiWheelScroll(el){if(!el||el._ows)return;el._ows=1;el.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return;e.stopPropagation()},{capture:true})}
+// колёсико зажато (линейка), а прокрутилось само на щелчок — масштаб и страница не прыгают
+function whHeld(e){if(!(e.buttons&4))return false;e.preventDefault();e.stopPropagation();return true}
+function oiWheelScroll(el){if(!el||el._ows)return;el._ows=1;el.addEventListener('wheel',e=>{if(whHeld(e)||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;e.stopPropagation()},{capture:true})}
 // стрелка «Всё о монете» — ровно в пустом углу между шкалой цены и шкалой времени
 function cigoPos(){const g=$('cigo');if(!g||typeof chart==='undefined'||!chart)return;let pw=0,th=0;try{pw=chart.priceScale('right').width();th=chart.timeScale().height()}catch(e){erq(e)}if(!(pw>20&&th>14))return;
  const s=Math.max(18,Math.min(24,th-4));g.style.width=g.style.height=s+'px';g.style.right=Math.round((pw-s)/2)+'px';g.style.bottom=Math.round((th-s)/2)+'px';g.style.borderRadius=Math.round(s/3.5)+'px'}
@@ -121,7 +123,7 @@ function smoothWheel(ch,el,getS){if(!ch||!el)return;el._swCh=ch;if(getS)el._swS=
   const l0=Math.log(A.bs),d=Math.log(A.bsT)-l0,done=Math.abs(d)<.004||++A.fr>90;A.bs=done?A.bsT:Math.exp(l0+d*zoomPar().a);
   const from=A.a-A.f*W/A.bs;try{ts.setVisibleLogicalRange({from,to:from+W/A.bs})}catch(e){A.on=0;return}
   if(done){A.on=0;return}raf=requestAnimationFrame(step)};
- el.addEventListener('wheel',e=>{if(cfg.zoomSmooth===false)return;if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.shiftKey||!e.deltaY)return;const c=el._swCh;let ts;try{ts=c.timeScale()}catch(er){return}
+ el.addEventListener('wheel',e=>{if(whHeld(e)||cfg.zoomSmooth===false)return;if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.shiftKey||!e.deltaY)return;const c=el._swCh;let ts;try{ts=c.timeScale()}catch(er){return}
   const r=ts.getVisibleLogicalRange(),W=ts.width();if(!r||!(W>0))return;e.preventDefault();e.stopPropagation();
   let dy=e.deltaY;if(e.deltaMode===1)dy*=33;else if(e.deltaMode===2)dy*=400;if(e.ctrlKey)dy*=2.5;dy=Math.max(-300,Math.min(300,dy));
   const f=Math.max(0,Math.min(1,(e.clientX-el.getBoundingClientRect().left)/W)),curBS=W/Math.max(1e-6,r.to-r.from),[mn,mx]=lim(c,W),was=A.on,base=was||H.on?A.bsT:curBS;

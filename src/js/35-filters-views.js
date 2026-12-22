@@ -43,26 +43,29 @@ document.addEventListener('keydown',e=>{
  else if(cfg.typeSearch&&e.key.length===1&&/[\p{L}\p{N}]/u.test(e.key))$('q').focus()});
 addEventListener('pointerdown',()=>{try{ac&&ac.resume()}catch(e){erq(e)}});
 let orl=null,oHov=null;
+// линейку тянут колёсиком (зажал, повёл, отпустил) или левой кнопкой с Shift. Какая кнопка её держит, помним числом из e.buttons: 1 — левая, 4 — колёсико
+const rulGo=e=>e.button===1||e.button===0&&e.shiftKey&&cfg.hk.ruler==='Shift'&&cfg.rulM==='drag',rulUp=(e,b)=>e.button===(b===4?1:0);
 function oiAt(e){const el=e.target.closest&&e.target.closest('#oip .oc');if(!el)return null;const o=Object.values(oc).find(z=>z.el===el);if(!o)return null;const rc=el.querySelector('.oh').getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top,p=o.se.coordinateToPrice(y);if(p==null)return null;return {o,x,y,p,l:o.ch.timeScale().coordinateToLogical(x)}}
 function oiRulDraw(cur){const sv=orl.o.el.querySelector('.oov'),o=orl.o,x1=o.ch.timeScale().logicalToCoordinate(orl.l),y1=o.se.priceToCoordinate(orl.p);if(x1==null||y1==null||!cur){sv.innerHTML='';return}
  const x2=cur.x,y2=cur.y,p2=cur.p,up=p2>=orl.p,c=up?cfg.col.g:cfg.col.r,n=(p2/orl.p-1)*100,a=Math.atan2(y2-y1,x2-x1),L=10,d=p2-orl.p,st=`fill="${c}" stroke="${cfg.col.cb}" stroke-width="3" paint-order="stroke"`,U=cfg.oiUsd?'$':'',W=o.el.clientWidth,tx=x2+10+120>W?x2-130:x2+10;
  sv.innerHTML=rulSvg(x1,y1,x2,y2,c,[(n>0?'+':'')+n.toFixed(2)+'%',(d>=0?'+':'−')+U+fm(Math.abs(d))+(cfg.oiUsd?'':' монет')],W,o.el.clientHeight-24)}
-function oiRulStart(h){orl={o:h.o,l:h.l,p:h.p};h.o.ch.applyOptions({handleScroll:false,handleScale:false});oiRulDraw(h)}
+function oiRulStart(h,b){oiRulEnd();orl={o:h.o,l:h.l,p:h.p,b:b||0};h.o.ch.applyOptions({handleScroll:false,handleScale:false});oiRulDraw(h)}
 function oiRulEnd(){if(!orl)return;orl.o.el.querySelector('.oov').innerHTML='';orl.o.ch.applyOptions({handleScroll:true,handleScale:true});orl=null}
-$('oip').addEventListener('mousedown',e=>{if(e.button!==0||!e.shiftKey||cfg.hk.ruler!=='Shift'||cfg.rulM!=='drag')return;const hh=oiAt(e);if(!hh)return;e.preventDefault();e.stopPropagation();oiRulStart(hh)},true);
-addEventListener('mousemove',e=>{const hh=oiAt(e);oHov=hh;if(orl){if(hh&&hh.o===orl.o)oiRulDraw(hh)}},true);
-addEventListener('mouseup',()=>{if(orl&&cfg.rulM==='drag')oiRulEnd()},true);
+$('oip').addEventListener('mousedown',e=>{if(!rulGo(e))return;const hh=oiAt(e);if(!hh)return;e.preventDefault();e.stopPropagation();oiRulStart(hh,e.button===1?4:1)},true);
+addEventListener('mousemove',e=>{const hh=oiAt(e);oHov=hh;if(!orl)return;if(orl.b&&!(e.buttons&orl.b))return oiRulEnd();if(hh&&hh.o===orl.o)oiRulDraw(hh)},true);
+addEventListener('mouseup',e=>{if(orl&&orl.b&&rulUp(e,orl.b))oiRulEnd()},true);
 addEventListener('keydown',e=>{if(e.key==='Shift'&&!e.repeat&&cfg.hk.ruler==='Shift'&&cfg.rulM==='hold'&&oHov&&!orl)oiRulStart(oHov)});
 addEventListener('keyup',e=>{if(e.key==='Shift'&&cfg.rulM==='hold')oiRulEnd()});addEventListener('blur',oiRulEnd);
-let rDrag=false,rulArm=false;const cEl=$('chart');function rulSet(v){rulArm=v;const b=$('tools').querySelector('[data-tl="ruler"]');if(b)b.classList.toggle('on',v);cEl.classList.toggle('arm',v)}
+let rDrag=0,rulArm=false;const cEl=$('chart');function rulSet(v){rulArm=v;const b=$('tools').querySelector('[data-tl="ruler"]');if(b)b.classList.toggle('on',v);cEl.classList.toggle('arm',v)}
 function rawHov(e){const rc=cEl.getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top,pr=cs.coordinateToPrice(y);if(pr==null)return;const ts=chart.timeScale(),l=ts.coordinateToLogical(x);
  hov=Object.assign(hov||{},{x,y,raw:pr,p:snapM(hov&&hov.time,y,pr,cfg.mag),l})}
-cEl.addEventListener('mousedown',e=>{if(e.button!==0||tool)return;const arm=rulArm;if(!arm&&(!e.shiftKey||cfg.hk.ruler!=='Shift'||cfg.rulM!=='drag'))return;rawHov(e);if(!hov)return;e.preventDefault();e.stopPropagation();if(arm)rulSet(false);
- rDrag=true;rl={l:hov.l,p:hov.p};chart.applyOptions({handleScroll:false,handleScale:false})},true);
-addEventListener('mousemove',e=>{if(rDrag)rawHov(e)},true);
-addEventListener('mouseup',e=>{if(!rDrag)return;rDrag=false;rl=null;chart.applyOptions({handleScroll:true,handleScale:true})},true);addEventListener('beforeunload',save);addEventListener('keyup',e=>{if(bind&&bindSh&&/^Shift/.test(e.code)){Object.keys(cfg.hk).forEach(k=>{if(k!==bind&&cfg.hk[k]==='Shift')cfg.hk[k]=''});cfg.hk[bind]='Shift';toast('Назначено: Shift');bind=null;bindSh=false;save();cfgUI();return}
+function rulEnd(){if(!rDrag)return;rDrag=0;rl=null;chart.applyOptions({handleScroll:true,handleScale:true})}
+cEl.addEventListener('mousedown',e=>{const arm=rulArm&&e.button===0;if(tool&&e.button===0||!arm&&!rulGo(e))return;rawHov(e);if(!hov)return;e.preventDefault();e.stopPropagation();if(arm)rulSet(false);
+ rDrag=e.button===1?4:1;rl={l:hov.l,p:hov.p};chart.applyOptions({handleScroll:false,handleScale:false})},true);
+addEventListener('mousemove',e=>{if(!rDrag)return;/* кнопку отпустили за окном браузера */if(!(e.buttons&rDrag))return rulEnd();rawHov(e)},true);
+addEventListener('mouseup',e=>{if(rDrag&&rulUp(e,rDrag))rulEnd()},true);addEventListener('beforeunload',save);addEventListener('keyup',e=>{if(bind&&bindSh&&/^Shift/.test(e.code)){Object.keys(cfg.hk).forEach(k=>{if(k!==bind&&cfg.hk[k]==='Shift')cfg.hk[k]=''});cfg.hk[bind]='Shift';toast('Назначено: Shift');bind=null;bindSh=false;save();cfgUI();return}
  if(/^Shift/.test(e.code)){clearTimeout(shT);if(cfg.hk.ruler==='Shift'&&cfg.rulM==='hold')rl=null}
- if(rl&&e.code===cfg.hk.ruler.replace('Shift+',''))rl=null});addEventListener('blur',()=>rl=null);
+ if(rl&&e.code===cfg.hk.ruler.replace('Shift+',''))rl=null});addEventListener('blur',()=>{rl=null;rulEnd()});
 const BOT_NAME='';const WORKER_URL='https://mamkupi.maxim-d6.workers.dev';
 const BOT_ID='9226149047';
 async function botName(){if(BOT_NAME&&BOT_ID)return BOT_NAME;if(cfg.botName&&cfg.botId)return cfg.botName;if(!tgTok())return BOT_NAME||'';try{const r=await(await fetch(`https://api.telegram.org/bot${tgTok()}/getMe`)).json();if(r.ok){cfg.botName=r.result.username;cfg.botId=r.result.id;save();return cfg.botName}}catch(e){erq(e)}return BOT_NAME||''}

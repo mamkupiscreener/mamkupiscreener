@@ -403,6 +403,7 @@ CASES = [
         const b={key:'sp2',s:'ETHUSDT',side:-1,p:d.p*1.003,u0:2e6,usd:2e6,k:30,t0:now-2e3,seen:now,st:'stand',al:{},dist:.3,pv:2,eat:0};anAl(b,'near',d);
         const c={key:'sp3',s:'ETHUSDT',side:1,p:d.p*.997,u0:2e6,usd:2e6,k:30,t0:now-2e3,seen:now,st:'stand',al:{},dist:.3,pv:2,eat:0};anAl(c,'near',d);await new Promise(r=>setTimeout(r,60));anTgD=6000;window.tgSend=tg0;
         const near=sent.filter(h=>/подходит/.test(h));return (near.length===2&&/уже снимали/.test(near[0])&&!/уже снимали/.test(near[1]))||JSON.stringify(sent.map(h=>h.slice(0,90)))})()"""),
+    ('Линейка: зажатое колёсико, Shift + левая и кнопка слева — на графике, в окне ОИ и в арбитраже', lambda pg: mouse_ruler(pg)),
     ('Версия сайта совпадает с первой записью «Что нового»', """NEWS[0].v===APPV||('APPV '+APPV+' ≠ NEWS '+NEWS[0].v)"""),
     ('Киты: докупки того же кита не спамят', """(async()=>{const sent=[],tg0=window.tgSend,j0=window.jx,wl0=OC.wl,pos0=OC.pos,wm=cfg.whMin,a='0xtestwhale0000000000000000000000000000002';window.tgSend=(h)=>{sent.push(String(h));return Promise.resolve()};
         OC.wl=[{a,n:'NMTD',av:1e7,pm:3e6}];OC.pos={[a]:{t:Date.now()-6e4,p:{}}};cfg.whMin=2e5;delete WHB.BTCUSDT;for(const k in WHL)delete WHL[k];const P=(sz,v)=>({assetPositions:[{position:{coin:'BTC',szi:String(sz),entryPx:'47700',positionValue:String(v),liquidationPx:'0',leverage:{value:10},unrealizedPnl:'0'}}],marginSummary:{accountValue:'1e7'}});
@@ -841,6 +842,65 @@ async def drag_wheel(pg):
         return True if ok else f'кадров {d[0]}, мимо {d[1]}, худшее {d[2]:.0f}px; свеча под курсором {l0}→{l1}, после отпускания {l2}→{l3}; сами {own}, вернули {back}; рисований за 20 кадров {loops}'
     except Exception as e:
         return str(e).split('\n')[0]
+
+
+async def mouse_ruler(pg):
+    """Настоящая мышь. Линейка тянется, пока держат кнопку, и исчезает, когда отпустили; график под ней не двигается, случайный щелчок колёсика масштаб не меняет."""
+    bad = []
+    try:
+        await pg.evaluate("""(async()=>{setView('chart');document.querySelectorAll('#news').forEach(e=>e.remove());$('ctoasts').innerHTML='';chart.timeScale().resetTimeScale();
+            window._mr={hk:cfg.hk.ruler,m:cfg.rulM,oi:cfg.oi,moi:cfg.moi,ex:cfg.ex,F:window.fetch,K:abK,lv:JSON.stringify(cfg.lv[sel]||null)};cfg.hk.ruler='Shift';cfg.rulM='drag';
+            const T=Math.floor(Date.now()/3e5)*3e5;window.fetch=async(u,o)=>String(u).includes('openInterestHist')?new Response(JSON.stringify(Array.from({length:300},(_,i)=>({timestamp:T-(299-i)*3e5,sumOpenInterest:String(1e6+i*1e3),sumOpenInterestValue:'1'})))):_mr.F(u,o);
+            cfg.oi=true;cfg.moi=false;cfg.ex=['bin'];oiBuild(1);for(let i=0;i<30&&!Object.values(oc).some(o=>o.a&&o.a.length>50);i++)await new Promise(r=>setTimeout(r,100))})()""")
+        await pg.wait_for_timeout(400)
+        cdp = await pg.context.new_cdp_session(pg)
+        box = lambda q: pg.evaluate(f"(()=>{{const e=document.querySelector('{q}');if(!e)return null;const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}})()")
+        rng = lambda: pg.evaluate("(()=>{const r=chart.timeScale().getVisibleLogicalRange();return [r.from,r.to].map(v=>+v.toFixed(2)).join()})()")
+
+        async def pull(x, y, btn, see, name, wheel=False):
+            """зажать, повести, посмотреть линейку, отпустить, посмотреть, что её нет"""
+            r0 = await rng(); await pg.mouse.move(x, y); await pg.wait_for_timeout(60); await pg.mouse.down(button=btn)
+            for i in range(1, 7): await pg.mouse.move(x + i * 12, y - i * 5)
+            if wheel:
+                for dy in (120, -120, 120): await cdp.send('Input.dispatchMouseEvent', {'type': 'mouseWheel', 'x': x + 72, 'y': y - 30, 'deltaX': 0, 'deltaY': dy, 'buttons': 4})
+                await pg.wait_for_timeout(300)
+            await pg.wait_for_timeout(100); on = await pg.evaluate(see); r1 = await rng(); await pg.mouse.up(button=btn); await pg.wait_for_timeout(100); off = await pg.evaluate(see)
+            if not on: bad.append(name + ': линейки нет')
+            if r1 != r0 or await rng() != r0: bad.append(name + f': график уехал {r0} → {r1}')
+            return off
+        M = "/свеч\\. ·/.test($('ov').innerHTML)"; free = "(()=>{const h=chart.options().handleScroll;return h===true||h.pressedMouseMove})()"
+        b = await box('#chart'); x, y = b[0] + b[2] * .45, b[1] + b[3] * .4
+        if await pull(x, y, 'middle', M, 'колёсико', True): bad.append('колёсико: линейка осталась')
+        await pg.keyboard.down('Shift')
+        if await pull(x, y, 'left', M, 'Shift + левая'): bad.append('Shift + левая: линейка осталась')
+        await pg.keyboard.up('Shift'); await pg.evaluate("$('tools').querySelector('[data-tl=ruler]').click()")
+        if await pull(x, y, 'left', M, 'кнопка слева'): bad.append('кнопка слева: линейка осталась')
+        if await pg.evaluate("rulArm"): bad.append('кнопка слева не отжалась')
+        await pg.evaluate("setTool('level')")   # выбран уровень: колёсико всё равно меряет, а уровень сам не ставится
+        await pull(x, y, 'middle', M, 'колёсико при выбранном уровне')
+        if not await pg.evaluate("tool==='level'&&JSON.stringify(cfg.lv[sel]||null)===_mr.lv"): bad.append('колёсико поставило уровень')
+        await pg.evaluate("setTool(null);cfg.rulM='hold'")
+        if await pull(x, y, 'middle', M, 'колёсико в режиме «Держать Shift»'): bad.append('держать Shift: линейка от колёсика осталась')
+        await pg.evaluate("cfg.rulM='drag'"); await pg.mouse.move(x, y); await pg.mouse.down(button='middle'); await pg.mouse.move(x + 40, y - 20); await pg.wait_for_timeout(80)
+        r = await pg.evaluate("(()=>{const a=!!rl;document.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,buttons:0,clientX:400,clientY:300}));return [a,rl===null,%s]})()" % free)
+        if r != [True, True, True]: bad.append(f'кнопку отпустили за окном: {r}')
+        await pg.mouse.up(button='middle')
+        o = await box('#oip .oc .oh')
+        if not o: bad.append('нет окна ОИ')
+        elif await pull(o[0] + o[2] * .4, o[1] + o[3] * .6, 'middle', "[...document.querySelectorAll('#oip .oov')].some(e=>/%/.test(e.innerHTML))", 'окно ОИ', True): bad.append('окно ОИ: линейка осталась')
+        await pg.evaluate("""(async()=>{const T=Math.floor(Date.now()/6e4)*60,mk=k=>Array.from({length:300},(_,i)=>{const v=100*k+Math.sin(i/9);return {time:T-(299-i)*60,open:v,high:v+.3,low:v-.3,close:v+.1}});abK=async k=>mk(k==='bin'?1:1.01);setView('arb');
+            await abCharts({s:sel,bu:{k:'bin',x:{raw:sel}},se:{k:'byb',x:{raw:sel}}})})()"""); await pg.wait_for_timeout(500)
+        for i in (1, 3):
+            a = await box(f'#abc{i}')
+            if not a: bad.append('нет графиков арбитража'); break
+            await pull(a[0] + a[2] * .4, a[1] + a[3] * .5, 'middle', f"/(%|спреда)/.test(($('abc{i}').querySelector('.abrul')||{{}}).innerHTML||'')", f'арбитраж, график {i}')
+    except Exception as e:
+        bad.append(str(e).split('\n')[0])
+    try:
+        await pg.keyboard.up('Shift'); await pg.evaluate("(()=>{const m=window._mr;if(!m)return;try{abChartsClose()}catch(e){}setView('chart');setTool(null);rulSet(false);window.fetch=m.F;abK=m.K;cfg.hk.ruler=m.hk;cfg.rulM=m.m;cfg.oi=m.oi;cfg.moi=m.moi;cfg.ex=m.ex;oiBuild(1);chart.timeScale().resetTimeScale();delete window._mr})()"); await pg.mouse.move(5, 5); await pg.wait_for_timeout(200)
+    except Exception as e:
+        bad.append('уборка: ' + str(e).split('\n')[0])
+    return True if not bad else '; '.join(bad)
 
 
 async def laptop_clip(pg):
