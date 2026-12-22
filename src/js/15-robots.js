@@ -6,7 +6,7 @@ const RB=new Map(),rbTr={},rbBk={},rbWs={},rbSt={},rbAlT={},okCt={},okMap={};let
 const rbCnt={},rbRate={};setInterval(()=>{for(const k in rbCnt){rbRate[k]=rbCnt[k]||0;rbCnt[k]=0}},1000);
 // у 1000PEPE и подобных на OKX, Gate, MEXC и на споте торгуется сама монета: цена там в 1000 раз меньше, чем на графике
 const rbMul=(s,p)=>s.startsWith('1000')&&D[s]&&D[s].p>p*100?1000:1;
-function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p);if(m>1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());if(bk&&bk.up)for(const k in bk.up){const u=bk.up[k];if(u.p===p&&((u.side==='BUY'&&side==='SELL')||(u.side==='SELL'&&side==='BUY'))&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});rbIce(ex,s,side,p,q);
+function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p);if(m>1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());const A=bk&&bk.up&&bk.up.p.get(p);if(A)for(const u of A)if(u.side!==side&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});rbIce(ex,s,side,p,q);
  if(c.cur&&c.cur.side===side&&T-c.cur.T<=5){c.cur.q+=q;c.cur.pq+=p*q;c.cur.at=Date.now();return}
  if(c.cur)rbOrder(ex,s,c.cur,c);c.cur={side,T,q,pq:p*q,at:Date.now()}}
 setInterval(()=>{const n=Date.now();for(const k in rbTr){const c=rbTr[k];if(c.cur&&n-c.cur.at>80){const [ex,s]=k.split('|');rbOrder(ex,s,c.cur,c);c.cur=null}}},100);
@@ -44,16 +44,23 @@ function rbIce(ex,s,side,p,q){const st=rbBk[ex+'|'+s];if(!st||!st.B)return;const
 // АПТИК — заявка одного и того же объёма, которая встаёт ровно на тик лучше лучшей цены, когда её перебивают.
 // Отличие от обычного движения цены: противоположная сторона стакана при этом стоит на месте — робот лезет внутрь спреда, а не едет вместе с ценой.
 // Раньше хватало «похожий объём (±3%) у лучшей цены сдвинулся 3 раза, шаг до 3 тиков» — на трендах и круглых объёмах это ловило мусор
+// Кандидатов на BTC набегает больше тысячи, а сделок — десятки в секунду. Перебирать их всех на каждую сделку было самой тяжёлой работой скринера,
+// поэтому держим два указателя: p — по цене, q — по объёму (соседние корзины по 0.21%, допуск ±0.2% всегда попадает в три ближайшие)
+const upNew=()=>({i:0,p:new Map(),q:new Map()}),upQ=q=>Math.floor(Math.log(q)/.0021);
+function upAdd(M,k,u){const a=M.get(k);if(a)a.push(u);else M.set(k,[u])}
+function upDel(M,k,u){const a=M.get(k),i=a?a.indexOf(u):-1;if(i<0)return;if(a.length>1)a.splice(i,1);else M.delete(k)}
+function upFind(U,side,q){const b=upQ(q);let r=null;for(let i=b-1;i<=b+1;i++){const a=U.q.get(side+i);if(a)for(const u of a)if(Math.abs(u.q/q-1)<=.002&&(!r||u.i<r.i))r=u}return r}
+function upSweep(U,cut){for(const a of [...U.p.values()])for(const u of a.slice())if(u.t<cut){upDel(U.p,u.p,u);upDel(U.q,u.side+upQ(u.q),u)}}
 function rbUpt(ex,s,st,side,p,q,opp){const ub=st.ub||(st.ub={}),prev=ub[side];ub[side]={p,q,o:opp};if(!prev||prev.p===p||p*q<cfg.rbMin)return;const now=Date.now(),step=Math.abs(p-prev.p);
- if(step>0&&(!st.tick||step<st.tick))st.tick=step;const tol=.002,better=side==='BUY'?p>prev.p:p<prev.p,t1=!!st.tick&&step<=st.tick*1.5,ins=opp!=null&&prev.o!=null&&(side==='BUY'?opp<=prev.o:opp>=prev.o);
- let u=null;for(const k in st.up){const c=st.up[k];if(c.side===side&&Math.abs(c.q/q-1)<=tol){u=c;break}}
- if(!u){st.up[side+q]={side,q,p0:p,p,n:0,j:0,t1:0,ins:0,t:now,t0:now,pm0:(D[s]&&D[s].p)||p,fill:0,fq:0,top:0,lead:0,stp:[]};return}if(u.p===p){u.t=now;return}
+ if(step>0&&(!st.tick||step<st.tick))st.tick=step;const U=st.up||(st.up=upNew()),better=side==='BUY'?p>prev.p:p<prev.p,t1=!!st.tick&&step<=st.tick*1.5,ins=opp!=null&&prev.o!=null&&(side==='BUY'?opp<=prev.o:opp>=prev.o);
+ const u=upFind(U,side,q);
+ if(!u){const n={i:++U.i,side,q,p0:p,p,n:0,j:0,t1:0,ins:0,t:now,t0:now,pm0:(D[s]&&D[s].p)||p,fill:0,fq:0,top:0,lead:0,stp:[]};upAdd(U.p,p,n);upAdd(U.q,side+upQ(q),n);return}if(u.p===p){u.t=now;return}
  const gap=now-(u.ts||u.t);u.ts=now;u.n++;if(better&&step<=(st.tick||step)*3)u.j++;if(better&&t1)u.t1=(u.t1||0)+1;if(better&&ins)u.ins=(u.ins||0)+1;u.stp.push(st.tick?Math.round(step/st.tick):1);if(u.stp.length>30)u.stp.shift();
- const ob=side==='BUY'?st.pv&&st.pv.B&&st.pv.B[0]:st.pv&&st.pv.A&&st.pv.A[0];if(better&&ob&&(side==='BUY'?p>ob[0]:p<ob[0]))u.lead++;u.p=p;u.t=now;u.q=q;
+ const ob=side==='BUY'?st.pv&&st.pv.B&&st.pv.B[0]:st.pv&&st.pv.A&&st.pv.A[0];if(better&&ob&&(side==='BUY'?p>ob[0]:p<ob[0]))u.lead++;upDel(U.p,u.p,u);upAdd(U.p,p,u);if(u.q!==q){upDel(U.q,side+upQ(u.q),u);upAdd(U.q,side+upQ(q),u)}u.p=p;u.t=now;u.q=q;
  const rq=(()=>{const e=Math.pow(10,Math.floor(Math.log10(q)));return Math.abs(q/e-Math.round(q/e))<1e-6})(),nMin=Math.max(cfg.rbMv||3,rq?8:5);
  if(u.n>=nMin&&u.j>=Math.ceil(u.n*.7)&&(u.t1||0)>=Math.ceil(u.n*.6)&&(u.ins||0)>=Math.ceil(u.n*.6)){const dp=(D[s]&&D[s].p)||p,B=side==='BUY',mins=Math.max(.25,(now-u.t0)/6e4),ticks=st.tick?Math.round(Math.abs(p-u.p0)/st.tick):null,avgStep=u.stp.length?u.stp.reduce((a,b)=>a+b,0)/u.stp.length:1;
   rbHit({ex,s,type:'uptick',side,q,p,usd:p*q,n:u.n,jumps:u.j,move:(p/u.p0-1)*100,key:+u.q.toPrecision(5),push:(B?dp/u.pm0-1:1-dp/u.pm0)*100,near:B?dp>=p*(1-(cfg.rbUpNear||.25)/100):dp<=p*(1+(cfg.rbUpNear||.25)/100),gap,spm:u.n/mins,ticks,avgStep,fill:u.fill,lead:u.n?u.lead/u.n*100:0,ref:u.rf||0,t1r:(u.t1||0)/u.n,insr:(u.ins||0)/u.n})}}
-function rbBook(ex,s,B,A){if(!B.length||!A.length)return;{const m=rbMul(s,B[0][0]);if(m>1)B=B.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m]),A=A.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m])}const k=ex+'|'+s,st=rbBk[k]||(rbBk[k]={pv:null,up:{},mv:{},ice:{}}),now=Date.now();rbSt[ex]='ok';
+function rbBook(ex,s,B,A){if(!B.length||!A.length)return;{const m=rbMul(s,B[0][0]);if(m>1)B=B.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m]),A=A.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m])}const k=ex+'|'+s,st=rbBk[k]||(rbBk[k]={pv:null,up:upNew(),mv:{},ice:{}}),now=Date.now();rbSt[ex]='ok';
  let bb=B[0],ba=A[0];for(const x of B)if(x[0]>bb[0])bb=x;for(const x of A)if(x[0]<ba[0])ba=x;
  rbUpt(ex,s,st,'BUY',bb[0],bb[1],ba[0]);rbUpt(ex,s,st,'SELL',ba[0],ba[1],bb[0]);
  for(const [sd,b] of [['BUY',bb],['SELL',ba]]){const e=st.ice[sd+b[0]];if(e){if(e.lq!=null&&b[1]>e.lq*1.05)e.rf++;e.lq=b[1]}}
@@ -65,7 +72,7 @@ function rbBook(ex,s,B,A){if(!B.length||!A.length)return;{const m=rbMul(s,B[0][0
    const av=m.ds.reduce((a,x)=>a+x,0)/m.ds.length,dcv=av?Math.sqrt(m.ds.reduce((a,x)=>a+(x-av)**2,0)/m.ds.length)/av:0;
    if(m.n>=cfg.rbMv){const dp=(D[s]&&D[s].p)||mid,Bs=side==='BUY';rbHit({ex,s,type:'mover',side,q,p:pr,usd:pr*q,n:m.n,dist:dd,dcv,push:(Bs?dp/m.pm0-1:1-dp/m.pm0)*100,near:dd<=(cfg.rbMvNear||1),gap})}})});
  st.pv={B,A};
- if(!st.cl||now-st.cl>10000){st.cl=now;for(const kk in st.up)if(now-st.up[kk].t>90000)delete st.up[kk];for(const kk in st.mv)if(now-st.mv[kk].t>120000)delete st.mv[kk];for(const kk in st.ice)if(now-st.ice[kk].t>20000)delete st.ice[kk]}}
+ if(!st.cl||now-st.cl>10000){st.cl=now;if(st.up)upSweep(st.up,now-90000);for(const kk in st.mv)if(now-st.mv[kk].t>120000)delete st.mv[kk];for(const kk in st.ice)if(now-st.ice[kk].t>20000)delete st.ice[kk]}}
 const rbMuted=(s,q)=>(cfg.rbMute||[]).some(m=>m.s===s&&Math.abs(q/m.q-1)<=Math.max(.05,(cfg.rbTol||0)/100));
 function rbConf(x){if(x.type==='uptick'){const cl=v=>Math.max(0,Math.min(1,v));const sc=.2*cl((x.n||0)/12)+.15*cl((x.jumps||0)/Math.max(1,x.n||1))+.2*cl(((x.insr||0)-.5)/.4)+.15*cl(((x.t1r||0)-.5)/.4)+.1*cl((x.fill||0)/Math.max(1,(x.usd||1)*3))+.1*cl(Math.abs(x.push||0)/1)+.1*cl(((x.last-x.first)||0)/120000);return Math.round(sc*100)}if(x.flow)return Math.round(100*(.45*Math.max(0,Math.min(1,(x.share-.6)/.35))+.25*x.dom+.3*Math.min(1,(x.last-x.first)/180000)));if(x.sc)return Math.round(Math.min(99,x.sc<14?60+(x.sc-8)*2.5:75+(x.sc-14)*1.4));const cl=v=>Math.max(0,Math.min(1,v)),dur=cl((x.last-x.first)/180000),rnd=q=>{if(!(q>0))return false;const e=Math.pow(10,Math.floor(Math.log10(q)));return Math.abs(q/e-Math.round(q/e))<1e-6};let s;
  if(x.type==='buyer'||x.type==='seller'||x.type==='clock'){const reg=cl(1-(x.cv||0)/.5),sp=x.qmin!=null&&x.q?(x.qmax-x.qmin)/x.q:0,sz=cl(1-sp/(2*(cfg.rbTol||0)/100+.03)),rep=cl((x.n-2)/10);s=.35*reg+.2*sz+.3*rep+.15*dur;if(rnd(x.q))s*=.8}

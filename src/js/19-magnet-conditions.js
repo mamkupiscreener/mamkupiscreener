@@ -2,7 +2,7 @@
 // Уровни: крупные плотности, кластеры карты ликвидаций, хай/лой сегодняшнего и вчерашнего дня (UTC), круглые числа.
 // Следим за открытой монетой, избранным и монетами с алертами за последние 30 минут (до 20 монет).
 const MGC={},MGAL={};let mgN=[];
-const mgOn=()=>cfg.mgAl!==false;
+const mgOn=()=>cfg.mgAl!==false;   // на 12 монетах 20–21.12 вышло 4–5 алертов в час, дальше цена шла в обе стороны поровну — поэтому звук и Telegram включает сам пользователь
 function mgCoins(){const S=new Set(),now=Date.now();if(sel)S.add(sel);(fav||[]).slice(0,10).forEach(s=>S.add(s));for(const a of ARC){if(now-a.t>30*6e4)break;if(a.k!=='mg')S.add(a.s)}return [...S].filter(s=>D[s]&&D[s].p).slice(0,20)}
 async function mgnLoad(){if(!mgOn()||!mkLead||(window.bnBan&&bnBan())||(window.bnBusy&&bnBusy()))return;const now=Date.now(),s=mgCoins().find(x=>!MGC[x]||now-MGC[x].t>3e5);if(!s)return;MGC[s]=Object.assign(MGC[s]||{},{t:now});
  try{const [oi,k]=await Promise.all([j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`),j(`${F}/fapi/v1/klines?symbol=${s}&interval=5m&limit=600`)]);if(!Array.isArray(k)||!k.length)return;
@@ -56,7 +56,7 @@ function mgStrong(Z,d){const kinds=new Set(Z.filter(l=>l.k!=='rd').map(l=>l.k)),
  return kinds.size>=2||den>=big||lq>=Math.max(2.5e5,big*.6)||Z.some(l=>l.k==='hl'&&/вчера/.test(l.t))}
 function mgAlert(s,up,l0,Z){const c=s.replace('USDT',''),d=D[s],dist=(l0.dist*100).toFixed(2),seen=new Set(),U=Z.slice().sort((a,b)=>(b.k!=='rd')-(a.k!=='rd')||b.w-a.w).filter(z=>!seen.has(z.t)&&seen.add(z.t)).slice(0,4),what=U.map(z=>z.t).join(' · ');
  const txt=`${up?'Подходит снизу':'Подходит сверху'} к ${ghP(l0.p)} (${dist}%): ${what}`;
- try{arch('mg',s,txt,up?1:-1)}catch(e){erq(e)}toast(`🧲 ${c} — ${txt}`,s,15000);if(cfg.mgSnd!==false){try{sfx(cfg.sAl);say(c+', подходит к уровню')}catch(e){erq(e)}}
- if(cfg.mgTg!==false&&d){try{const cc=tgCard(d,`🧲 <b>Магнит</b> <code>${hx(c)}</code> ${up?'▲ снизу':'▼ сверху'} — ${dist}% до <b>${ghP(l0.p)}</b>\nТам стоит: ${hx(what)}\n<i>У сильного уровня цену часто либо выбивает за него, либо разворачивает — смотрите реакцию</i>`);tgSend(cc.text,0,cc.kb,'mg')}catch(e){erq(e)}}}
+ try{arch('mg',s,txt,up?1:-1)}catch(e){erq(e)}toast(`🧲 ${c} — ${txt}`,s,15000);if(cfg.mgSnd===true){try{sfx(cfg.sAl);say(c+', подходит к уровню')}catch(e){erq(e)}}
+ if(cfg.mgTg===true&&d){try{const cc=tgCard(d,`🧲 <b>Магнит</b> <code>${hx(c)}</code> ${up?'▲ снизу':'▼ сверху'} — ${dist}% до <b>${ghP(l0.p)}</b>\nТам стоит: ${hx(what)}\n<i>У сильного уровня цену часто либо выбивает за него, либо разворачивает — смотрите реакцию</i>`);tgSend(cc.text,0,cc.kb,'mg')}catch(e){erq(e)}}}
 setInterval(()=>{try{mgnLoad()}catch(e){erq(e)}},8000);   // магнит: своё имя — раньше совпадало с mgLoad мульти-графика и ломало сетку
 setInterval(()=>{try{mgCheck()}catch(e){erq(e)}},2000);
