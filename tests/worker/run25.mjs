@@ -1,0 +1,22 @@
+// Синхронизация: второе устройство не затирает чужой снимок, сервер хранит две старые копии, чужие данные не видны
+import crypto from 'node:crypto';
+import { DB, env, load, eq, done, clock, NOW0 } from './lib.mjs';
+const mod = await load('verify'), T = Math.floor(NOW0 / 1000), D = 864e5;
+const sign = (a) => crypto.createHmac('sha256', crypto.createHash('sha256').update(env.BOT_TOKEN).digest()).update(Object.keys(a).sort().map((k) => k + '=' + a[k]).join('\n')).digest('hex');
+const user = (id) => { const a = { id, first_name: 'И', auth_date: T }; a.hash = sign(a); return a; };
+const call = async (p, b) => (await mod.default.fetch(new Request('https://w' + p, { method: 'POST', headers: { 'CF-Connecting-IP': '9.9.9.9', Origin: 'https://mamkupiscreener.github.io' }, body: JSON.stringify({ auth: user(7), ...b }) }), env)).json();
+eq('пусто', await call('/sync/info'), { ok: true, none: true });
+const a = await call('/sync/put', { data: 'A1', base: 0 }); eq('первое сохранение', a.ok, true);
+const b = await call('/sync/put', { data: 'B0', base: 0 }); eq('другое устройство со старой версией не затирает', [b.ok, b.error, b.t, (await call('/sync/get')).data], [false, 'newer', a.t, 'A1']);
+const b2 = await call('/sync/put', { data: 'AB', base: b.t }); eq('после слияния сохраняется', [b2.ok, b2.t > a.t], [true, true]);
+eq('первое устройство узнаёт о новой версии', (await call('/sync/put', { data: 'A2', base: a.t })).error, 'newer');
+const two = await Promise.all([1, 2, 3, 4].map((i) => call('/sync/put', { data: 'R' + i, base: b2.t }))); eq('четыре сохранения разом — проходит одно', two.filter((x) => x.ok).length, 1);
+const old = await call('/sync/put', { data: 'V1' }); eq('старая версия скринера (без base) сохраняет как раньше', [old.ok, (await call('/sync/get')).data], [true, 'V1']);
+const n0 = (await DB.prepare('SELECT COUNT(*) n FROM sy').first()).n; eq('копия одна, пока не прошли сутки', n0, 2);
+clock.d = D; await call('/sync/put', { data: 'V2' }); clock.d = D + 3600e3; await call('/sync/put', { data: 'V3' }); clock.d = 2 * D; await call('/sync/put', { data: 'V4' });
+const i = await call('/sync/info'); eq('две старые копии с датами', [i.old.length, i.old[0] > i.old[1], i.size], [2, true, 2]);
+eq('свежая, вчерашняя, позавчерашняя', [(await call('/sync/get')).data, (await call('/sync/get', { old: 1 })).data, (await call('/sync/get', { old: 2 })).data], ['V4', 'V3', 'V1']);
+eq('чужой номер копии — просто текущая', (await call('/sync/get', { old: "' OR 1=1" })).data, 'V4');
+eq('другой человек ничего не видит', [await call('/sync/get', { auth: user(8) }), await call('/sync/info', { auth: user(8) }), (await call('/sync/get', { auth: { ...user(7), id: 8 } })).ok], [{ ok: true, none: true }, { ok: true, none: true }, false]);
+eq('строк в базе три, лишнее не копится', (await DB.prepare('SELECT COUNT(*) n FROM sy').first()).n, 3);
+done();

@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 79;
+const VERSION = 80;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -1297,11 +1297,22 @@ async function route(req, env) {
       const uid = String(a.id);
       if (url.pathname === '/sync/put') {
         const d = String(data.data || ''); if (!d || d.length > 1_900_000) return json(req, { ok: false, error: 'слишком большой снимок' }, 413);
-        const t = Date.now(); await env.DB.prepare('INSERT OR REPLACE INTO sy (uid,t,data) VALUES (?,?,?)').bind(uid, t, d).run();
+        // base — время снимка, поверх которого сохраняют. Другое устройство успело раньше — отвечаем «newer», и скринер сначала сливает его правки со своими
+        const now = Date.now(), T = Object.fromEntries((await env.DB.prepare('SELECT uid,t FROM sy WHERE uid IN (?1,?1||\':d\')').bind(uid).all()).results.map((x) => [x.uid === uid ? 'm' : 'd', Number(x.t)]));
+        if (data.base != null && T.m > Number(data.base)) return json(req, { ok: false, error: 'newer', t: T.m });
+        // копии на случай, если что-то пропадёт: :d — не старше суток с лишним, :e — предыдущая. Меняем раз в 20 часов
+        if (T.m && !(now - T.d < 20 * 36e5)) await env.DB.batch([env.DB.prepare("INSERT OR REPLACE INTO sy (uid,t,data) SELECT ?1||':e',t,data FROM sy WHERE uid=?1||':d'").bind(uid), env.DB.prepare("INSERT OR REPLACE INTO sy (uid,t,data) SELECT ?1||':d',?2,data FROM sy WHERE uid=?1").bind(uid, now)]);
+        const t = Math.max(now, (T.m || 0) + 1);
+        const w = await env.DB.prepare('INSERT INTO sy (uid,t,data) VALUES (?1,?2,?3) ON CONFLICT(uid) DO UPDATE SET t=?2,data=?3 WHERE sy.t<=?4').bind(uid, t, d, data.base != null ? Number(data.base) : t).run();
+        if (!(w.meta && w.meta.changes)) return json(req, { ok: false, error: 'newer' });
         return json(req, { ok: true, t, size: d.length });
       }
-      const r = await env.DB.prepare(url.pathname === '/sync/get' ? 'SELECT t,data FROM sy WHERE uid=?' : 'SELECT t,length(data) AS size FROM sy WHERE uid=?').bind(uid).first();
-      return json(req, r ? { ok: true, ...r } : { ok: true, none: true });
+      if (url.pathname === '/sync/get') {
+        const r = await env.DB.prepare('SELECT t,data FROM sy WHERE uid=?').bind(uid + ({ 1: ':d', 2: ':e' }[data.old] || '')).first();
+        return json(req, r ? { ok: true, ...r } : { ok: true, none: true });
+      }
+      const L = (await env.DB.prepare("SELECT uid,t,length(data) AS size FROM sy WHERE uid IN (?1,?1||':d',?1||':e')").bind(uid).all()).results, m = L.find((x) => x.uid === uid);
+      return json(req, m ? { ok: true, t: m.t, size: m.size, old: [':d', ':e'].map((q) => (L.find((x) => x.uid === uid + q) || {}).t).filter(Boolean) } : { ok: true, none: true });
     }
 
     // Турнир призраков: общий рейтинг друзей

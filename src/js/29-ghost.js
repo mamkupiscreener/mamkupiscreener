@@ -107,7 +107,7 @@ function ghGap(){const now=Date.now();if(gapBusy)return true;if(!GAPT||GAPT>now)
  if((now-GAPT>9e4||now-GAPT>2e4&&!gapFed(GAPT,now))&&gapN<5&&(ghHas()||cfg.al.length)){if(now>=gapTry&&Object.keys(D).length&&!(window.bnBan&&bnBan())){gapBusy=1;(async()=>{const f=GAPT;if(ghHas())await ghGapRun(f);await alGap(f);GAPT=Date.now();gapN=0})().catch(e=>{erq(e);gapN++;gapTry=Date.now()+8000}).finally(()=>{gapBusy=0})}return true}
  gapN=0;if(now-GAPT>7e3&&now-GAPT<=9e4)try{ghGapH(GAPT)}catch(e){erq(e)}GAPT=now;if(now-gapT1>1e4){gapT1=now;try{localStorage.setItem('ghLt',String(now))}catch(e){erq(e)}}return false}
 // K — свечи, from — с какого момента не смотрели, iv — длина свечи; go(цена, время) возвращает true, когда сделка закрыта
-function ghWalk(p,K,from,iv,go){from=Math.max(from,p.t||0);/* сделку могли открыть уже после пропуска, пока грузились свечи */const R=x=>(x/p.p0-1)*100*p.dir,X=r=>p.p0*(1+r/100*p.dir);let was=1e9;
+function ghWalk(p,K,from,iv,go){from=Math.max(from,p.t||0,p.gf||0);/* сделку могли открыть уже после пропуска, пока грузились свечи */const R=x=>(x/p.p0-1)*100*p.dir,X=r=>p.p0*(1+r/100*p.dir);let was=1e9;
  const st=(x,t,gap)=>{let r=R(x);if(!gap&&r<=p.stop&&was>p.stop){x=X(p.stop-1e-6);r=p.stop}was=r;return go(x,t)};
  for(const k of K){const t=+k[0],o=+k[1],h=+k[2],l=+k[3],c=+k[4];if(!(c>0)||t+iv<=from)continue;if(t<from){if(st(c,t+iv-1))return;continue}
   const ad=p.dir>0?l:h,fa=p.dir>0?h:l;if(st(o,t,1)||st(ad,t+iv*.3))return;for(let q=0;q<5&&p.tp&&R(fa)>=p.tp;q++)if(st(X(p.tp+1e-6),t+iv*.6))return;if(st(fa,t+iv*.6)||st(c,Math.min(Date.now(),t+iv-1)))return}}

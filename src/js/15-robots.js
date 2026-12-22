@@ -222,7 +222,7 @@ function rbChart(){rbMkL=cfg.rbOn&&cfg.rbMk&&sel?[...RB.values()].filter(x=>x.s=
 let rbMV=-1;
 setInterval(()=>{const n=Date.now();for(const [k,x] of RB)if(n-x.last>15*6e4){RB.delete(k);if(x.s===sel)rbVer++}rbRender();rbChart();if(rbVer!==rbMV){rbMV=rbVer;if(cfg.rbMk)marks()}},1000);
 $('arv').onclick=e=>{const t=e.target,k=t.closest('[data-ark]');if(k){arK=k.dataset.ark;arRender();return}const pp=t.closest('[data-arp]');if(pp){arP=+pp.dataset.arp;arRender();return}
- if(t.closest('[data-arclr]')){if(confirm('Удалить весь архив алертов?')){ARC=[];localStorage.removeItem('arc');arRender()}return}
+ if(t.closest('[data-arclr]')){if(confirm('Удалить весь архив алертов?')){ARC=[];localStorage.removeItem('arc');cfg.arcC=Date.now();save();arRender()}return}
  if(t.closest('[data-arcsv]')){const rows=[['time','type','coin','event','price']].concat(ARC.map(x=>[new Date(x.t).toISOString(),ARK[x.k][0],x.s,x.txt,x.p]));const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='mamkupiscreener-alerts.csv';a.click();return}
  const tr=t.closest('[data-as]');if(tr&&D[tr.dataset.as]){setView('chart');pick(tr.dataset.as)}};
 function rbGo(s,id){rbFocus=id||null;setView('chart');if(sel!==s)pick(s);marks();[400,1200,2500].forEach(ms=>setTimeout(marks,ms));const x=id&&RB.get(id);if(x)toast(`${RBT[x.type][0]} ${x.s.replace('USDT','')}: ${x.side==='BUY'?'зелёные ▲ — покупки':'красные ▼ — продажи'} робота на графике`)}
