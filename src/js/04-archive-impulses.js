@@ -21,7 +21,7 @@ function arRender(full){if(!cfg.arView)return;const H=$('arh');
  if(!a.length){$('arl').innerHTML=`<div class="emp"><div class="rbrad"><i></i><i></i><i></i><b>🗂</b></div><h4>Пока пусто</h4><p>Сюда попадают все сигналы: импульсы, пампы и дампы, прострелы, роботы, ценовые алерты и подходы к плотностям — даже если окно на сайте было выключено.</p></div>`;return}
  let day='',out='<table class="art"><tr><th>Время</th><th>Тип</th><th>Монета</th><th>Что было</th><th title="Цена в момент сигнала">Цена тогда</th><th title="Куда ушла цена относительно сигнала через 15 минут и через час. Считается через час после алерта">15 мин / 1 час</th><th title="Как изменилась цена с момента сигнала">С тех пор</th></tr>';
  a.slice(0,600).forEach(x=>{const dt=new Date(x.t),dd=dt.toLocaleDateString('ru-RU',{day:'numeric',month:'long'});if(dd!==day){day=dd;out+=`<tr class="ard"><td colspan="7">${dd===new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'})?'Сегодня':dd}</td></tr>`}
-  const d=D[x.s],ch=d&&d.p&&x.p?(d.p/x.p-1)*100:null;out+=`<tr class="rr" data-as="${hx(x.s)}"><td class="mut">${dt.toTimeString().slice(0,8)}</td><td><span class="rbt" style="--c:${(ARK[x.k]||[0,'#888'])[1]}">${(ARK[x.k]||['Другое'])[0]}</span></td><td><b>${hx(x.s.replace('USDT',''))}</b></td><td>${hx(x.txt)}</td><td>${x.p!=null?x.p.toFixed(dp(x.p)):'–'}</td><td>${(r=>{const f=v=>`<span class="${v>=0?'up':'dn'}">${v>=0?'+':'−'}${Math.abs(v).toFixed(1)}%</span>`;return r&&r[3]?f(r[5])+' / '+f(r[6]):r?`±${r[5].toFixed(1)}% / ±${r[6].toFixed(1)}%`:'<span class="mut">–</span>'})(aoRes(x))}</td><td>${ch==null?'–':`<span style="color:${ch>=0?cfg.col.g:cfg.col.r}">${ch>=0?'+':''}${ch.toFixed(2)}%</span>`}</td></tr>`});
+  const d=D[x.s],ch=d&&d.p&&x.p?(d.p/x.p-1)*100:null;out+=`<tr class="rr" data-as="${hx(x.s)}"><td class="mut">${dt.toTimeString().slice(0,8)}</td><td><span class="rbt" style="--c:${(ARK[x.k]||[0,'#888'])[1]}">${(ARK[x.k]||['Другое'])[0]}</span></td><td><b>${hx(x.s.replace('USDT',''))}</b></td><td>${hx(x.txt)}</td><td>${x.p!=null?x.p.toFixed(dp(x.p)):'–'}</td><td>${(r=>{const f=v=>`<span class="${v>=0?'up':'dn'}">${v>=0?'+':'−'}${Math.abs(v).toFixed(1)}%</span>`;return r&&r[3]?f(r[5])+' / '+f(r[6]):r?`±${r[5].toFixed(1)}% / ±${r[6].toFixed(1)}%`:'<span class="mut">–</span>'})(aoRes(x))}</td><td>${ch==null?'–':`<span style="color:${ch>=0?cfg.col.g:cfg.col.r}">${pcS(ch,2)}</span>`}</td></tr>`});
  $('arl').innerHTML=out+'</table>'+(a.length>600?'<div class="lg2">Показаны последние 600. Уточните фильтр или скачайте CSV.</div>':'')}
 setInterval(()=>{if(cfg.arView)arRender()},5000);
 // аналитика импульса: объём к норме, перевес покупателей/продавцов, ОИ, RSI, ликвидации; оценка силы 1–3
@@ -50,7 +50,7 @@ const impBtc=(s,hit)=>{const b=s==='BTCUSDT'?null:btcMove();return b!=null&&b*hi
 const IQ=.6;
 function impCalm(d,n){if(cfg.scQ===false||!(d.hM>0)||!d.k5||!(n-d.hT<3*36e5))return null;const a=d.k5.filter(x=>x[0]>=n-65*6e4&&x[0]+3e5<=n-5*6e4);if(a.length<10||d.k5T<a[a.length-1][0]+3e5||n-a[a.length-1][0]>15*6e4)return null;
  let h=0,l=Infinity;for(const x of a){if(x[1]>h)h=x[1];if(x[2]<l)l=x[2]}const r=(h/l-1)*100/d.hM;return r<IQ?r:null}
-const impM=m=>!m?'':(['vr','buy','oi','rsi','fr'].forEach(k=>{if(!isFinite(m[k]))m[k]=null}),[m.kn!=null&&isFinite(m.kn)?'ход ×'+m.kn.toFixed(1)+' к обычной свече':'',m.vr!=null?'объём ×'+m.vr.toFixed(1):'',m.buy!=null?(m.buy>=50?'покупки '+Math.round(m.buy)+'%':'продажи '+Math.round(100-m.buy)+'%'):'',m.oi!=null?'ОИ '+(m.oi>=0?'+':'')+m.oi.toFixed(1)+'%':'',m.rsi!=null?'RSI '+Math.round(m.rsi):'',m.liq?'ликв. $'+fm(m.liq):'',m.fr!=null?'фанд. '+m.fr.toFixed(3)+'%':''].filter(Boolean).join(' · '));
+const impM=m=>!m?'':(['vr','buy','oi','rsi','fr'].forEach(k=>{if(!isFinite(m[k]))m[k]=null}),[m.kn!=null&&isFinite(m.kn)?'ход ×'+m.kn.toFixed(1)+' к обычной свече':'',m.vr!=null?'объём ×'+m.vr.toFixed(1):'',m.buy!=null?(m.buy>=50?'покупки '+Math.round(m.buy)+'%':'продажи '+Math.round(100-m.buy)+'%'):'',m.oi!=null?'ОИ '+pcS(m.oi,1):'',m.rsi!=null?'RSI '+Math.round(m.rsi):'',m.liq?'ликв. $'+fm(m.liq):'',m.fr!=null?'фанд. '+m.fr.toFixed(3)+'%':''].filter(Boolean).join(' · '));
 const impStars=m=>m&&m.sc?'★'.repeat(m.sc)+'☆'.repeat(3-m.sc):'';
 // что было после сигнала: через 5/15/60 минут (в сторону сигнала — продолжение)
 setInterval(()=>{const now=Date.now();imps.forEach(e=>{const d=D[e.s];if(!d||!d.p||!e.p)return;const r=(d.p/e.p-1)*100*e.dir;[[5,'r5'],[15,'r15'],[60,'r60']].forEach(([mn,k])=>{if(e[k]==null&&lateOk(now-e.t,mn))e[k]=r});e.rn=r});impDirty=1},10000);
@@ -73,7 +73,7 @@ const scReady=()=>Object.values(D).filter(d=>okS(d)&&d.h&&d.h.length&&d.h[0][0]<
 const SITE='https://mamkupiscreener.github.io/mamkupiscreener/';
 const hx=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const sg2=v=>(v>0?'+':'')+v;
-function tgCard(d,head){const pr=dp(d.p),pct=v=>(v>0?'+':'')+v.toFixed(1)+'%',L=[head],a=[],b=[],c=[];
+function tgCard(d,head){const pr=dp(d.p),pct=v=>pcS(v,1),L=[head],a=[],b=[],c=[];
  a.push(`<code>${d.p.toFixed(pr)}</code>`);if(d.ch!=null)a.push('24ч '+pct(d.ch));if(d.ch1h!=null)a.push('1ч '+pct(d.ch1h));if(d.ch15!=null)a.push('15м '+pct(d.ch15));
  if(d.natr!=null)b.push('NATR '+d.natr.toFixed(2));b.push('V $'+fm(d.vol));if(d.v5!=null&&d.vavg>0)b.push('5м $'+fm(d.v5)+' ×'+(d.v5/d.vavg).toFixed(1));
  if(d.fr!=null)c.push('F '+(d.fr*100).toFixed(3)+'%');if(d.oi!=null&&isFinite(d.oi))c.push('ОИ '+pct(d.oi));if(d.cor!=null)c.push('BTC '+d.cor.toFixed(2));if(d.den)c.push('🧱'+(d.den.side>0?'▲':'▼')+'$'+fm(d.den.usd)+' '+d.den.dist.toFixed(1)+'%');
@@ -92,7 +92,7 @@ function ghVerdict(src,dir,s){if(typeof GH==='undefined'||cfg.ghVerd===false)ret
  const a=st(A),C=st(A.filter(x=>x.s===s)),c=s.replace('USDT',''),wn=who.main?'👻 Призрак':`${who.ic} ${who.n} (лучший призрак)`;
  if(a.n<5)return {v:0,t:`👻 Призрак: по «${nm}» пока мало сделок (${a.n} из 5) — оценки нет`};
  const v=a.pf>=1.3&&a.avg>0?1:a.pf>=.9?0:-1,lab=v>0?'✅ хороший':v<0?'❌ плохой':'➖ средний';
- let t=`${wn}: ${lab} · ${nm.toLowerCase()}: ${a.n} сд. за 30 дн., в плюс ${Math.round(a.wr)}%, ср. ${a.avg>=0?'+':''}${a.avg.toFixed(2)}%`;
- if(C.n>=3)t+=` · на ${c}: ${C.n} сд., ср. ${C.avg>=0?'+':''}${C.avg.toFixed(2)}%${C.avg<0&&v>=0?' ⚠ тут сливает':C.avg>0&&v<0?' — тут в плюсе':''}`;
+ let t=`${wn}: ${lab} · ${nm.toLowerCase()}: ${a.n} сд. за 30 дн., в плюс ${Math.round(a.wr)}%, ср. ${pcS(a.avg,2)}`;
+ if(C.n>=3)t+=` · на ${c}: ${C.n} сд., ср. ${pcS(C.avg,2)}${C.avg<0&&v>=0?' ⚠ тут сливает':C.avg>0&&v<0?' — тут в плюсе':''}`;
  return {v,t}}
 

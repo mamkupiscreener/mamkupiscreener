@@ -48,7 +48,7 @@ const rulGo=e=>e.button===1||e.button===0&&e.shiftKey&&cfg.hk.ruler==='Shift'&&c
 function oiAt(e){const el=e.target.closest&&e.target.closest('#oip .oc');if(!el)return null;const o=Object.values(oc).find(z=>z.el===el);if(!o)return null;const rc=el.querySelector('.oh').getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top,p=o.se.coordinateToPrice(y);if(p==null)return null;return {o,x,y,p,l:o.ch.timeScale().coordinateToLogical(x)}}
 function oiRulDraw(cur){const sv=orl.o.el.querySelector('.oov'),o=orl.o,x1=o.ch.timeScale().logicalToCoordinate(orl.l),y1=o.se.priceToCoordinate(orl.p);if(x1==null||y1==null||!cur){sv.innerHTML='';return}
  const x2=cur.x,y2=cur.y,p2=cur.p,up=p2>=orl.p,c=up?cfg.col.g:cfg.col.r,n=(p2/orl.p-1)*100,a=Math.atan2(y2-y1,x2-x1),L=10,d=p2-orl.p,st=`fill="${c}" stroke="${cfg.col.cb}" stroke-width="3" paint-order="stroke"`,U=cfg.oiUsd?'$':'',W=o.el.clientWidth,tx=x2+10+120>W?x2-130:x2+10;
- sv.innerHTML=rulSvg(x1,y1,x2,y2,c,[(n>0?'+':'')+n.toFixed(2)+'%',(d>=0?'+':'−')+U+fm(Math.abs(d))+(cfg.oiUsd?'':' монет')],W,o.el.clientHeight-24)}
+ sv.innerHTML=rulSvg(x1,y1,x2,y2,c,[pcS(n,2),(d>=0?'+':'−')+U+fm(Math.abs(d))+(cfg.oiUsd?'':' монет')],W,o.el.clientHeight-24)}
 function oiRulStart(h,b){oiRulEnd();orl={o:h.o,l:h.l,p:h.p,b:b||0};h.o.ch.applyOptions({handleScroll:false,handleScale:false});oiRulDraw(h)}
 function oiRulEnd(){if(!orl)return;orl.o.el.querySelector('.oov').innerHTML='';orl.o.ch.applyOptions({handleScroll:true,handleScale:true});orl=null}
 $('oip').addEventListener('mousedown',e=>{if(!rulGo(e))return;const hh=oiAt(e);if(!hh)return;e.preventDefault();e.stopPropagation();oiRulStart(hh,e.button===1?4:1)},true);

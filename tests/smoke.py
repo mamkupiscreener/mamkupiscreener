@@ -670,7 +670,7 @@ CASES = [
         gtOpen('imp',s,1,'тест',60);res.blocked1=GTD.filter(g=>!g.inv&&!g.fixed&&!g.src).every(g=>!GTS[g.id].pos.length);res.contra=GTS.contra.pos.length===1;GTD.forEach(g=>GTS[g.id].pos=[]);
         gtOpen('imp',s,1,'тест',60);res.blocked2=GTS.scalp.pos.length===0;GTD.forEach(g=>GTS[g.id].pos=[]);for(let i=0;i<3;i++){gtOpen('imp',s,1,'тест',60);if(i<2&&GTS.scalp.pos.length)res.early=false}res.scout=GTS.scalp.pos.length===1;GTD.forEach(g=>GTS[g.id].pos=[]);
         gtOpen('rb',s,-1,'тест',60);res.good=GTS.robot.pos.length===1;GTD.forEach(g=>GTS[g.id].pos=[]);
-        const h=gtWhy();res.html=/🚫 не берём/.test(h)&&/✅ работает/.test(h)&&/-0\\.30%/.test(h);
+        const h=gtWhy();res.html=/🚫 не берём/.test(h)&&/✅ работает/.test(h)&&/−0\\.30%/.test(h);
         cfg.gtFlt=false;gtOpen('imp',s,1,'тест',60);res.off=GTS.scalp.pos.length===1}finally{GTD.forEach(g=>{GTS[g.id].pos=keep[g.id].pos;GTS[g.id].hist=keep[g.id].hist});GH.pos=gh.pos;GH.hist=gh.hist;cfg.gtOn=on;cfg.gtFlt=fl;GTA.t=0}
         return Object.values(res).every(Boolean)||JSON.stringify(res)})()"""),
     ('Список: сначала выросшие, под чертой упавшие (по изменению за 24ч)', """(()=>{const k0=sk,d0=sd,m0=cfg.chMode,f0=fav.slice();fav.length=0;sk='ch';sd=-1;cfg.chMode='split';
@@ -843,7 +843,7 @@ CASES = [
         return !bad.length||bad.slice(0,3).join('; ')}finally{window.Date=D0;GH.hist=H;cfg.ghPer=sv[0];cfg.ghJv=sv[1]}})()"""),
     ('Под графиком: «CVD за час» не подписывает 4-часовую свечу, «До VWAP» — с начала суток', """(async()=>{setView('chart');const C=$('cinfo'),t0=tf,K=[KC.get(sel+'4h'),KC.get(sel+'5m')],V0=VWB[sel],day=Math.floor(Date.now()/864e5),D0=day*864e5,p=D[sel].p,rd=()=>{ciRender(1);const o={};C.querySelectorAll('small').forEach(e=>o[e.textContent]=(e.nextElementSibling||{}).textContent);return o};
         try{const mk=(st,n,f)=>Array.from({length:n},(_,i)=>[f+i*st,p,p,p,p,10,1000]);tf='4h';KC.set(sel+'4h',{k:mk(144e5,3,D0-288e5),at:Date.now()});const a=rd();tf='5m';const f=D0+36e5;KC.set(sel+'5m',{k:mk(3e5,12,f),at:Date.now()});
-          VWB[sel]={day,to:f,k:[]};const b=rd();VWB[sel]={day,to:f,k:mk(3e5,12,D0).map(x=>[x[0],p*2,p*2,p*2,p*2,10])};const c=rd();const r=['CVD свечи 4h' in a,'CVD за час' in a,'CVD за час' in b,'До VWAP' in b,c['До VWAP']];return r.join()==='true,false,true,false,-33.3%'||r.join()}
+          VWB[sel]={day,to:f,k:[]};const b=rd();VWB[sel]={day,to:f,k:mk(3e5,12,D0).map(x=>[x[0],p*2,p*2,p*2,p*2,10])};const c=rd();const r=['CVD свечи 4h' in a,'CVD за час' in a,'CVD за час' in b,'До VWAP' in b,c['До VWAP']];return r.join()==='true,false,true,false,−33.3%'||r.join()}
         finally{tf=t0;VWB[sel]=V0;K[0]?KC.set(sel+'4h',K[0]):KC.delete(sel+'4h');K[1]?KC.set(sel+'5m',K[1]):KC.delete(sel+'5m');ciRender(1)}})()"""),
     ('Памп: минус показан минусом, а не «+-0.3%»', """(async()=>{const s=sel,A=[tgSend,toast,cfg.pmAl,cfg.pmTg,cfg.pmWho,PM[s],PMS[s],cfg.pmCards,cfg.btcF,cfg.ghOff],out=[];try{tgSend=h=>{out.push(String(h));return Promise.resolve()};toast=h=>out.push(String(h));cfg.pmAl=60;cfg.pmTg=true;cfg.pmWho=false;cfg.btcF='mark';cfg.ghOff=true;delete PMAL[s];
         const o={s,st:'acc',sc:80,c15:-.3,c1:1,c4:2,rv:4,buy:60,oi:3,t0:Date.now(),seen:Date.now(),p:90,spark:[1,2,3],where:{lead:Object.keys(PMEX)[0],share:50,first:null,rows:[]}};pmAlert(o,D[s]);PM[s]=o;PMS[s]={p:100,t:Date.now()-6e5};for(const c of [true,false]){cfg.pmCards=c;pmOpen=s;cfg.pmF='all';setView('pump');pmRender(1);out.push($('pmv').querySelector('.abl').textContent)}

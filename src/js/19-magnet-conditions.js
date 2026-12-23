@@ -25,7 +25,7 @@ const CAP=[['Разгон с объёмом',[['ch5','ab',2],['vb','ge',3]]],['�
 const CAS={},CAI={};
 function caVal(m,d){try{const f=CAM[m],v=f?f[1](d):null;return v==null||!isFinite(v)?null:+v}catch(e){return null}}
 function caOk(c,d){const v=caVal(c.m,d);if(v==null)return false;const x=+c.v;return c.o==='ge'?v>=x:c.o==='le'?v<=x:c.o==='ab'?Math.abs(v)>=x:c.o==='al'?Math.abs(v)<=x:false}
-function caFmt(m,v){if(v==null)return '–';if(m==='vb'||m==='tps')return '×'+v.toFixed(1);if(m==='vol')return '$'+fm(v*1e6);if(m==='cor')return v.toFixed(2);if(m==='fr')return (v>=0?'+':'')+v.toFixed(3)+'%';if(m==='natr'||m==='den'||m==='spr')return v.toFixed(2)+'%';return (v>=0?'+':'')+v.toFixed(Math.abs(v)<10?2:1)+'%'}
+function caFmt(m,v){if(v==null)return '–';if(m==='vb'||m==='tps')return '×'+v.toFixed(1);if(m==='vol')return '$'+fm(v*1e6);if(m==='cor')return v.toFixed(2);if(m==='fr')return pcS(v,3);if(m==='natr'||m==='den'||m==='spr')return v.toFixed(2)+'%';return pcS(v,Math.abs(v)<10?2:1)}
 const caPool=r=>Object.values(D).filter(d=>d.p&&!isEq(d.s)&&(!r.flt||okS(d)));
 function caNow(r){return (r.c&&r.c.length)?caPool(r).filter(d=>r.c.every(c=>caOk(c,d))).map(d=>d.s):[]}
 function caCheck(){const R=(cfg.ca||[]).filter(r=>r.on!==false&&r.c&&r.c.length);if(!R.length||!mkLead)return;const now=Date.now();
