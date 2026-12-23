@@ -14,7 +14,7 @@ function symAny(s){if(D[s])return s;const b=kx(s).b;return Object.keys(D).find(x
 let KXI=null,KXT=0;function kxS(b){if(D[b+'USDT'])return b+'USDT';if(!KXI||Date.now()-KXT>6e4){KXT=Date.now();KXI={};for(const s in D){const k=kx(s);if(k.m>1)KXI[k.b]=s}}return KXI[b]||null}
 // у 1000PEPE и подобных на OKX, Gate, MEXC и на споте торгуется сама монета: цена там в 1000 раз меньше, чем на графике
 // На Bybit SATS, наоборот, в 10 раз крупнее (10000SATS). 0 — цена не сходится и с множителем: на этой бирже под тем же именем другая монета
-const rbMul=(s,p)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,m=kx(s).m===1&&r>.01?1:10**Math.round(Math.log10(r));return Math.abs(r/m-1)>.35?0:m};
+const rbMul=(s,p)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,m=kx(s).m===1&&r>.01?1:10**Math.round(Math.log10(r));return Math.abs(r/m-1)>(m!==1&&kx(s).m===1?.06:.35)?0:m};   // имя без приставки, а цена отличается «ровно в 1000 раз»: допуск узкий, иначе акция RTX ($210) сходила за монету RTX ($0.22)
 // как монета Binance называется на Bybit и Bitget, если иначе
 const BYN={'1000SHIBUSDT':'SHIB1000USDT','1000SATSUSDT':'10000SATSUSDT','1000CHEEMSUSDT':'1000000CHEEMSUSDT','1000WHYUSDT':'10000WHYUSDT','1MBABYDOGEUSDT':'1000000BABYDOGEUSDT'},byN=s=>BYN[s]||s;
 // MEXC и Bitget присылают пачку сделок от новых к старым. Без разворота соседние заявки одной стороны склеивались в одну большую, и робот на MEXC получал чужой размер
