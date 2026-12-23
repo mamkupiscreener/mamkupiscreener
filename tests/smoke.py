@@ -453,6 +453,11 @@ CASES = [
     ('Обучение подсвечивает вкладки в левой панели', """(async()=>{const td=cfg.tourDone;tourStart();await new Promise(r=>setTimeout(r,200));const miss=[];for(let i=0;i<TOUR.length;i++){if(!TOUR[i][0]||!/data-v=/.test(TOUR[i][0]))continue;tourGo(i);const w=()=>document.querySelector('#tour .tsp').getBoundingClientRect().width;for(let q=0;q<40&&!w();q++)await new Promise(r=>setTimeout(r,50));
         if(!w())miss.push(TOUR[i][0])}tourEnd();cfg.tourDone=td;save();setView('chart');return !miss.length||('без подсветки: '+miss.join(' '))})()"""),
     ('Ноутбук 1024×700: во вкладках ничего не обрезано за краем', lambda pg: laptop_clip(pg)),
+    ('Невысокий экран: настройки и профиль в левом меню видны без прокрутки', lambda pg: rail_fits(pg)),
+    ('Аномальные плотности: из снятых — последняя на сторону, «-0.0%» не бывает', """(()=>{const A0={...AN},n=Date.now(),o=cfg.anOn,e=[];for(const k in AN)delete AN[k];const M=(i,s,side,st,gt)=>{AN['t'+i]={key:'t'+i,s,side,p:1+i/100,u0:1e6,usd:1e6,k:30,t0:n-9e4,seen:n,st,gt,al:{},dist:.5+i/10,pv:2,eat:0,eh:[]}};
+        try{cfg.anOn=true;M(1,'SOLUSDT',1,'stand');M(2,'SOLUSDT',1,'removed',n-9e3);M(3,'SOLUSDT',1,'removed',n-2e3);M(4,'SOLUSDT',1,'removed',n-5e3);M(5,'SOLUSDT',-1,'removed',n-7e3);M(6,'ETHUSDT',1,'eaten',n-8e3);M(7,'SOLUSDT',1,'stand');const d=document.createElement('div');d.innerHTML=anHTML();const L=[...d.querySelectorAll('.anc')].map(x=>x.dataset.s.slice(0,3)+x.querySelector('.anst').textContent.trim()+x.querySelector('.mut span').textContent);
+          if(L.join()!=='SOLстоит1.01,SOLстоит1.07,SOLсняли1.03,SOLсняли1.05,ETHсъели1.06')e.push(L.join());if(pcS(-.04,1)!=='0.0%'||pcS(-1.26,1)!=='−1.3%')e.push(pcS(-.04,1));const d0=D.SOLUSDT.ch;D.SOLUSDT.ch=-.04;render();const t=RW.SOLUSDT&&RW.SOLUSDT.textContent;D.SOLUSDT.ch=d0;render();if(t&&/[-−]0\\.0%/.test(t))e.push('в списке «-0.0%»')}catch(x){e.push(x.message)}
+        finally{for(const k in AN)delete AN[k];Object.assign(AN,A0);cfg.anOn=o}return e.length?e.join('; '):true})()"""),
     ('Что нового: оглавление и переход к пункту', """(async()=>{const sv=cfg.seenV;cfg.seenV='2026.01.01';newsShow(false);const li=document.querySelectorAll('#news .nwtoc li[data-nwj]'),dl=document.querySelectorAll('#news .nwtoc li[data-nwdj]'),it=document.querySelectorAll('#news .nwi');const n=li.length,d0=NEWS[0].d,today=NEWS.filter(x=>x.d===d0).reduce((a,x)=>a+x.items.length,0);let ok2=false,ok3=false;
         if(n>0){const q=Math.min(10,n-1);li[q].click();await new Promise(r=>setTimeout(r,1100));const x=document.getElementById('nwi'+q),b=document.querySelector('#news .nwb').getBoundingClientRect(),r=x.getBoundingClientRect();ok2=r.top>=b.top-2&&r.top<b.bottom&&x.classList.contains('nwhl')}
         if(dl.length){dl[0].click();await new Promise(r=>setTimeout(r,1100));const h=[...document.querySelectorAll('#news .nwd')].find(z=>z.dataset.nwd===dl[0].dataset.nwdj),b=document.querySelector('#news .nwb').getBoundingClientRect(),r=h&&h.getBoundingClientRect();ok3=!!r&&r.top>=b.top-2&&r.top<b.bottom}else ok3=true;
@@ -1022,6 +1027,23 @@ CASES = [
     ('Арбитраж в фоновой вкладке: с оповещением опрашиваем, без него — нет', """(()=>{const o=abPoll,a=cfg.abAlP,l=abBgT;let n=0;window.abPoll=()=>{n++};Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});try{cfg.abAlP=2;abBgT=0;abTick();abTick();const x=n;cfg.abAlP=0;abBgT=0;abTick();return (x===1&&n===1)||JSON.stringify([x,n])}finally{window.abPoll=o;cfg.abAlP=a;abBgT=l;delete document.hidden}})()"""),
     ('Настройки → Telegram открываются', """(()=>{try{sec='tg';cfgUI();return /Журнал доставки/.test(document.body.textContent)||'нет журнала'}catch(e){return e.message}})()"""),
 ]
+
+
+async def rail_fits(pg):
+    """Левое меню целиком помещается на ноутбуке: настройки, «Что нового» и профиль не уезжают за нижний край."""
+    bad = []; sk0 = await pg.evaluate("cfg.skin||'classic'"); x0 = await pg.evaluate("document.body.classList.contains('railx')")
+    try:
+        for w, h in ((1280, 600), (1366, 650), (1366, 725), (1536, 805), (1440, 900)):
+            await pg.set_viewport_size({'width': w, 'height': h})
+            for x in (False, True):
+                await pg.evaluate("x=>{if(document.body.classList.contains('railx')!==x)document.querySelector('#rail .rtog').click()}", x)
+                for sk in ('classic', 'term', 'feed', 'light'):
+                    d = await pg.evaluate("k=>{cfg.skin=k;skinApply();const m=document.querySelector('#rail .rme').getBoundingClientRect(),g=[...document.querySelectorAll('#rail .rit')].filter(e=>e.offsetHeight).map(e=>e.offsetHeight);return [Math.round(m.bottom-innerHeight),Math.min(...g)]}", sk)
+                    if d[0] > 0 or d[1] < 22: bad.append(f'{w}×{h} {sk}{" раскрыто" if x else ""}: {d}')
+    finally:
+        await pg.evaluate("a=>{cfg.skin=a[0];skinApply();if(document.body.classList.contains('railx')!==a[1])document.querySelector('#rail .rtog').click()}", [sk0, x0])
+        await pg.set_viewport_size({'width': 1600, 'height': 900}); await pg.wait_for_timeout(300)
+    return '; '.join(bad[:6]) or True
 
 
 async def bg_socket(pg):
