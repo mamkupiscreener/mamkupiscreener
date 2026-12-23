@@ -2,7 +2,9 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 81;
+const VERSION = 82;
+// проценты со знаком: настоящий минус, а не дефис, и без «-0.0%»
+const pcS = (v, k) => { const a = Math.abs(v).toFixed(k); return (+a === 0 ? '' : v > 0 ? '+' : '−') + a + '%'; };
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -701,7 +703,7 @@ async function srvKlines(ex, s, n = 90) {
 }
 async function srvCard(x, ex, fmtP, K0) {
   const K = K0 ? K0.slice(-90) : await srvKlines(ex, x.s); if (!K) return { err: 'нет свечей' };
-  const coin = x.s.replace('USDT', ''), l1 = x.k === 'pd' ? `${coin}   Памп +${x.c15.toFixed(1)}% за 15 мин` : `${coin}   Импульс ${srvMv(x)[0] > 0 ? '+' : ''}${srvMv(x)[0].toFixed(1)}% за ${srvMv(x)[1]}`;
+  const coin = x.s.replace('USDT', ''), l1 = x.k === 'pd' ? `${coin}   Памп +${x.c15.toFixed(1)}% за 15 мин` : `${coin}   Импульс ${pcS(srvMv(x)[0], 1)} за ${srvMv(x)[1]}`;
   const l2 = `${fmtP} · объём ×${x.rv.toFixed(1)} к обычному · ${ex} · сервер 24/7`;
   const body = { version: '2.9.4', backgroundColor: '#101216', width: 720, height: 400, devicePixelRatio: 2, format: 'png', chart: srvCardCfg(K, l1, l2, berlinOff()) };
   const r = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -905,7 +907,7 @@ function berlinTime() { try { return new Date().toLocaleTimeString('ru-RU', { ti
 async function srvCardData(x, ex, fmtP) {
   const K = await srvKlines(ex, x.s, 240); if (!K) return null;
   const isP = x.k === 'pd', dir = srvDir(x), G = '#3ddc97', Rd = '#f6465d', M = '#9aa0ac', col = dir > 0 ? G : Rd;
-  const pc = (v) => (v == null || !isFinite(v) ? '–' : (v >= 0 ? '+' : '') + (+v).toFixed(1) + '%'), cc = (v) => (v == null || !isFinite(v) ? M : v > 0 ? G : v < 0 ? Rd : M);
+  const pc = (v) => (v == null || !isFinite(v) ? '–' : pcS(+v, 1)), cc = (v) => (v == null || !isFinite(v) ? M : v > 0 ? G : v < 0 ? Rd : M);
   const last = K[K.length - 1].c, at = (n) => K[Math.max(0, K.length - 1 - n)].c, c1h = (last / at(60) - 1) * 100, c4h = (last / K[0].o - 1) * 100;
   const [tr, oi, fr] = await Promise.all([srvTrades(ex, x.s, dir).catch(() => null), srvOI(ex, x.s).catch(() => null), srvFund(ex, x.s).catch(() => null)]);
   const buy = tr ? tr.buy : null, ch = srvMv(x)[0];
@@ -917,7 +919,7 @@ async function srvCardData(x, ex, fmtP) {
     tag: { t: isP ? 'Памп' : 'Импульс', c: isP ? '#f5b544' : col }, coin: x.s.replace('USDT', ''),
     badge: { t: pc(ch), c: col, bg: dir > 0 ? 'rgba(61,220,151,0.16)' : 'rgba(246,70,93,0.16)' },
     spark: K.slice(-90).map((k) => k.c), sparkCol: col, sparkFill: dir > 0 ? 'rgba(61,220,151,0.09)' : 'rgba(246,70,93,0.09)', sparkLbl: pc(x.c15), sparkSub: '· 15м', sparkLblC: cc(x.c15), price: fmtP,
-    K, tiles: [['1ч', pc(c1h), cc(c1h)], ['4ч', pc(c4h), cc(c4h)], ['Объём', '×' + x.rv.toFixed(1)], ['Покупки', buy == null ? '–' : Math.round(buy) + '%', buy == null ? M : buy >= 55 ? G : buy < 45 ? Rd : '#ffffff'], ['ОИ 1ч', pc(oi), cc(oi)], ['Фандинг', fr == null || !isFinite(fr) ? '–' : (fr * 100).toFixed(3) + '%', fr != null && fr < 0 ? Rd : M]],
+    K, tiles: [['1ч', pc(c1h), cc(c1h)], ['4ч', pc(c4h), cc(c4h)], ['Объём', '×' + x.rv.toFixed(1)], ['Покупки', buy == null ? '–' : Math.round(buy) + '%', buy == null ? M : buy >= 55 ? G : buy < 45 ? Rd : '#ffffff'], ['ОИ 1ч', pc(oi), cc(oi)], ['Фандинг', fr == null || !isFinite(fr) ? '–' : pcS(fr * 100, 3), fr != null && fr < 0 ? Rd : M]],
     lines, foot: `${berlinTime()} · ${ex} · сервер 24/7`,
   };
 }
@@ -948,8 +950,8 @@ async function srvFunding(env, T, users) {
   if (!Q.length) return;
   const why = (neg) => neg ? 'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх' : 'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив';
   const frText = (q) => {
-    if (q.length === 1) { const { s, fr, m } = q[0]; return `🛰💸 <b>Перекос фандинга</b> <code>${s.replace('USDT', '')}</code> ${(fr * 100).toFixed(3)}% — выплата через ${m} мин\n${why(fr < 0)}\n<i>${T.ex} · сервер 24/7</i>`; }
-    const sameM = q.every((x) => x.m === q[0].m), it = (x) => `<code>${x.s.replace('USDT', '')}</code> ${(x.fr * 100).toFixed(3)}%${sameM ? '' : ` (через ${x.m} мин)`}`, N = q.filter((x) => x.fr < 0), P = q.filter((x) => x.fr >= 0);
+    if (q.length === 1) { const { s, fr, m } = q[0]; return `🛰💸 <b>Перекос фандинга</b> <code>${s.replace('USDT', '')}</code> ${pcS(fr * 100, 3)} — выплата через ${m} мин\n${why(fr < 0)}\n<i>${T.ex} · сервер 24/7</i>`; }
+    const sameM = q.every((x) => x.m === q[0].m), it = (x) => `<code>${x.s.replace('USDT', '')}</code> ${pcS(x.fr * 100, 3)}${sameM ? '' : ` (через ${x.m} мин)`}`, N = q.filter((x) => x.fr < 0), P = q.filter((x) => x.fr >= 0);
     return `🛰💸 <b>Перекос фандинга</b> у ${q.length} монет${sameM ? ` — выплата через ${q[0].m} мин` : ''}\n` + (N.length && P.length ? `▲ ${N.map(it).join(' · ')}\n${why(true)}\n▼ ${P.map(it).join(' · ')}\n${why(false)}` : `${q.map(it).join(' · ')}\n${why(q[0].fr < 0)}`) + `\n<i>${T.ex} · сервер 24/7</i>`;
   };
   for (const u of users) {
@@ -1015,9 +1017,9 @@ function srvRule(s, p, c1, c5, c15, rv1, rv, rg) {
   // пороги растут с суточным размахом: у монеты, которая за сутки ходит на 35%, +3% за 15 минут — обычное дело, а не памп
   // (по реальным алертам RIVER присылал «Памп +3.0%» по 9 раз в день)
   const thP = Math.max(SRV.pump15, rg / 8), th5 = Math.max(SRV.imp5, rg / 12), th1 = Math.max(SRV.imp1, rg / 20), C = `<code>${s.replace('USDT', '')}</code>`;
-  if (rv1 != null && Math.abs(c1) >= th1 && rv1 >= SRV.imp1Rv) return { k: 'imp', s, p, c1, c5, c15, w: 1, rv: rv1, t: `🛰⚡ <b>Импульс</b> ${C} ${c1 > 0 ? '▲ +' : '▼ '}${c1.toFixed(1)}% за минуту` };
+  if (rv1 != null && Math.abs(c1) >= th1 && rv1 >= SRV.imp1Rv) return { k: 'imp', s, p, c1, c5, c15, w: 1, rv: rv1, t: `🛰⚡ <b>Импульс</b> ${C} ${c1 > 0 ? '▲ ' : '▼ '}${pcS(c1, 1)} за минуту` };
   if (c15 >= thP && rv >= SRV.pumpRv && c5 > 0) return { k: 'pd', s, p, c1, c5, c15, w: 15, rv, t: `🛰🔥 <b>Памп</b> ${C} +${c15.toFixed(1)}% за 15 мин` };
-  if (Math.abs(c5) >= th5 && rv >= SRV.impRv) return { k: 'imp', s, p, c1, c5, c15, w: 5, rv, t: `🛰⚡ <b>Импульс</b> ${C} ${c5 > 0 ? '▲ +' : '▼ '}${c5.toFixed(1)}% за 5 мин` };
+  if (Math.abs(c5) >= th5 && rv >= SRV.impRv) return { k: 'imp', s, p, c1, c5, c15, w: 5, rv, t: `🛰⚡ <b>Импульс</b> ${C} ${c5 > 0 ? '▲ ' : '▼ '}${pcS(c5, 1)} за 5 мин` };
   return null;
 }
 // биржа сменилась, и своей истории цен у неё нет: сравнивать объёмы разных бирж нельзя, поэтому кандидата пересчитываем по минутным свечам одной биржи
@@ -1044,7 +1046,7 @@ async function grpPut(env, u, s, r) { try { await env.DB.prepare('INSERT OR REPL
 // true — сообщение обновлено; false — его больше нет (удалили), нужно новое
 async function grpEdit(env, u, x, r, fmtP, kb, now) {
   const w = srvMv(x), n = r.n + 1;
-  const text = `${r.text}\n\n🔁 <b>Ещё ${n - 1}×</b> · в ${berlinTime()} ${w[0] >= 0 ? '+' : ''}${w[0].toFixed(1)}% за ${w[1]}, цена ${fmtP}`;
+  const text = `${r.text}\n\n🔁 <b>Ещё ${n - 1}×</b> · в ${berlinTime()} ${pcS(w[0], 1)} за ${w[1]}, цена ${fmtP}`;
   const q = { chat_id: u, message_id: r.mid, parse_mode: 'HTML', reply_markup: kb };
   let j = null; try { j = r.ph ? await api(env, 'editMessageCaption', { ...q, caption: text }) : await api(env, 'editMessageText', { ...q, text, disable_web_page_preview: true }); } catch {}
   if (j && !j.ok && /not found|can't be edited/i.test(String(j.description))) return false;
@@ -1121,7 +1123,7 @@ async function srvScan(env, plan) {
       const n = r ? +r.n || 0 : 0;
       if (n >= 1) rpt = `🔁 ${n + 1}-й сигнал по ${coin} за 2 часа — монета идёт волнами`;
     } catch (e) {}
-    const text = `${x.t}${ctx ? '\n' + ctx : ''}${rpt ? '\n' + rpt : ''}\n${fmtP} · 1м ${x.c1 >= 0 ? '+' : ''}${x.c1.toFixed(1)}% · 5м ${x.c5 >= 0 ? '+' : ''}${x.c5.toFixed(1)}% · 15м ${x.c15 >= 0 ? '+' : ''}${x.c15.toFixed(1)}%\nОбъём ×${x.rv.toFixed(1)} к обычному · ${T.ex}\n<i>Сервер 24/7 — работает, даже когда скринер закрыт</i>`;
+    const text = `${x.t}${ctx ? '\n' + ctx : ''}${rpt ? '\n' + rpt : ''}\n${fmtP} · 1м ${pcS(x.c1, 1)} · 5м ${pcS(x.c5, 1)} · 15м ${pcS(x.c15, 1)}\nОбъём ×${x.rv.toFixed(1)} к обычному · ${T.ex}\n<i>Сервер 24/7 — работает, даже когда скринер закрыт</i>`;
     const kb = { inline_keyboard: [[{ text: '📈 Открыть в скринере', url: SITE + '#' + x.s }]] };
     let card = null, fid = null; const out = [];
     for (const u of users) {

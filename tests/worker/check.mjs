@@ -5,11 +5,11 @@ const dir = path.dirname(fileURLToPath(import.meta.url)); process.chdir(dir);
 const imp1 = '▲ +2.5% за минуту', imp5 = '▲ +2.6% за 5 мин';
 const WANT = {
   'run.mjs': { n: 7, has: ['проход 1 (тихий): в базе 5 отправлено 0', 'Листинг на Binance</b>: <code>KITE', 'Листинг на Bybit</b>: <code>ABC</code>, <code>AB2</code>, <code>AB3</code>, <code>AB4</code>, <code>AB5</code>, <code>AB6</code>, <code>AB7</code>', '… и ещё 3', 'Листинг на Upbit</b>: <code>API3', 'Делистинг на OKX</b>: <code>ZKJ</code>, <code>NAVX</code>, <code>J</code>, <code>RVN</code>', 'Делистинг на Binance</b>: <code>PNUT', 'Снято предупреждение о делистинге на Upbit</b>: <code>EGLD', 'пометку «под риском»'], not: ['INIT'] },
-  'run2.mjs': { n: 1, has: ['у 3 монет', '<code>AAA</code> -0.400%', '<code>FFF</code> 0.300%'], not: ['CCC', 'DDD'] },
+  'run2.mjs': { n: 1, has: ['у 3 монет', '<code>AAA</code> −0.400%', '<code>FFF</code> +0.300%'], not: ['CCC', 'DDD'] },
   'run3.mjs': { n: 1, has: [imp1] }, 'run5.mjs': { n: 0 }, 'run6.mjs': { n: 1, has: [imp5] }, 'run7.mjs': { n: 0 }, 'run8.mjs': { n: 0 }, 'run9.mjs': { n: 1, has: [imp5] },
   'run4.mjs': { has: ['sym DOGEUSDT PEPEUSDT', 'muted DOGE true XRP false', 'imp muted true', 'after unmute DOGE false'] },
   'run10.mjs': { n: 1, has: ['Отскок: перед этим упала на 17.3%'] }, 'run11.mjs': { n: 1, has: ['OKX попыток 3', imp1] }, 'run13.mjs': { n: 1, has: ['OKX попыток 4', imp1] },
-  'run14.mjs': { n: 3, has: ['выплата через 9 мин', '<code>CFX</code> -0.892%', '<code>ZZZ</code> 0.400%'] },
+  'run14.mjs': { n: 3, has: ['выплата через 9 мин', '<code>CFX</code> −0.892%', '<code>ZZZ</code> +0.400%'] },
 };
 fs.copyFileSync('../../worker/worker.js', 'w.mjs');
 const run = (f) => new Promise((ok) => { let o = ''; const p = spawn('node', ['--import', './freeze.mjs', f]), t = setTimeout(() => { o += '\nFAIL завис'; p.kill('SIGKILL'); }, 60e3); p.stdout.on('data', (d) => (o += d)); p.stderr.on('data', (d) => (o += d));

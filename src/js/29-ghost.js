@@ -12,6 +12,8 @@ let ghSel='';
 // волатильность монеты: средний размах 5-минутки в %, отсюда стоп
 function ghVol(d){if(d.natr>0&&isFinite(d.natr))return d.natr;const H=d.h||[];if(H.length>10){let s=0,n=0;for(let i=1;i<H.length;i++){s+=Math.abs(H[i][1]/H[i-1][1]-1);n++}return Math.max(.15,s/n*100*Math.sqrt(75)*1.3)}return .6}
 const ghT=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+// час и минута, а если сделка не сегодняшняя — ещё и дата: «14:20» позавчерашней сделки читалось как сегодняшнее
+const ghTd=t=>{const d=new Date(t);return (d.toDateString()===new Date().toDateString()?'':d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' ')+ghT(t).slice(0,5)};
 const ghP=v=>+(+v).toPrecision(6);
 // объём по статистике: какие сигналы у призрака реально зарабатывают
 const GHAN=(src,dir)=>(GHK[src]||src)+(dir>0?' · лонг':' · шорт');
@@ -77,7 +79,7 @@ function ghStep(p,d,now){let ch=0;const r=(d.p/p.p0-1)*100*p.dir,age=(now-p.t)/6
    else if(!p.pd&&p.pk>=p.sl*.8&&r>.1&&r<p.pk*.45&&rem>.5){p.pd=1;ch|=ghPart(p,d,rem/2,`цена откатила от максимума +${p.pk.toFixed(2)}% больше чем наполовину — забираю половину, пока прибыль есть`)}
    else if(!p.pg&&cfg.ghGone!==0&&gone>=(cfg.ghGone||90)*.5&&r>.15&&rem>.4){p.pg=1;ch|=ghPart(p,d,rem/2,`робот, по которому вошёл, пропал ${Math.round(gone)} с назад — сигнал слабеет, половину забираю в плюсе`)}
    else if(!p.pp&&!GHT&&p.src==='pm'&&PM[p.s]&&PM[p.s].st==='dist'&&r>.1&&rem>.4){p.pp=1;ch|=ghPart(p,d,rem/2,'памп перешёл в раздачу — фиксирую половину')}
-   else if(!p.pl&&age>=p.tm*.6&&r<0&&r>-p.sl*.7&&p.pk<p.sl*.3&&rem>.5){p.pl=1;ch|=ghPart(p,d,rem/2,`за ${Math.round(age)} мин цена так и не пошла, сейчас ${r.toFixed(2)}% — сокращаю риск вдвое`)}
+   else if(!p.pl&&age>=p.tm*.6&&r<0&&r>-p.sl*.7&&p.pk<p.sl*.3&&rem>.5){p.pl=1;ch|=ghPart(p,d,rem/2,`за ${Math.round(age)} мин цена так и не пошла, сейчас ${pcS(r,2)} — сокращаю риск вдвое`)}
    if(p.done)return ch}
   // 1) безубыток и трейлинг
   if(p.pk>=p.sl&&p.stop<.1){p.stop=.1;p.ev.push({t:now,p:d.p,k:'be',st:.1,x:`Цена прошла +${p.pk.toFixed(2)}% — стоп переставлен в безубыток (${ghP(p.p0*(1+.001*p.dir))}).`});ch=1}
