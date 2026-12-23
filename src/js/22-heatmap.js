@@ -49,9 +49,13 @@ const HMV={zOrder:()=>'bottom',renderer:()=>({draw:t=>{ovPaint();if(!hmOn()||HM.
 function hmReq(){try{HMP.req&&HMP.req()}catch(e){erq(e)}}
 function prefetch(){const i=vis.indexOf(sel);if(i<0)return;warm([1,-1,2,-2,3,4,5].map(o=>[vis[i+o],tf]),true,30000)}
 let pickT=null,pickAt=0;
-async function pick(s){const chg=s!==sel,pNow=Date.now(),pFast=chg&&pNow-pickAt<350;if(chg)pickAt=pNow;if(chg&&cfg.lsMode==='ruff')setTimeout(()=>{try{const U=$('rul');if(U){U.querySelectorAll('tr.cur').forEach(r=>r.classList.remove('cur'));const r=U.querySelector(`tr[data-rus="${s}"]`);if(r)r.classList.add('cur')}}catch(e){erq(e)}},0);if(chg){const C=PF.coins||(PF.coins=[]);if(!C.includes(s)&&C.length<2000){C.push(s);pfSave()}}if(chg){denLines.forEach(l=>{try{cs.removePriceLine(l)}catch(e){erq(e)}});denLines=[];denOv=[];alLines.forEach(l=>{try{cs.removePriceLine(l)}catch(e){erq(e)}});alLines=[];if($('ttp'))$('ttp').hidden=true}
+// линии прошлой монеты (хаи, роботы, призрак, киты, первая точка наклонки) гаснут сразу: раньше стирались только ценники, а линии висели на новой монете в пустоте, пока не придут её уровни
+function swClr(){try{alRays=[];rbMkL=[];ghRays=[];whRays=[];whLm=[];tlPend=null}catch(e){erq(e)}}
+// уровни, которые для этой монеты уже считали, — сразу вместе со свечами, а не через четверть секунды. Старше 10 минут сверяем со свечами и потом обновляем (alevLoad)
+function swOwn(s){try{const a=ALC[s],t=a&&a.v===ALV?Date.now()-a.t:1/0;if(t<72e5){if(t>6e5)alevLive();alevDraw()}rbChart()}catch(e){erq(e)}}
+async function pick(s){const chg=s!==sel,pNow=Date.now(),pFast=chg&&pNow-pickAt<350;if(chg)pickAt=pNow;if(chg&&cfg.lsMode==='ruff')setTimeout(()=>{try{const U=$('rul');if(U){U.querySelectorAll('tr.cur').forEach(r=>r.classList.remove('cur'));const r=U.querySelector(`tr[data-rus="${s}"]`);if(r)r.classList.add('cur')}}catch(e){erq(e)}},0);if(chg){const C=PF.coins||(PF.coins=[]);if(!C.includes(s)&&C.length<2000){C.push(s);pfSave()}}if(chg){denLines.forEach(l=>{try{cs.removePriceLine(l)}catch(e){erq(e)}});denLines=[];denOv=[];alLines.forEach(l=>{try{cs.removePriceLine(l)}catch(e){erq(e)}});alLines=[];swClr();if($('ttp'))$('ttp').hidden=true}
  const prevS=sel;sel=s;const myTf=tf;kSwitch();
- const c=KC.get(s+tf);if(c)drawK(s,liveK(s,c.k),true);else if(chg){try{cs.setData([]);vs.setData([]);bars={};nBars=0;firstT=0}catch(e){erq(e)}}
+ const c=KC.get(s+tf);if(c){drawK(s,liveK(s,c.k),true);if(chg&&!pFast)swOwn(s)}else if(chg){try{cs.setData([]);vs.setData([]);bars={};nBars=0;firstT=0}catch(e){erq(e)}}
  if(RW[prevS])RW[prevS].classList.remove('sel');if(RW[s])RW[s].classList.add('sel');pend=null;$('sym').textContent=s.replace('USDT','')+' · '+tf;hdr();
  requestAnimationFrame(()=>{if(sel!==s)return;listShow(s);if(cfg.mgOn){if(cfg.mgMode==='mtf')mgBuild();else mgCh.forEach(mgTitle)}if(chg)btRender()});
  if(s!==lastTT){lastTT=s;if(cfg.tt&&cfg.tauto)tigerSend(s)}
