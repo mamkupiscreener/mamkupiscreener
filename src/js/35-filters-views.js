@@ -13,12 +13,16 @@ function volUI(){['c','s'].forEach(k=>{$('mv'+k).value=cfg['mv'+k];$('rv'+k).val
 $('q').onkeydown=e=>{if(e.key==='Enter'&&vis[0]){pick(vis[0]);e.target.blur()}};
 // окно на весь экран (сделка призрака, обучение, «Что нового», профиль, игра, вход): клавиши — ему. Раньше ← → в окне сделки листали сделки и заодно меняли таймфрейм графика под ним
 const uiOver=()=>['ghm','tour','news','prof','bnn','gamev','login'].some(id=>{const e=$(id);return !!e&&!e.hidden&&e.getClientRects().length>0});
+// Esc закрывает верхнее открытое окно — по одному за нажатие (раньше закрывались только настройки)
+function escTop(){const V=e=>!!e&&!e.hidden&&e.getClientRects().length>0;if(V($('login')))return false;
+ for(const [id,f] of [['gamev',()=>gameClose()],['bnn',e=>{e.hidden=true}],['hlp',e=>{e.hidden=true}],['news',e=>e.querySelector('[data-nwx]').click()],['prof',()=>pfClose()],['cfg',null],['dwed',e=>{e.hidden=true}],['layp',e=>{e.hidden=true;$('blay').classList.remove('on')}],['vmenu',e=>{e.hidden=true}]]){const e=$(id);if(V(e)){if(!f)return false;f(e);return true}}return false}
 const kc=e=>(e.shiftKey?'Shift+':'')+e.code;let bindSh=false,shT=null;
 function placeRay(){if(!hov)return toast('Наведите курсор на график');const t=hov.time||tOf(hov.pt);if(t==null)return;const pr=snapM(hov.time,hov.y,hov.raw,magFor('ray'));drSnap(sel);(cfg.rays[sel]=cfg.rays[sel]||[]).push({t:t+off(),p:pr});save();lines()}
 document.addEventListener('keydown',e=>{
  if(bind){e.preventDefault();if(/^Shift/.test(e.code)){bindSh=true;return}else{bindSh=false;const cb=kc(e);Object.keys(cfg.hk).forEach(k=>{if(k!==bind&&cfg.hk[k]===cb){cfg.hk[k]='';toast('«'+(HKN[k]||k)+'» теперь без клавиши')}});cfg.hk[bind]=cb;toast('Назначено: '+kn(cb));bind=null;save();syncBtns()}cfgUI();return}
  if(/^Shift/.test(e.code)){if(!e.repeat&&cfg.hk.ruler==='Shift'&&cfg.rulM==='hold'&&$('cfg').hidden){clearTimeout(shT);shT=setTimeout(()=>{if(hov)rl={l:hov.l,p:hov.p}},40)}return}
  clearTimeout(shT);if(cfg.hk.ruler==='Shift'&&cfg.rulM==='hold')rl=null;
+ if(e.key==='Escape'&&escTop()){e.preventDefault();return}
  const escBound=e.key==='Escape'&&!e.shiftKey&&Object.values(cfg.hk).includes('Escape');
  if(e.key==='Escape'&&!(escBound&&$('cfg').hidden&&!tool&&!rl&&document.activeElement!==$('q'))){closeCfg();tool=null;pend=null;try{rulSet(false)}catch(_){erq(_)}syncBtns();$('chart').classList.remove('arm');$('q').blur();$('q').value='';q='';dirty=1;return}
  const a=document.activeElement,typing=a&&(a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable||(a.tagName==='INPUT'&&!/checkbox|color|range/.test(a.type)));
