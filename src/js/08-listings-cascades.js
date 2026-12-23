@@ -6,7 +6,7 @@ function lstAlert(a){const K=LSTK[a.kind]||LSTK.new,cs=a.coins||[],c=cs[0]||'',s
 const LSM={a:{},b:{}};   // запас в памяти: если память браузера заполнена, один листинг не должен звенеть каждую минуту
 async function lstPoll(){if(!WORKER_URL||cfg.lstOn===false||!mkLead)return;try{const r=await(await fetch(WORKER_URL+'/lst',{cache:'no-store'})).json();HLT.srv=Date.now();const L=(r&&r.items)||[];const S=Object.assign(lsGet('lsts',{}),LSM.a);const first=!Object.keys(S).length;const now=Date.now(),G=[];
  for(const a of L.slice().reverse()){if(S[a.id])continue;S[a.id]=now;if(!first&&+a.t>0&&now-a.t<3*3600e3&&(a.coins||[]).length){const g=G.find(x=>x.ex===a.ex&&x.kind===a.kind);if(g){g.L.push(a);g.coins=[...new Set(g.coins.concat(a.coins))]}else G.push({...a,L:[a]})}}/* 7 монет одной биржи — одна всплывашка и одна фраза, в архиве все по отдельности */G.forEach(lstAlert);for(const k in S)if(now-S[k]>40*864e5)delete S[k];LSM.a=S;localStorage.setItem('lsts',JSON.stringify(S))}catch(e){erq(e)}}
-async function lstFut(){if(cfg.lstOn===false||!mkLead||window.bnBan&&bnBan())return;try{const r=await j(F+'/fapi/v1/exchangeInfo'),now=Date.now();if(!r||!Array.isArray(r.symbols)||r.symbols.length<100)return;const S=Object.assign(lsGet('lstf',{}),LSM.b);const first=!Object.keys(S).length;
+async function lstFut(){if(cfg.lstOn===false||!mkLead||window.bnBan&&bnBan())return;try{const r=await j(F+'/fapi/v1/exchangeInfo'),now=Date.now();if(!r||!Array.isArray(r.symbols)||r.symbols.length<100)return;deadSet(r.symbols);const S=Object.assign(lsGet('lstf',{}),LSM.b);const first=!Object.keys(S).length;
  for(const x of r.symbols){if(x.quoteAsset!=='USDT'||x.contractType!=='PERPETUAL'||S[x.symbol])continue;const ob=+x.onboardDate||0,pend=x.status==='PENDING_TRADING',fresh=x.status==='TRADING'&&now-ob<24*3600e3;S[x.symbol]=1;
   if(!first&&(pend||fresh))lstAlert({ex:'Binance Futures',kind:'fut',coins:[x.baseAsset],title:pend?(ob>now?'торги с '+new Date(ob).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'скоро начнутся торги'):'уже торгуется'})}
  LSM.b=S;localStorage.setItem('lstf',JSON.stringify(S))}catch(e){erq(e)}}
@@ -31,7 +31,7 @@ const RUKB={'Й':'Q','Ц':'W','У':'E','К':'R','Е':'T','Н':'Y','Г':'U','Ш':
 const qNorm=s=>String(s||'').toUpperCase().replace(/[А-ЯЁ]/g,c=>RUKB[c]||'').replace(/[^A-Z0-9]/g,'');
 function chMode(){return cfg.chMode||(cfg.absSort===false?'plain':'split')}
 function rows(){const u=qNorm(q),HVL=cfg.hideHv&&!u?hvList():null;
- let a=Object.values(D).filter(d=>u?d.s.replace('USDT','').includes(u):(fav.includes(d.s)||(d.vol>=(isEq(d.s)?cfg.mvs:cfg.mvc)*1e6&&!cfg.bl.includes(d.s)&&(isEq(d.s)?cfg.showS:cfg.showC)&&!(HVL&&HVL.has(d.s)))));
+ let a=Object.values(D).filter(d=>!d.dead&&(u?d.s.replace('USDT','').includes(u):(fav.includes(d.s)||(d.vol>=(isEq(d.s)?cfg.mvs:cfg.mvc)*1e6&&!cfg.bl.includes(d.s)&&(isEq(d.s)?cfg.showS:cfg.showC)&&!(HVL&&HVL.has(d.s))))));
  const chm=chMode(),sv=d=>{const v=d[sk];if(v==null||!isFinite(v))return -1e9;return chm==='abs'&&/^ch/.test(sk)?Math.abs(v):v};
  /* «рост сверху, падение снизу» (просьба 21.12): сначала выросшие — от самого сильного роста, ниже упавшие — от самого сильного падения. Повторный клик — наоборот */
  if(chm==='split'&&/^ch/.test(sk)){const gv=d=>{const v=d[sk];return v==null||!isFinite(v)?null:v},up=sd<0;a.sort((x,y)=>{const p=gv(x),q2=gv(y);if(p==null||q2==null)return (p==null)-(q2==null);const gx=(p>=0)===up?0:1,gy=(q2>=0)===up?0:1;if(gx!==gy)return gx-gy;return (p>=0?q2-p:p-q2)})}
@@ -102,11 +102,11 @@ let lastTk=0;
 // цены — лёгким запросом /ticker/price (вес 2) раз в 3 с, а объёмы и изменение за сутки — полным 24hr (вес 40) раз в минуту:
 // так цены свежее (3 с вместо 8) и лимит тратится в ~4 раза меньше (~80 вместо ~300 в минуту), пока поток не вернётся
 let tkPoll=0,lastTkP=0,tk24=0;const TKO={};setInterval(async()=>{const n=Date.now(),busy=window.bnBusy&&bnBusy();if(n-lastTk<=8000||n-tkPoll<(busy?6e3:3e3))return;tkPoll=n;
- try{if(n-tk24>=(busy?12e4:6e4)){(await j(F+'/fapi/v1/ticker/24hr')).forEach(x=>{TKO[x.symbol]=+x.openPrice;upd({s:x.symbol,P:x.priceChangePercent,q:x.quoteVolume,n:x.count,c:x.lastPrice})});tk24=Date.now()}
+ try{if(n-tk24>=(busy?12e4:6e4)){(await j(F+'/fapi/v1/ticker/24hr')).forEach(x=>{if(tkOld(x))return;TKO[x.symbol]=+x.openPrice;upd({s:x.symbol,P:x.priceChangePercent,q:x.quoteVolume,n:x.count,c:x.lastPrice})});tk24=Date.now()}
   else (await j(F+'/fapi/v2/ticker/price')).forEach(x=>{const d=D[x.symbol],o=TKO[x.symbol],p=+x.price;if(!d||!(p>0))return;upd({s:x.symbol,P:o>0?(p/o-1)*100:d.ch,q:d.vol,n:d.n,c:p})});lastTkP=Date.now()}catch(e){erq(e)}},1000);
 let sprT=0;setInterval(async()=>{if(!cfg.cols.includes('spr')||document.hidden)return;try{(await j(F+'/fapi/v1/ticker/bookTicker')).forEach(x=>{const d=D[x.symbol];if(!d)return;const b=+x.bidPrice,a=+x.askPrice;if(b>0&&a>0)d.spr=(a-b)/((a+b)/2)*100});dirty=1}catch(e){erq(e)}},3000);
 function stream(){const w=new WebSocket(W+'/ws/!ticker@arr');w.onmessage=e=>{const A=JSON.parse(e.data);let E=0;for(const x of A)if(x.E>E)E=x.E;ckSee(E);lastTk=Date.now();A.forEach(upd)};w.onclose=e=>setTimeout(stream,wsBack('tk',2000,e))}
-async function loadInfo(){try{(await j(F+'/fapi/v1/exchangeInfo')).symbols.forEach(x=>{if(['EQUITY','COMMODITY','FOREX'].includes(x.underlyingType)||/tradfi|stock|equity|commodit|metal/i.test((x.underlyingSubType||[]).join(' ')))EQ.add(x.symbol)});dirty=1}catch(e){erq(e)}}
+async function loadInfo(){try{const L=(await j(F+'/fapi/v1/exchangeInfo')).symbols;deadSet(L);L.forEach(x=>{if(['EQUITY','COMMODITY','FOREX'].includes(x.underlyingType)||/tradfi|stock|equity|commodit|metal/i.test((x.underlyingSubType||[]).join(' ')))EQ.add(x.symbol)});dirty=1}catch(e){erq(e)}}
 function corr(K){if(!btcK||K.length<20)return null;const bm=new Map(btcK.map(x=>[x[0],+x[4]])),a=[],b=[];
  for(let i=1;i<K.length;i++){const b0=bm.get(K[i-1][0]),b1=bm.get(K[i][0]);if(b0&&b1){a.push(Math.log(+K[i][4]/+K[i-1][4]));b.push(Math.log(b1/b0))}}
  const n=a.length;if(n<15)return null;const ma=a.reduce((x,y)=>x+y,0)/n,mb=b.reduce((x,y)=>x+y,0)/n;let sab=0,saa=0,sbb=0;

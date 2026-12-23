@@ -96,11 +96,15 @@ function drUndo(){const u=DRU.pop();document.querySelectorAll('#toasts .tsu:not(
  cfg.al=cfg.al.filter(a=>a.s!==u.s).concat(L[3].filter(a=>!ALF.has(a.s+'|'+a.p)));save();lines();toast('↩ Вернул как было: рисунки и алерты '+u.s.replace('USDT',''))}
 function toastUndo(t){document.querySelectorAll('#toasts .tsu:not(.blu)').forEach(b=>b.closest('.ts').remove());toast(t,null,9000);const T=$('toasts').lastChild;if(!T)return;const b=document.createElement('button');b.type='button';b.className='tsu';b.textContent='Вернуть';b.title='Ctrl+Z';b.onclick=e=>{e.stopPropagation();drUndo()};T.classList.add('tsf');T.appendChild(b)}
 function addAl(s,p){drSnap(s);ALF.delete(s+'|'+p);const c=D[s]?D[s].p:p;cfg.al.push({s,p,dir:p>c?'up':'dn'});save();lines();toast('Алерт '+s.replace('USDT','')+' на '+p.toFixed(dp(c)))}
-function upd(x){if(!x.s.endsWith('USDT')||x.s.includes('_'))return;
+// Снятые с торгов монеты биржа отдаёт в общем списке наравне с живыми: цена и объём в них замерли в день делистинга. На Aster таких 71 из 649.
+// Живая монета без единой сделки двое суток не бывает; точный ответ даёт статус из exchangeInfo — раз в 10 минут, так что монету, снятую при открытом скринере, тоже убираем
+const DEAD=new Set(),tkOld=x=>+x.closeTime>0&&Date.now()-x.closeTime>1728e5;
+function deadSet(L){for(const x of L||[]){const s=x.symbol,d=D[s];if(/^(SETTLING|CLOSE|DELIVERING|DELIVERED)$/.test(x.status)){DEAD.add(s);if(d&&!d.dead){d.dead=1;d.vol=0;d.den=null;d.dens=null;dirty=1}}else if(DEAD.delete(s)&&d)d.dead=0}}
+function upd(x){if(!x.s.endsWith('USDT')||x.s.includes('_')||DEAD.has(x.s))return;
  if(!D[x.s]&&/[<>"'`&\\\s]/.test(x.s))return;   // имя монеты попадает в разметку страницы: с такими знаками настоящих монет не бывает
  const d=D[x.s]||(D[x.s]={s:x.s}),o=d.p;d.ch=+x.P;d.vol=+x.q;d.n=+x.n;d.p=+x.c;dirty=1;if(x.L!=null&&x.L!==d.tl){if(d.tl!=null)d.tt=Date.now();d.tl=x.L}if(cfg.al.length)chkAl(d,o);
  const n=Date.now(),hs=d.h||(d.h=[]);{const nh=d.nh||(d.nh=[]);if(!nh.length||n-nh[nh.length-1][0]>=2000){nh.push([n,d.n]);while(nh.length>2&&nh[1][0]<=n-60000)nh.shift();const a0=nh[0],dt=(n-a0[0])/1000;if(dt>=30){const avg=d.n/86400;d.tpsN=Math.max(0,(d.n-a0[1])/dt+avg);d.tps=avg>0?d.tpsN/avg:null}}}if(!hs.length||n-hs[hs.length-1][0]>=4000){hs.push([n,d.p]);while(hs[0][0]<n-20*6e4)hs.shift();chLive(d,n);try{pmFastChk(d,n)}catch(e){erq(e)}}if(cfg.scOn&&hs.length)scan(d,n)}
-const okS=d=>d.vol>=(isEq(d.s)?cfg.mvs:cfg.mvc)*1e6&&!cfg.bl.includes(d.s)&&!(cfg.dHide&&dimmed(d))&&(isEq(d.s)?cfg.showS:cfg.showC);
+const okS=d=>!d.dead&&d.vol>=(isEq(d.s)?cfg.mvs:cfg.mvc)*1e6&&!cfg.bl.includes(d.s)&&!(cfg.dHide&&dimmed(d))&&(isEq(d.s)?cfg.showS:cfg.showC);
 const dimmed=d=>!(d.hot>Date.now())&&((cfg.dnOn&&d.natr!=null&&d.natr<cfg.dnN)||(cfg.dmOn&&d.ch!=null&&Math.abs(d.ch)<cfg.dmV));
 // порог у каждой монеты свой: не меньше заданного и не меньше scK её обычных 5-минутных свечей (NATR). На 28 днях по всему рынку при 1.5 алертов вдвое меньше (около 165 в день вместо 330),
 // а самая шумная монета даёт 10–14 вместо 42–74; доля продолжений та же

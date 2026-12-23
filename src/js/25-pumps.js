@@ -5,7 +5,8 @@ const PM={};let pmWq=0,pmT=0,pmBusy=0,pmLast=0,pmOpen='';
 const pmP=()=>cfg.pmP||3;
 const pmCh=(d,min)=>{const hs=d.h;if(!hs||hs.length<3)return null;const n=Date.now()-min*6e4;for(const x of hs)if(x[0]>=n)return x[1]>0?(d.p/x[1]-1)*100:null;return null};
 // для показа: сразу после открытия цен за 5–15 минут ещё нет — не выдаём ход за минуту за «15м»
-const pmChD=(d,min)=>{const h=d.h;return h&&h.length&&h[0][0]<=Date.now()-min*54e3?pmCh(d,min):min===15&&d.ch15!=null?d.ch15:null};
+// монеты может уже не быть в списке: листинг на Upbit без фьючерса или снятая с торгов. Один такой алерт в архиве не давал открыться «Сигналам»
+const pmChD=(d,min)=>{if(!d)return null;const h=d.h;return h&&h.length&&h[0][0]<=Date.now()-min*54e3?pmCh(d,min):min===15&&d.ch15!=null?d.ch15:null};
 function pmCand(){const now=Date.now(),P=pmP(),out=[];for(const s in D){const d=D[s];if(!d.p||!okS(d))continue;const c15=pmCh(d,15),t=d.tps||0,c1=d.ch1h;
  const sc=Math.max(0,c15||0)/P+(t>=3?t/3:0)+(c1>0?c1/(P*2):0);
  if((c15!=null&&c15>=P*.6)||t>=4||(c1!=null&&c1>=P*1.5)||(PM[s]&&now-PM[s].seen<20*6e4))out.push([sc,d])}
