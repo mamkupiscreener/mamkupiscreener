@@ -258,6 +258,8 @@ body.sk-feed #ruv h2{font-family:Unbounded,var(--ff)}
 #sgv .sgh h1{font-size:26px;font-weight:700;margin:0;letter-spacing:-.01em;line-height:1.15}
 body.sk-feed #sgv .sgh h1{font-family:Unbounded,var(--ff)}
 #sgv .sgsub{color:var(--m);font-size:12.5px;margin-top:4px}
+/* узкая «Лента»: переключатель вида стоит в строке с заголовком, а не занимает отдельную */
+#sgm{container-type:inline-size}@container (max-width:1040px){#sgv .sgh>div:first-child{flex:1 1 calc(100% - 150px);min-width:0}#sgv .sgh .sgezb{order:1;align-self:center}#sgv .sgh .sgpl{order:2;margin-left:0}#sgv .sgh .sgseg{order:3;margin-left:auto}}@container (max-width:700px){#sgv .sgh .sgseg{margin-left:0}#sgv .sgh .sgezb{padding:6px 12px}}
 #sgv .sgpl{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 #sgv .sgpl span{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:99px;background:var(--p);border:1px solid var(--l);font-size:12.5px;white-space:nowrap}
 #sgv .sgseg{display:flex;gap:2px;padding:3px;border-radius:99px;background:var(--p);border:1px solid var(--l)}
