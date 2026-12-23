@@ -42,6 +42,6 @@ function drawK(s,k,reset){if(reset&&firstT){try{const r=chart.timeScale().getVis
  const cd=new Array(k.length),vd=new Array(k.length);for(let i=0;i<k.length;i++){const x=k[i],t=x[0]/1000-o;bars[t]=[+x[1],+x[2],+x[3],+x[4]];cd[i]={time:t,open:+x[1],high:+x[2],low:+x[3],close:+x[4]};vd[i]={time:t,value:+x[5],color:vc(x[4],x[1])}}
  const f0=firstT;let sh=0;if(!reset&&f0)while(sh<cd.length&&cd[sh].time<f0)sh++;
  nBars=cd.length;firstT=cd[0].time;lastT=cd[cd.length-1].time;prevT=(cd[cd.length-2]||cd[0]).time;
- cs.applyOptions({priceFormat:{type:'price',precision:p,minMove:Math.pow(10,-p)}});cs.setData(cd);vs.setData(vd);{const C=$('chart');if(reset)C._swStop&&C._swStop();else if(sh&&sh<cd.length)C._swSh&&C._swSh(sh)}
+ cs.applyOptions({priceFormat:pFmt(p)});cs.setData(cd);vs.setData(vd);{const C=$('chart');if(reset)C._swStop&&C._swStop();else if(sh&&sh<cd.length)C._swSh&&C._swSh(sh)}
  if(reset){const ts=chart.timeScale(),w=zoomW;ts.applyOptions({rightOffset:cfg.rOff});if(w){const L=cd.length-1+cfg.rOff;ts.setVisibleLogicalRange({from:L-w,to:L})}else{ts.resetTimeScale();ts.scrollToRealTime()}chart.priceScale('right').applyOptions({autoScale:true})}lines();marks();
  if(s===lastOI){for(const m in oc)oiDraw(oc[m]);syncR()}try{cvdSet(s,k)}catch(e){erq(e)}try{vwSet(s,k)}catch(e){erq(e)}vpT=0;}

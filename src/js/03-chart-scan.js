@@ -11,6 +11,8 @@ function xhPctShow(p){let E=$('xhp');const C=$('chart');if(!C)return;if(!E){E=do
  /* размеры не читаем: чтение после записи заставляло браузер считать раскладку на каждое движение мыши. Прижато к шкале через right, высота строки одна и та же */
  if(E._t!==t){E._t=t;E.textContent=t}if(E._c!==c){E._c=c;E.className=c}if(E._on!==1){E._on=1;E.style.display='block'}if(!E._h)E._h=E.offsetHeight;
  const r=Math.round(psw)+'px',y=Math.round(p.point.y-E._h/2)+'px';if(E._r!==r){E._r=r;E.style.right=r}if(E._y!==y){E._y=y;E.style.top=y}}
+// цена на шкале. После пампа шкала уходит ниже нуля, и на ней стояли «−0.0000» и «−0.0200» — таких цен не бывает, оставляем пусто
+const pFmt=p=>({type:'custom',minMove:Math.pow(10,-p),formatter:v=>v<0?'':v.toFixed(p)});
 /* ---- таймер до закрытия свечи (как в TradingView): под ярлыком последней цены на шкале. Часы — по времени событий Binance, а не по часам компьютера */
 let cdOff=null;
 function cdFmt(ms){const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=v=>String(v).padStart(2,'0');return h?`${h}:${p(m)}:${p(x)}`:`${p(m)}:${p(x)}`}

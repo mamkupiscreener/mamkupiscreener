@@ -121,7 +121,7 @@ function rbHit(r){if((r.type==='uptick'||r.type==='mover')&&rbIsMM(r)){for(const
  if(x){Object.assign(x,r,{last:now});if(H){const lt=x.tr.length?x.tr[x.tr.length-1].t:0;H.filter(e=>e.t>lt).forEach(e=>{x.tr.push(e);x.vol+=e.u});if(x.tr.length>200)x.tr.splice(0,x.tr.length-200)}else if(x.type==='ice')x.vol=x.usd}
  else{x=Object.assign({id,first:now,last:now,p0:D[r.s]&&D[r.s].p?D[r.s].p:r.p,tr:H?H.slice():[],al:0},r);x.vol=H?H.reduce((a,e)=>a+e.u,0):x.type==='ice'?x.usd:0;if(H&&H.length)x.first=Math.min(now,H[0].t);RB.set(id,x);rbsAdd(x);if(cfg.rbView&&!rbRaf)rbRaf=requestAnimationFrame(()=>{rbRaf=0;rbRender()})}
  x.conf=rbConf(x);if(r.s===sel)rbVer++;
- if(!x.al&&x.conf>=cfg.rbConf&&rbwAl(x)&&rbGate(x)){const ak=r.s+r.type+r.side;if(!(rbAlT[ak]>now-60000)&&!(rbAlT._g>now-8000)){x.al=1;rbAlT[ak]=rbAlT._g=now;rbAlert(x)}}}
+ if(!x.al&&x.conf>=cfg.rbConf&&rbwAl(x)&&rbGate(x)){/* аптик и двигатель меняют размер заявки на ходу — для скринера это каждый раз новый робот: по SOXL один и тот же прислал 4 алерта за 9 минут. Напоминаем раз в 15 минут */const ak=r.s+r.type+r.side,gap=r.type==='uptick'||r.type==='mover'?9e5:6e4;if(!(rbAlT[ak]>now-gap)&&!(rbAlT._g>now-8000)){x.al=1;rbAlT[ak]=rbAlT._g=now;rbAlert(x)}}}
 // поток — просто перевес мелких заявок: 24 монеты за 3 дня на Bybit — 92% всех алертов, а цена идёт в его сторону в 46% случаев. В списке он остаётся, оповещение — только если включить самому
 function rbGate(x){if(x.flow&&cfg.rbFlAl!==true)return false;const pushOk=th=>!(th>0)||((x.push||0)>=th&&x.near&&(x.gap||0)<=20000);
  if(x.type==='uptick')return !(Math.abs(x.move||0)<cfg.rbUpP||x.usd<cfg.rbUpV)&&pushOk(cfg.rbUpPu)&&(!cfg.rbUpLead||(x.lead||0)>=50);
