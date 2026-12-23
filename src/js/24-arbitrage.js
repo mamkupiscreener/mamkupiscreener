@@ -93,9 +93,15 @@ function abCalc(){const md=cfg.abMode||'all',now=Date.now();ABA=abPairs('all');i
  const seen=new Set(ABA.concat(md==='all'||md==='fund'?[]:AB).map(o=>o.key));for(const k in ABL)if(!seen.has(k)&&now-(ABL[k].last||0)>20000)delete ABL[k];
  if(md==='fund')abCalcFund(...abSyms())}
 function abSyms(){const ex=(cfg.abEx||Object.keys(ABX)).filter(k=>ABD[k]&&ABD[k].m.size&&Date.now()-ABD[k].t<60000),syms=new Set();ex.forEach(k=>ABD[k].m.forEach((_,s)=>syms.add(s)));return [ex,syms]}
+// Под одним именем на разных биржах бывают разные вещи: ON на OKX — акция за $67, MAX на споте Gate — за $670 против $0.0027. В «Фандинге» из них выходили связки с входом «−100%»,
+// а в остальных вкладках одна чужая бумага прятала монету целиком. Оставляем биржи, где цена сходится с нашей; нет такой монеты у нас — самую большую группу с одной ценой
+const abMid=x=>x.a>0&&x.b>0&&x.a/x.b<1.1&&x.b/x.a<1.1?(x.a+x.b)/2:x.l,abNear=(p,q)=>p/q<1.3&&q/p<1.3;
+function abOne(s,L){let lo=Infinity,hi=0;for(const o of L){const p=abMid(o.x);if(p<lo)lo=p;if(p>hi)hi=p}if(!(hi/lo>=1.3))return L;let c=D[s]&&D[s].p>0?D[s].p:0;
+ if(!c){let bn=0,bv=-1;for(const o of L){const p=abMid(o.x),G=L.filter(q=>abNear(abMid(q.x),p)),v=G.reduce((a,q)=>a+(q.x.v||0),0);if(G.length>bn||G.length===bn&&v>bv){bn=G.length;bv=v;c=p}}}
+ return L.filter(o=>abNear(abMid(o.x),c))}
 // где покупать: «спот → фьючерс» — только на споте, «фьючерс ⇄ фьючерс» — только на фьючерсах. Раньше брали самую дешёвую биржу вообще, и связки, где дешевле всех оказался другой рынок, из этих вкладок пропадали
 function abPairs(md){const [ex,syms]=abSyms(),out=[],now=Date.now();
- syms.forEach(s=>{let L=ex.map(k=>({k,x:ABD[k].m.get(s)})).filter(o=>o.x);if(md==='ss')L=L.filter(o=>abSp(o.k));if(L.length<2)return;const LF=md==='ss'?L:L.filter(o=>!abSp(o.k));if(!LF.length)return;const LB=md==='ff'?LF:md==='sf'?L.filter(o=>abSp(o.k)):L;if(!LB.length)return;let bu=LB[0],se=LF[0];LB.forEach(o=>{if(o.x.a<bu.x.a)bu=o});LF.forEach(o=>{if(o.x.b>se.x.b)se=o});if(bu.k===se.k)return;
+ syms.forEach(s=>{let L=abOne(s,ex.map(k=>({k,x:ABD[k].m.get(s)})).filter(o=>o.x));if(md==='ss')L=L.filter(o=>abSp(o.k));if(L.length<2)return;const LF=md==='ss'?L:L.filter(o=>!abSp(o.k));if(!LF.length)return;const LB=md==='ff'?LF:md==='sf'?L.filter(o=>abSp(o.k)):L;if(!LB.length)return;let bu=LB[0],se=LF[0];LB.forEach(o=>{if(o.x.a<bu.x.a)bu=o});LF.forEach(o=>{if(o.x.b>se.x.b)se=o});if(bu.k===se.k)return;
   const sp=(se.x.b/bu.x.a-1)*100;if(!(sp>0)||sp>30)return;const fee=md==='ss'?abFeeOf(bu.k,se.k)/2:abFeeOf(bu.k,se.k),net=sp-fee,key=s+'|'+bu.k+'|'+se.k;
   const st=ABL[key]||(ABL[key]={t0:now});if(!st.t0)st.t0=now;st.last=now;st.mx=Math.max(st.mx||0,sp);
   const d=D[s],vol=d?d.vol:Math.max(...L.map(o=>o.x.v||0));const fd=(se.x.fr!=null&&bu.x.fr!=null&&!abSp(bu.k))?fr8(se.x)-fr8(bu.x):(se.x.fr!=null&&abSp(bu.k)?fr8(se.x):null);
@@ -112,7 +118,7 @@ const abUsd=(o,dp)=>dp.usd*(dp.avg!=null?dp.avg:o.net)/100,abGain=(o,dp)=>{const
 function abAlerts(){const now=Date.now();if(!(cfg.abAlP>0))return;{abAlL().forEach(o=>{const L=ABL[o.key],dp=L&&L.dp;if(abAlFit(o)&&abReal(o)>=Math.max(100,cfg.abLiq||0)&&abUsd(o,dp)>=1/* «1.36% чистыми — это ≈ $0.1 заработка»: по стаканам связки уже нет, звать незачем */&&!(abAlT[o.s]>now-15*6e4)){abAlT[o.s]=now;const c=o.s.replace('USDT',''),t=`⇄ Арбитраж ${c} ${o.net.toFixed(2)}% чистыми: купить ${abTx(o.bu.k)} → продать ${abTx(o.se.k)}`+(dp?` · объём $${fm(dp.usd)}${abGain(o,dp)}`:'');
    toast(t,o.s,15000);try{sfx(cfg.sAl)}catch(e){erq(e)}arch('arb',o.s,t);if(cfg.abTg)tgSend(`⇄ <b>Арбитраж</b> <code>${hx(c)}</code>\nСпред <b>${o.sp.toFixed(2)}%</b> · чистыми <b>${o.net.toFixed(2)}%</b>\nКупить: ${abTx(o.bu.k)} ${abPx(o.bu.x,o.bu.x.a)}\nПродать: ${abTx(o.se.k)} ${abPx(o.se.x,o.se.x.b)}`+(dp?`\nМожно провести: $${fm(dp.usd)}${abGain(o,dp)}`:'')+(o.fd!=null?`\nФандинг в пользу связки: ${pcS(o.fd,3)}`:''),0,null,'arb')}})}}
 function abCalcFund(ex,syms){const out=[],now=Date.now(),useSpot=cfg.abFundSpot!==false;
- syms.forEach(s=>{const L=ex.map(k=>({k,x:ABD[k].m.get(s)})).filter(o=>o.x&&(abSp(o.k)?useSpot:o.x.fr!=null));const LF=L.filter(o=>!abSp(o.k));if(LF.length<1||L.length<2)return;
+ syms.forEach(s=>{const L=abOne(s,ex.map(k=>({k,x:ABD[k].m.get(s)})).filter(o=>o.x)).filter(o=>abSp(o.k)?useSpot:o.x.fr!=null);const LF=L.filter(o=>!abSp(o.k));if(LF.length<1||L.length<2)return;
   let sh=LF[0];LF.forEach(o=>{if(frH(o.x)>frH(sh.x))sh=o});let lo=null;L.forEach(o=>{if(o.k===sh.k)return;const h0=abSp(o.k)?0:frH(o.x);if(!lo||h0<(abSp(lo.k)?0:frH(lo.x)))lo=o});if(!lo)return;
   const hS=frH(sh.x),hL=abSp(lo.k)?0:frH(lo.x),day=(hS-hL)*24;if(!(day>0))return;const basis=(sh.x.b/lo.x.a-1)*100,fee=(ABFEE[lo.k]||.1)*2+(ABFEE[sh.k]||.1)*2,cost=fee-basis,be=cost>0?cost/(day/24):0;
   const d=D[s],vol=d?d.vol:Math.max(...L.map(o=>o.x.v||0)),key='F|'+s+'|'+lo.k+'|'+sh.k,st=ABL[key]||(ABL[key]={t0:now});st.last=now;

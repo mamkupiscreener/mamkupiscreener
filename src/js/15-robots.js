@@ -14,12 +14,14 @@ function symAny(s){if(D[s])return s;const b=kx(s).b;return Object.keys(D).find(x
 let KXI=null,KXT=0;function kxS(b){if(D[b+'USDT'])return b+'USDT';if(!KXI||Date.now()-KXT>6e4){KXT=Date.now();KXI={};for(const s in D){const k=kx(s);if(k.m>1)KXI[k.b]=s}}return KXI[b]||null}
 // у 1000PEPE и подобных на OKX, Gate, MEXC и на споте торгуется сама монета: цена там в 1000 раз меньше, чем на графике
 // На Bybit SATS, наоборот, в 10 раз крупнее (10000SATS). 0 — цена не сходится и с множителем: на этой бирже под тем же именем другая монета
-const rbMul=(s,p)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,m=kx(s).m===1&&r>.01?1:10**Math.round(Math.log10(r));return Math.abs(r/m-1)>(m!==1&&kx(s).m===1?.06:.35)?0:m};   // имя без приставки, а цена отличается «ровно в 1000 раз»: допуск узкий, иначе акция RTX ($210) сходила за монету RTX ($0.22)
+// Множитель берём из имени, а не из цены: имя без приставки — значит, цена та же. Акция ON на OKX стоит $67.5, монета ON — $0.067, ровно в 1000 раз, и по цене акция сходила за монету с приставкой.
+// Исключение — Hyperliquid: kDOGS там, DOGS у нас
+const rbMul=(s,p,ex)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,k=kx(s);let m=1;if(k.m===1){if(ex==='hl'&&!hlSy.has(k.b)&&hlSy.has('k'+k.b))m=.001}else{m=10**Math.round(Math.log10(r));if(![1,1e3,1e4,1e6].includes(Math.round(k.m/m)))return 0}return Math.abs(r/m-1)>.35?0:m};
 // как монета Binance называется на Bybit и Bitget, если иначе
 const BYN={'1000SHIBUSDT':'SHIB1000USDT','1000SATSUSDT':'10000SATSUSDT','1000CHEEMSUSDT':'1000000CHEEMSUSDT','1000WHYUSDT':'10000WHYUSDT','1MBABYDOGEUSDT':'1000000BABYDOGEUSDT'},byN=s=>BYN[s]||s;
 // MEXC и Bitget присылают пачку сделок от новых к старым. Без разворота соседние заявки одной стороны склеивались в одну большую, и робот на MEXC получал чужой размер
 const oldFirst=(a,t)=>a.length>1&&+a[0][t]>+a[a.length-1][t]?a.slice().reverse():a;
-function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p);if(!m)return;if(m!==1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());const A=bk&&bk.up&&bk.up.p.get(p);if(A)for(const u of A)if(u.side!==side&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});c.at=Date.now();rbIce(ex,s,side,p,q,T);
+function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p,ex);if(!m)return;if(m!==1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());const A=bk&&bk.up&&bk.up.p.get(p);if(A)for(const u of A)if(u.side!==side&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});c.at=Date.now();rbIce(ex,s,side,p,q,T);
  if(c.cur&&c.cur.side===side&&Math.abs(T-c.cur.T)<=5){c.cur.q+=q;c.cur.pq+=p*q;c.cur.at=Date.now();return}
  if(c.cur)rbOrder(ex,s,c.cur,c);c.cur={side,T,q,pq:p*q,at:Date.now()}}
 setInterval(()=>{const n=Date.now();for(const k in rbTr){const c=rbTr[k];if(c.cur&&n-c.cur.at>120){const [ex,s]=k.split('|');rbOrder(ex,s,c.cur,c);c.cur=null}}},100);
@@ -90,7 +92,7 @@ function rbUpt(ex,s,st,side,p,q,opp){const ub=st.ub||(st.ub={}),prev=ub[side];ub
  const rq=(()=>{const e=Math.pow(10,Math.floor(Math.log10(q)));return Math.abs(q/e-Math.round(q/e))<1e-6})(),nMin=Math.max(cfg.rbMv||3,rq?8:5);
  if(u.n>=nMin&&u.j>=Math.ceil(u.n*.7)&&(u.t1||0)>=Math.ceil(u.n*.6)&&(u.ins||0)>=Math.ceil(u.n*.6)){const dp=(D[s]&&D[s].p)||p,B=side==='BUY',mins=Math.max(.25,(now-u.t0)/6e4),ticks=st.tick?Math.round(Math.abs(p-u.p0)/st.tick):null,avgStep=u.stp.length?u.stp.reduce((a,b)=>a+b,0)/u.stp.length:1;
   rbHit({ex,s,type:'uptick',side,q,p,usd:p*q,n:u.n,jumps:u.j,move:(p/u.p0-1)*100,key:+u.q.toPrecision(5),push:(B?dp/u.pm0-1:1-dp/u.pm0)*100,near:B?dp>=p*(1-(cfg.rbUpNear||.25)/100):dp<=p*(1+(cfg.rbUpNear||.25)/100),gap,spm:u.n/mins,ticks,avgStep,fill:u.fill,lead:u.n?u.lead/u.n*100:0,ref:u.rf||0,t1r:(u.t1||0)/u.n,insr:(u.ins||0)/u.n})}}
-function rbBook(ex,s,B,A){if(!B.length||!A.length)return;{const m=rbMul(s,B[0][0]);if(!m)return;if(m!==1)B=B.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m]),A=A.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m])}const k=ex+'|'+s,st=rbBk[k]||(rbBk[k]={pv:null,up:upNew(),mv:{},ice:{}}),now=Date.now();rbSt[ex]='ok';
+function rbBook(ex,s,B,A){if(!B.length||!A.length)return;{const m=rbMul(s,B[0][0],ex);if(!m)return;if(m!==1)B=B.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m]),A=A.map(x=>[+(x[0]*m).toPrecision(12),x[1]/m])}const k=ex+'|'+s,st=rbBk[k]||(rbBk[k]={pv:null,up:upNew(),mv:{},ice:{}}),now=Date.now();rbSt[ex]='ok';
  let bb=B[0],ba=A[0];for(const x of B)if(x[0]>bb[0])bb=x;for(const x of A)if(x[0]<ba[0])ba=x;
  rbUpt(ex,s,st,'BUY',bb[0],bb[1],ba[0]);rbUpt(ex,s,st,'SELL',ba[0],ba[1],bb[0]);
  for(const [sd,b] of [['BUY',bb],['SELL',ba]]){const e=st.ice[sd+b[0]];if(e){if(e.lq!=null&&b[1]>e.lq*1.05)e.rf++;e.lq=b[1]}}

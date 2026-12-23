@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 85;
+const VERSION = 86;
 // проценты со знаком: настоящий минус, а не дефис, и без «-0.0%»
 const pcS = (v, k) => { const a = Math.abs(v).toFixed(k); return (+a === 0 ? '' : v > 0 ? '+' : '−') + a + '%'; };
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
@@ -994,8 +994,12 @@ function whyText(x,m,pf){const up=x.dir>0,R=[],tp=(x.tape||[]).filter(q=>q[1]&&q
  if(!R.some(r=>r[0]>.35)&&sd!=null){const E=[...new Set(tp.map(q=>q[0]))],w=E.length>3?`на ${E.length} биржах`:'на '+E.join(', ').replace(/, ([^,]+)$/,' и $1');R.unshift([0,sd>=.55?`крупных заявок ${w} не видно — много мелких ${up?'покупок':'продаж'} (${pc(sd)}% ленты)`:`явной причины не видно: крупных заявок ${w} нет, перевеса в ленте тоже`])}
  return R.slice(0,R[2]&&R[2][0]>=.6?3:2).map(r=>r[1]).join('; ')}
 const whyM = (v) => v >= 1e6 ? (v / 1e6).toFixed(1).replace('.0', '') + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : String(Math.round(v));
-async function whyTrades(ex, s) {
-  const b = s.replace(/USDT$/, ''), n = b.replace(/^1000/, '');
+// цена монеты без приставки: 1000PEPE по $0.004 — это PEPE по $0.000004
+const cUnit = (s, p) => { const m = String(s).match(/^(1000000|10000|1000|1M)(?=[A-Z])/); return m ? p / (m[1] === '1M' ? 1e6 : +m[1]) : p; };
+// под тем же именем на другой бирже бывает акция: ON на OKX стоит $67, монета ON — $0.067. Её сделки и ликвидации к нашей монете отношения не имеют
+const cSame = (p, u) => !(p > 0 && u > 0) || Math.abs(Math.log(p / u)) < 0.5;
+async function whyTrades(ex, s, main) {
+  const b = s.replace(/USDT$/, ''), n = ex === main ? b : cBase(s);
   if (ex === 'Bybit') { const r = await jf(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${s}&limit=500`, 2500); return ((r.result && r.result.list) || []).map((x) => ({ t: +x.time, d: x.side === 'Buy' ? 1 : -1, p: +x.price, u: +x.price * +x.size })); }
   if (ex === 'Binance') { const a = await jf(`https://fapi.binance.com/fapi/v1/aggTrades?symbol=${s}&limit=500`, 2500); return (Array.isArray(a) ? a : []).map((x) => ({ t: +x.T, d: x.m ? -1 : 1, p: +x.p, u: +x.p * +x.q })); }
   if (ex === 'OKX') { const id = n + '-USDT-SWAP', [r, c] = await Promise.all([jf(`https://www.okx.com/api/v5/market/trades?instId=${id}&limit=500`, 2500), jf(`https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=${id}`, 2500)]), ct = c && c.data && c.data[0] ? +c.data[0].ctVal : 0; const L = ct > 0 ? ((r && r.data) || []).map((x) => ({ t: +x.ts, d: x.side === 'buy' ? 1 : -1, p: +x.px, u: +x.px * +x.sz * ct })) : []; L.ct = ct; return L; }
@@ -1003,16 +1007,17 @@ async function whyTrades(ex, s) {
   return [];
 }
 // ликвидации берём у OKX: из крупных бирж только она отдаёт их обычным запросом
-async function whyLiqs(s, dir, t0) {
-  const fam = s.replace(/USDT$/, '').replace(/^1000/, '') + '-USDT', r = await jf(`https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&instFamily=${fam}&state=filled&limit=100`, 2500);
-  let n = 0; for (const g of (r && r.data) || []) for (const x of g.details || []) if (+x.ts >= t0 && x.side === (dir > 0 ? 'buy' : 'sell')) n += +x.sz * +x.bkPx; return n;
+async function whyLiqs(s, dir, t0, u) {
+  const fam = cBase(s) + '-USDT', r = await jf(`https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&instFamily=${fam}&state=filled&limit=100`, 2500);
+  let n = 0; for (const g of (r && r.data) || []) for (const x of g.details || []) if (+x.ts >= t0 && x.side === (dir > 0 ? 'buy' : 'sell') && cSame(+x.bkPx, u)) n += +x.sz * +x.bkPx; return n;
 }
 async function srvWhy(x, ex, fmtP) {
   const dir = srvDir(x), W = x.k === 'pd' ? 15 : x.w === 1 ? 2 : 5, K = await srvKlines(ex, x.s, 300); if (!K || K.length < 20) return '';
   const w = K.slice(-(W + 1)); let i0 = 0; for (let i = 0; i < w.length; i++) if (dir > 0 ? w[i].l < w[i0].l : w[i].h > w[i0].h) i0 = i;
   const t0 = w[i0].t, p0 = dir > 0 ? w[i0].l : w[i0].h, o = { dir, main: ex, mv: Math.abs(x.p / p0 - 1) * 100, V: w.slice(i0).reduce((a, k) => a + k.v, 0) };
   const EX = [...new Set([RSV[ex] ? 'Gate' : ex, 'OKX', 'Gate'])], ok = (p) => p.catch(() => null);
-  const [oi, ct, ...T] = await Promise.all([ok(srvOI(ex, x.s, 2)), ok(whyLiqs(x.s, dir, t0)), ...EX.map((e) => ok(whyTrades(e, x.s)))]);
+  const [oi, ct, ...T] = await Promise.all([ok(srvOI(ex, x.s, 2)), ok(whyLiqs(x.s, dir, t0, cUnit(x.s, x.p))), ...EX.map((e) => ok(whyTrades(e, x.s, ex)))]);
+  EX.forEach((e, i) => { if (e !== ex && T[i] && T[i].length && !cSame(T[i].reduce((a, q) => q.t > a.t ? q : a).p, cUnit(x.s, x.p))) T[i] = null; });
   o.oi = oi; o.tape = EX.map((e, i) => [e, whyTape((T[i] || []).filter((q) => q.t >= t0), dir)]).filter((q) => q[1].n);
   for (const h of [4]) { const L = K.filter((k) => k.t < t0 - 15 * 6e4 && k.t >= t0 - h * 36e5); if (L.length >= h * 50 && (dir > 0 ? x.p > Math.max(...L.map((k) => k.h)) : x.p < Math.min(...L.map((k) => k.l)))) o.lvl = h; }
   const okT = T[EX.indexOf('OKX')]; if (ct > 0 && okT && okT.ct) { o.liq = ct * okT.ct; o.liqEx = 'OKX'; }   // объём ликвидаций OKX отдаёт в контрактах
