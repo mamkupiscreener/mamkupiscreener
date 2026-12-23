@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 80;
+const VERSION = 81;
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
@@ -157,7 +157,11 @@ async function getPrefs(env, id) {
   try { return { ...DEF, ...(JSON.parse((await env.KV.get('u:' + id)) || '{}')), msg: 1 }; } catch { return { ...DEF }; }
 }
 // заглушить из алерта: монету или тип алертов на час (хранится в настройках пользователя: p.mu = { s: {DOGEUSDT: до}, k: {imp: до} })
-function isMuted(p, s, k) { const n = Date.now(), m = p.mu || {}; return !!((s && m.s && m.s[s] > n) || (k && m.k && m.k[k] > n)); }
+// одна и та же монета на биржах зовётся по-разному: на Binance 1000PEPE, на OKX и Gate — PEPE. cBase — имя без множителя, cLike — условие «в тексте алерта эта монета под любым именем»
+const cBase = (s) => String(s || '').replace(/USDT$/, '').replace(/^(?:1000000|10000|1000|1M)(?=[A-Z])/, '');
+const cNames = (s) => { const b = cBase(s); return [b, '1000' + b, '1000000' + b, '1M' + b]; };
+const cLike = '(text LIKE ? OR text LIKE ? OR text LIKE ? OR text LIKE ?)', cArgs = (s) => cNames(s).map((x) => '%<code>' + x + '</code>%');
+function isMuted(p, s, k) { const n = Date.now(), m = p.mu || {}; return !!((s && m.s && Object.keys(m.s).some((x) => m.s[x] > n && cBase(x) === cBase(s))) || (k && m.k && m.k[k] > n)); }
 function alSym(text, kb) {
   try { for (const r of (kb && kb.inline_keyboard) || []) for (const b of r || []) { const m = b && b.url && /#([A-Z0-9]+USDT)\b/.exec(b.url); if (m) return m[1]; } } catch {}
   const m = /<code>([A-Z0-9]{2,15})<\/code>/.exec(String(text || '')); return m ? (m[1].endsWith('USDT') ? m[1] : m[1] + 'USDT') : '';
@@ -234,7 +238,7 @@ async function onUpdate(env, up) {
       const [op, t, v] = d.split(':'), n = Date.now(); p.mu = p.mu || {}; p.mu.s = p.mu.s || {}; p.mu.k = p.mu.k || {};
       for (const g of ['s', 'k']) for (const x in p.mu[g]) if (p.mu[g][x] < n) delete p.mu[g][x];
       const nm = t === 's' ? v.replace('USDT', '') : (KINDS.find(([x]) => x === v) || [v, v])[1];
-      if (op === 'mu') { p.mu[t][v] = n + 36e5; note = `🔕 ${nm}: тишина на час`; } else { delete p.mu[t][v]; note = `🔔 ${nm}: снова присылаю`; }
+      if (op === 'mu') { p.mu[t][v] = n + 36e5; note = `🔕 ${nm}: тишина на час`; } else { for (const x of Object.keys(p.mu[t] || {})) if (x === v || (t === 's' && cBase(x) === cBase(v))) delete p.mu[t][x]; note = `🔔 ${nm}: снова присылаю`; }
       await setPrefs(env, id, p); await api(env, 'answerCallbackQuery', { callback_query_id: q.id, text: note });
       try {
         const rm = q.message && q.message.reply_markup;
@@ -697,7 +701,7 @@ async function srvKlines(ex, s, n = 90) {
 }
 async function srvCard(x, ex, fmtP, K0) {
   const K = K0 ? K0.slice(-90) : await srvKlines(ex, x.s); if (!K) return { err: 'нет свечей' };
-  const coin = x.s.replace('USDT', ''), l1 = x.k === 'pd' ? `${coin}   Памп +${x.c15.toFixed(1)}% за 15 мин` : `${coin}   Импульс ${x.c5 > 0 ? '+' : ''}${x.c5.toFixed(1)}% за 5 мин`;
+  const coin = x.s.replace('USDT', ''), l1 = x.k === 'pd' ? `${coin}   Памп +${x.c15.toFixed(1)}% за 15 мин` : `${coin}   Импульс ${srvMv(x)[0] > 0 ? '+' : ''}${srvMv(x)[0].toFixed(1)}% за ${srvMv(x)[1]}`;
   const l2 = `${fmtP} · объём ×${x.rv.toFixed(1)} к обычному · ${ex} · сервер 24/7`;
   const body = { version: '2.9.4', backgroundColor: '#101216', width: 720, height: 400, devicePixelRatio: 2, format: 'png', chart: srvCardCfg(K, l1, l2, berlinOff()) };
   const r = await fetch('https://quickchart.io/chart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -900,12 +904,12 @@ async function srvListings(env, users) {
 function berlinTime() { try { return new Date().toLocaleTimeString('ru-RU', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } }
 async function srvCardData(x, ex, fmtP) {
   const K = await srvKlines(ex, x.s, 240); if (!K) return null;
-  const isP = x.k === 'pd', dir = isP ? 1 : (x.c5 > 0 ? 1 : -1), G = '#3ddc97', Rd = '#f6465d', M = '#9aa0ac', col = dir > 0 ? G : Rd;
+  const isP = x.k === 'pd', dir = srvDir(x), G = '#3ddc97', Rd = '#f6465d', M = '#9aa0ac', col = dir > 0 ? G : Rd;
   const pc = (v) => (v == null || !isFinite(v) ? '–' : (v >= 0 ? '+' : '') + (+v).toFixed(1) + '%'), cc = (v) => (v == null || !isFinite(v) ? M : v > 0 ? G : v < 0 ? Rd : M);
   const last = K[K.length - 1].c, at = (n) => K[Math.max(0, K.length - 1 - n)].c, c1h = (last / at(60) - 1) * 100, c4h = (last / K[0].o - 1) * 100;
   const [tr, oi, fr] = await Promise.all([srvTrades(ex, x.s, dir).catch(() => null), srvOI(ex, x.s).catch(() => null), srvFund(ex, x.s).catch(() => null)]);
-  const buy = tr ? tr.buy : null, ch = isP ? x.c15 : x.c5;
-  const lines = [{ ic: 'dot', c: col, b: true, t: (isP ? `Памп +${x.c15.toFixed(1)}% за 15 мин` : `Импульс ${pc(x.c5)} за 5 мин`) + ` · объём ×${x.rv.toFixed(1)} к обычному`, max: 2 }];
+  const buy = tr ? tr.buy : null, ch = srvMv(x)[0];
+  const lines = [{ ic: 'dot', c: col, b: true, t: (isP ? `Памп +${x.c15.toFixed(1)}% за 15 мин` : `Импульс ${pc(ch)} за ${srvMv(x)[1]}`) + ` · объём ×${x.rv.toFixed(1)} к обычному`, max: 2 }];
   if (tr && tr.who) lines.push({ ic: 'who', c: '#a78bfa', t: tr.who, max: 2 });
   const mv = mvType(dir, oi); if (mv) lines.push({ ic: 'dot', c: MVT[mv][2], t: `${MVT[mv][0]}: ОИ ${oi >= 0 ? '+' : '−'}${Math.abs(oi).toFixed(1)}% за 1 ч — ${MVT[mv][1]}`, max: 2 });
   lines.push({ ic: 'info', t: 'Сервер 24/7 — ловит, даже когда скринер закрыт', max: 2 });
@@ -1028,7 +1032,9 @@ function srvByK(s, K, v24, rg) {
 // На 523 реальных алертах 17–22.12 осталось бы 256 сообщений
 const GRP = { quiet: 3 * 36e5, max: 8 * 36e5, up: 1.8 };
 const srvMag = (x) => Math.max(Math.abs(x.c1), Math.abs(x.c5), Math.abs(x.c15));
-const srvDir = (x) => ((x.k === 'pd' ? x.c15 : x.w === 1 ? x.c1 : x.c5) >= 0 ? 1 : -1);
+// какое движение сработало: величина и за сколько. По нему и цвет, и подпись картинки: раньше картинка минутного импульса брала ход за 5 минут и могла показать «−0.5%» красным под текстом «▲ +1.6% за минуту»
+const srvMv = (x) => (x.k === 'pd' ? [x.c15, '15 мин'] : x.w === 1 ? [x.c1, 'минуту'] : [x.c5, '5 мин']);
+const srvDir = (x) => (srvMv(x)[0] >= 0 ? 1 : -1);
 function grpNew(r, x, now) {
   if (!r || !r.mid || now - r.a >= GRP.quiet || now - r.t >= GRP.max) return 'new';
   const m = srvMag(x); return srvDir(x) !== r.d ? (m >= r.m ? 'flip' : '') : m >= GRP.up * r.m ? 'up' : '';
@@ -1037,7 +1043,7 @@ async function grpGet(env, u, s) { try { return await env.DB.prepare('SELECT * F
 async function grpPut(env, u, s, r) { try { await env.DB.prepare('INSERT OR REPLACE INTO smsg (uid,s,mid,ph,t,a,d,m,n,al,text) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(String(u), s, r.mid, r.ph, r.t, r.a, r.d, r.m, r.n, r.al, r.text).run(); } catch {} }
 // true — сообщение обновлено; false — его больше нет (удалили), нужно новое
 async function grpEdit(env, u, x, r, fmtP, kb, now) {
-  const w = x.k === 'pd' ? [x.c15, '15 мин'] : x.w === 1 ? [x.c1, 'минуту'] : [x.c5, '5 мин'], n = r.n + 1;
+  const w = srvMv(x), n = r.n + 1;
   const text = `${r.text}\n\n🔁 <b>Ещё ${n - 1}×</b> · в ${berlinTime()} ${w[0] >= 0 ? '+' : ''}${w[0].toFixed(1)}% за ${w[1]}, цена ${fmtP}`;
   const q = { chat_id: u, message_id: r.mid, parse_mode: 'HTML', reply_markup: kb };
   let j = null; try { j = r.ph ? await api(env, 'editMessageCaption', { ...q, caption: text }) : await api(env, 'editMessageText', { ...q, text, disable_web_page_preview: true }); } catch {}
@@ -1111,7 +1117,7 @@ async function srvScan(env, plan) {
     let rpt = '';
     try {
       const coin = x.s.replace(/USDT$/, '');
-      const r = await env.DB.prepare("SELECT COUNT(DISTINCT t/60000) n FROM al WHERE t > ? AND text LIKE '🛰%' AND text LIKE ?").bind(Date.now() - 2 * 36e5, '%<code>' + coin + '</code>%').first();
+      const r = await env.DB.prepare("SELECT COUNT(DISTINCT t/60000) n FROM al WHERE t > ? AND text LIKE '🛰%' AND " + cLike).bind(Date.now() - 2 * 36e5, ...cArgs(x.s)).first();
       const n = r ? +r.n || 0 : 0;
       if (n >= 1) rpt = `🔁 ${n + 1}-й сигнал по ${coin} за 2 часа — монета идёт волнами`;
     } catch (e) {}
@@ -1122,7 +1128,7 @@ async function srvScan(env, plan) {
       const pr = await getPrefs(env, u);
       if (pr.pause || pr[x.k] === 0 || (pr.quiet && isQuietNow()) || isMuted(pr, x.s, x.k)) continue;
       // скринер открыт и уже прислал алерт по этой монете за последние 15 минут — серверный не дублируем (иначе он выглядит как тот же алерт с опозданием)
-      try { const dup = await env.DB.prepare("SELECT 1 FROM al WHERE uid=? AND t>? AND kind IN ('imp','pd','ps','lc','mg','flow','rb','den') AND text NOT LIKE '🛰%' AND text LIKE ? LIMIT 1").bind(String(u), Date.now() - 15 * 6e4, '%<code>' + x.s.replace('USDT', '') + '</code>%').first(); if (dup) continue; } catch {}
+      try { const dup = await env.DB.prepare("SELECT 1 FROM al WHERE uid=? AND t>? AND kind IN ('imp','pd','ps','lc','mg','flow','rb','den') AND text NOT LIKE '🛰%' AND " + cLike + ' LIMIT 1').bind(String(u), Date.now() - 15 * 6e4, ...cArgs(x.s)).first(); if (dup) continue; } catch {}
       const kbm = muteKb(kb, x.s, x.k), rec = await grpGet(env, u, x.s), why = grpNew(rec, x, now);
       if (!why && await grpEdit(env, u, x, rec, fmtP, kbm, now)) continue;
       const nl = text.indexOf('\n'), add = why === 'up' ? `💪 Движение усилилось: было ${rec.m.toFixed(1)}%, стало ${srvMag(x).toFixed(1)}%` : why === 'flip' ? '↕️ Разворот: прошлый сигнал был в другую сторону' : '';
@@ -1390,7 +1396,7 @@ async function route(req, env) {
       if (k !== 'test' && isMuted(p, sym, k)) return json(req, { ok: true, skipped: 'muted' });
       // сервер 24/7 уже прислал такой же алерт по этой монете за последние 15 минут — второй из браузера не нужен
       // (по реальным алертам: «Перекос фандинга» BARD приходил дважды с разницей 3 секунды — от сервера и от скринера)
-      if (sym && (k === 'fr' || k === 'imp' || k === 'pd')) { try { const ks = k === 'fr' ? ['fr'] : ['imp', 'pd'], dup = await env.DB.prepare(`SELECT t FROM al WHERE uid=? AND kind IN (${ks.map(() => '?').join(',')}) AND text LIKE '🛰%' AND text LIKE ? AND t>? LIMIT 1`).bind(String(a.id), ...ks, '%<code>' + sym.replace(/USDT$/, '') + '</code>%', Date.now() - 15 * 6e4).first(); if (dup) return json(req, { ok: true, skipped: 'server' }); } catch {} }
+      if (sym && (k === 'fr' || k === 'imp' || k === 'pd')) { try { const ks = k === 'fr' ? ['fr'] : ['imp', 'pd'], dup = await env.DB.prepare(`SELECT t FROM al WHERE uid=? AND kind IN (${ks.map(() => '?').join(',')}) AND text LIKE '🛰%' AND ${cLike} AND t>? LIMIT 1`).bind(String(a.id), ...ks, ...cArgs(sym), Date.now() - 15 * 6e4).first(); if (dup) return json(req, { ok: true, skipped: 'server' }); } catch {} }
       if (k !== 'test' && await alDevDup(env, a.id, k, data.text)) return json(req, { ok: true, skipped: 'dup' });
       if (k !== 'test') await alSave(env, a.id, k, data.text, data.kb);
       if (k !== 'test') data.kb = muteKb(data.kb, sym, k);

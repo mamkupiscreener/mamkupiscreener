@@ -31,7 +31,7 @@ async function aoTick(){if(AO.busy||!mkLead||(window.bnBg&&bnBg()))return;if(!AO
   for(const x of B){const r=aoEval0(K,at(x),x.dir);if(!r)continue;const R=[x.t,x.k,x.s,x.dir,...r];AO.K.set(aoK(x.t,x.k,x.s),R);AO.R.push(R);c++}
   if(!c)throw 0;const left=L.filter(x=>!B.includes(x));if(left.length)AO.Q.set(y,left);else AO.Q.delete(y);aoSave()}catch(e){AO.bad[y]=Date.now();AO.Q.delete(y);if(e)erq(e)}finally{AO.busy=false}}
 const aoEval0=(K,i,d)=>K[i]&&K[i+59]?aoEval(K,i,d):null;
-async function aoSrv(){if(!WORKER_URL||!mkLead)return;try{const r=await(await fetch(WORKER_URL+'/sig',{cache:'no-store'})).json();if(r&&Array.isArray(r.items))AO.srv=r.items.map(x=>({t:+x.t,k:'s'+x.k,s:String(x.s),dir:x.d>0?1:-1})).filter(x=>ALSV[x.k]&&x.t>0)}catch(e){erq(e)}}
+async function aoSrv(){if(!WORKER_URL||!mkLead)return;try{const r=await(await fetch(WORKER_URL+'/sig',{cache:'no-store'})).json();if(r&&Array.isArray(r.items))AO.srv=r.items.map(x=>({t:+x.t,k:'s'+x.k,s:symAny(String(x.s))||String(x.s),dir:x.d>0?1:-1})).filter(x=>ALSV[x.k]&&x.t>0)}catch(e){erq(e)}}
 aoStat();setInterval(aoTick,3000);setTimeout(aoSrv,12000);setInterval(aoSrv,6e5);
 // отличается ли доля угаданных от монетки сильнее, чем бывает случайно
 function aoSure(c){if(!c||c.n<30)return 0;const z=(c.w/c.n-.5)*2*Math.sqrt(c.n);return z>=2.5?1:z<=-2.5?-1:0}

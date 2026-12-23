@@ -9,6 +9,8 @@ function kx(s){const n=String(s).replace(/USDT$/,''),x=n.match(/^(1000000|10000|
 // под какими именами монета может быть на другой бирже, от самого похожего; первое — как на Binance
 function kxN(s){const n=String(s).replace(/USDT$/,''),k=kx(s);return k.m===1?[n]:[...new Set([n,k.b,'1000'+k.b,'10000'+k.b,'1000000'+k.b,'1M'+k.b,'M'+k.b,k.b+'1000'])]}
 // монета без приставки → имя на Binance: MOG → 1000000MOGUSDT
+// имя монеты с другой биржи → наша: PEPE с OKX и Gate — это 1000PEPE. Сервер 24/7 часто работает по их ценам, и его ссылка «#PEPEUSDT» раньше отвечала «такой монеты нет»
+function symAny(s){if(D[s])return s;const b=kx(s).b;return Object.keys(D).find(x=>kx(x).b===b)||''}
 let KXI=null,KXT=0;function kxS(b){if(D[b+'USDT'])return b+'USDT';if(!KXI||Date.now()-KXT>6e4){KXT=Date.now();KXI={};for(const s in D){const k=kx(s);if(k.m>1)KXI[k.b]=s}}return KXI[b]||null}
 // у 1000PEPE и подобных на OKX, Gate, MEXC и на споте торгуется сама монета: цена там в 1000 раз меньше, чем на графике
 // На Bybit SATS, наоборот, в 10 раз крупнее (10000SATS). 0 — цена не сходится и с множителем: на этой бирже под тем же именем другая монета
