@@ -70,7 +70,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closes
 // Те биржи, где название монеты совпадает и объём приходит сразу в монетах: Binance, Bybit, Bitget — фьючерсы и спот
 const OW={s:'',w:[],want:'',at:0};
 function owStop(){for(const w of OW.w){w.onclose=null;clearInterval(w._pi);try{w.close()}catch(e){erq(e)}}OW.w=[];OW.s=''}
-function owOpen(s,url,on,onopen){let w;try{w=new WebSocket(url)}catch(e){erq(e);return}OW.w.push(w);w.onmessage=e=>{try{if(e.data!=='pong')on(JSON.parse(e.data))}catch(_){erq(_)}};w.onopen=()=>{if(onopen)onopen(w)};
+function owOpen(s,url,on,onopen){let w;try{w=wsBg(url)}catch(e){erq(e);return}OW.w.push(w);w.onmessage=e=>{try{if(e.data!=='pong')on(JSON.parse(e.data))}catch(_){erq(_)}};w.onopen=()=>{if(onopen)onopen(w)};
  w.onclose=()=>{clearInterval(w._pi);OW.w=OW.w.filter(x=>x!==w);setTimeout(()=>{if(OW.s===s)owOpen(s,url,on,onopen)},15000)}}
 function owStart(s){owStop();OW.s=s;const l=s.toLowerCase(),b2=rbB2(s)+'USDT',E=k=>cfg.rbEx.includes(k),F=cfg.rbMkt.includes('fut'),S=cfg.rbMkt.includes('spot'),bin=ex=>m=>{const x=m.data;if(x&&x.e==='aggTrade')rbTrade(ex,s,x.m?'SELL':'BUY',+x.p,+x.q,x.T)};
  if(E('bin')&&F)owOpen(s,W+'/stream?streams='+l+'@aggTrade',bin('bin'));

@@ -44,7 +44,8 @@ const erqTx=()=>[...(erq.m||new Map())].sort((a,b)=>b[1].t-a[1].t).map(([k,o])=>
    а при обрыве сети каждый поток переподключался каждые 1,5–5 с — десятки подключений в минуту на один поток.
    Теперь: сокет, проживший меньше 30 с, ждёт вдвое дольше (до минуты); если подключений к Binance за 5 минут уже много — пауза больше. */
 const WSA=[],WSB={};
-(()=>{const W0=window.WebSocket;if(!W0||W0.__mk)return;class WSX extends W0{constructor(u,p){super(u,p);this._t0=Date.now();if(/binance\.com/.test(String(u)))WSA.push(this._t0)}}WSX.__mk=1;window.WebSocket=WSX})();
+let wsNat=null;
+(()=>{const W0=window.WebSocket;if(!W0||W0.__mk)return;const nat=/\[native code\]/.test(Function.prototype.toString.call(W0));class WSX extends W0{constructor(u,p){super(u,p);this._t0=Date.now();if(/binance\.com/.test(String(u)))WSA.push(this._t0)}}WSX.__mk=1;window.WebSocket=WSX;if(nat)wsNat=WSX})();
 function wsN(){const now=Date.now();while(WSA.length&&now-WSA[0]>3e5)WSA.shift();return WSA.length}
 function wsBack(k,base,e){const now=Date.now(),w=e&&e.target,st=WSB[k]||(WSB[k]={n:0,u:0}),life=w&&w._t0?now-w._t0:0;st.n=life&&life<3e4?Math.min(st.n+1,6):0;let d=base*Math.pow(2,st.n);const n=wsN();if(n>220)d=Math.max(d,3e4);else if(n>150)d=Math.max(d,1e4);d=Math.min(d,6e4)+Math.random()*400;st.u=now+d;return d}
 function wsOk(k){const st=WSB[k];return !st||Date.now()>=st.u-60}
@@ -84,6 +85,21 @@ if(PERF.on){(()=>{const add=(k,ms,b)=>{const e=PERF.m[k]||(PERF.m[k]={ms:0,n:0,b
  W2.prototype=WS.prototype;Object.assign(W2,{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3});window.WebSocket=W2;
  try{new PerformanceObserver(l=>l.getEntries().forEach(e=>{PERF.lt.n++;PERF.lt.ms+=e.duration})).observe({type:'longtask',buffered:true})}catch(e){erq(e)}
  const fr=()=>{PERF.fr++;raf(fr)};raf(fr)})()}
+// ===== БОЛЬШИЕ ПОТОКИ — В ФОНЕ (роботы, лента монеты, прострелы, живые цены арбитража). Роботы слушают до девяти бирж: от 2000 сообщений в секунду, и на каждое браузер отдельно будил страницу — на слабом компьютере это заметная часть всей нагрузки.
+// Соединения держит фоновый поток и отдаёт накопленное пачкой раз в 40 мс: порядок и содержимое те же. Снаружи — тот же WebSocket: send, close, readyState, onopen, onmessage, onclose.
+// Фоновый поток не запустился или упал — все соединения закрываются, и переподключение идёт уже обычным способом
+const WSF={w:null,m:new Map(),id:0,ok:null,got:0,
+ src:"const S=new Map();let Q=[],t=0;const put=x=>{Q.push(x);if(!t)t=setTimeout(()=>{t=0;const q=Q;Q=[];postMessage(q)},40)};postMessage([]);onmessage=e=>{const [i,k,a]=e.data;if(k==='o'){let w;try{w=new WebSocket(a)}catch(_){put([i,'c',1006,'']);return}w.binaryType='arraybuffer';S.set(i,w);w.onopen=()=>put([i,'o']);w.onmessage=m=>put([i,'m',m.data]);w.onclose=c=>{S.delete(i);put([i,'c',c.code,c.reason])};return}const w=S.get(i);if(!w)return;if(k==='s'){if(w.readyState===1)w.send(a)}else w.close()}",
+ fail(){if(!WSF.ok)return;WSF.ok=false;try{WSF.w.terminate()}catch(e){}WSF.w=null;const L=[...WSF.m.values()];WSF.m.clear();for(const p of L)p._end(1006,'')},
+ // WebSocket подменён (замер нагрузки, проверки) — идём через него, фоновый поток подмену не видит
+ on(){if(!window.__wsf&&(!wsNat||window.WebSocket!==wsNat)||PERF.on)return false;if(WSF.ok!=null)return WSF.ok;WSF.ok=false;
+  try{const w=WSF.w=new Worker(URL.createObjectURL(new Blob([WSF.src],{type:'text/javascript'})));WSF.ok=true;w.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();WSF.fail()};w.onmessage=WSF.recv;setTimeout(()=>{if(!WSF.got)WSF.fail()},6000)}catch(e){WSF.ok=false}return WSF.ok},
+ recv(e){WSF.got=1;for(const x of e.data){const p=WSF.m.get(x[0]);if(!p)continue;try{if(x[1]==='m'){if(p.readyState===1&&p.onmessage)p.onmessage({type:'message',data:x[2],target:p})}else if(x[1]==='o'){if(p.readyState===0){p.readyState=1;if(p.onopen)p.onopen({type:'open',target:p})}}else{WSF.m.delete(x[0]);p._end(x[2],x[3])}}catch(er){erq(er)}}}};
+class WSP{constructor(u){this.url=String(u);this.readyState=0;this._t0=Date.now();this.onopen=this.onmessage=this.onclose=this.onerror=null;this._i=++WSF.id;WSF.m.set(this._i,this);if(/binance\.com/.test(this.url))WSA.push(this._t0);WSF.w.postMessage([this._i,'o',this.url])}
+ send(d){if(this.readyState===0)throw new DOMException('соединение ещё не открыто','InvalidStateError');if(this.readyState===1&&WSF.w)WSF.w.postMessage([this._i,'s',d])}
+ close(){if(this.readyState>1)return;this.readyState=2;if(WSF.w)WSF.w.postMessage([this._i,'x'])}
+ _end(code,reason){this.readyState=3;if(this.onclose)this.onclose({type:'close',code,reason,target:this,wasClean:code===1000})}}
+const wsBg=u=>WSF.on()?new WSP(u):new WebSocket(u);
 function perfReset(){PERF.m={};PERF.t0=performance.now();PERF.lt={n:0,ms:0};PERF.fr=0}
 function perfText(){const s=(performance.now()-PERF.t0)/1000,E=Object.entries(PERF.m).sort((a,b)=>b[1].ms-a[1].ms),tot=E.reduce((a,x)=>a+x[1].ms,0);
  return {s,tot,E,fps:PERF.fr/s,txt:`Замер ${Math.round(s)}с · занято ${(tot/s/10).toFixed(1)}% процессора · кадров ${(PERF.fr/s).toFixed(0)}/с · подвисаний ${PERF.lt.n} (${Math.round(PERF.lt.ms)}мс)\n`+E.slice(0,25).map(([k,e])=>`${(e.ms/s/10).toFixed(2)}% · ${(e.n/s).toFixed(1)}/с · макс ${Math.round(e.mx)}мс${e.b?` · ${(e.b/s/1024).toFixed(0)}КБ/с`:''} · ${k}`).join('\n')}}

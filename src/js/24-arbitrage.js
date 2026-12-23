@@ -71,7 +71,7 @@ async function abPoll(){if(abBusy)return;abBusy=1;const ex=(cfg.abEx||Object.key
 const ABWS={};let abRT=0;
 function abQ(k,raw,b,a){const D0=ABD[k];if(!D0)return;const e=D0.m.get(abKey(k,raw));if(!e||!(b>0)||!(a>0))return;const mu=e.mu||1;e.b=abMu(b,mu);e.a=abMu(a,mu);e.lt=Date.now();if(!abRT)abRT=setTimeout(()=>{abRT=0;abCalc();if(cfg.abView)abRender()},700)}
 function abWsOpen(k,url,subs,onmsg,onopen,ping){const old=ABWS[k];if(old&&old.key===subs.join())return;if(!old&&subs.length&&!wsOk('ab'+k))return;if(old){old.w.onclose=null;clearInterval(old.pi);try{old.w.close()}catch(e){erq(e)}delete ABWS[k]}if(!subs.length)return;
- const w=new WebSocket(url);w.binaryType='arraybuffer';const o=ABWS[k]={w,key:subs.join(),pi:0};w.onopen=()=>{try{onopen&&onopen(w)}catch(e){erq(e)}if(ping)o.pi=setInterval(()=>{try{w.send(ping)}catch(e){erq(e)}},20000)};
+ const w=wsBg(url);w.binaryType='arraybuffer';const o=ABWS[k]={w,key:subs.join(),pi:0};w.onopen=()=>{try{onopen&&onopen(w)}catch(e){erq(e)}if(ping)o.pi=setInterval(()=>{try{w.send(ping)}catch(e){erq(e)}},20000)};
  w.onmessage=async e=>{try{let d=e.data;if(typeof d!=='string')d=await gunz(d);if(d==='Ping'){w.send('Pong');return}if(d==='pong')return;onmsg(JSON.parse(d))}catch(_){erq(_)}};w.onclose=e=>{clearInterval(o.pi);if(ABWS[k]===o){delete ABWS[k];setTimeout(abLiveSync,wsBack('ab'+k,3000,e))}}}
 function abLiveSync(){const on=cfg.abView&&cfg.abLive!==false,G={};if(on)abList().slice(0,25).forEach(o=>[o.bu,o.se].forEach(l=>{if(l&&l.x&&l.x.raw){(G[l.k]=G[l.k]||new Set()).add(l.x.raw)}}));
  Object.keys(ABX).forEach(k=>{const S=[...(G[k]||[])].sort().slice(0,40);try{abLiveEx(k,S)}catch(e){erq(e)}})}

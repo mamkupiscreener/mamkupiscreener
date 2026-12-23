@@ -462,6 +462,7 @@ CASES = [
         F.forEach(f=>window[f]=o[f]);window.rbList=sv.rl;cfg.rbOn=sv.on;cfg.rbEx=sv.ex;cfg.rbMkt=sv.mk;cfg.psOn=sv.ps;cfg.psEx=sv.pex;rbStop();psKey='';try{psStart()}catch(e){}
         return (ph==='psFeed:bin,rbBin'&&/rbByb/.test(pc)&&/rbOkx/.test(pc)&&/psFeed:byb/.test(pc)&&/rbSpot/.test(pc)&&off>=3)||JSON.stringify({ph,pc,off})})()"""),
     ('Нет комментариев //, которые отрезают код до конца строки', lambda pg: cut_comments()),
+    ('Потоки роботов идут через фоновый поток: порядок, закрытие, отказ', lambda pg: bg_socket(pg)),
     ('«Поток» не висит поверх сетки и мульти-ТФ', """(()=>{const W=$('flw'),h0=W.hidden;W.hidden=false;const vis=()=>W.getClientRects().length>0;setView('grid');const g=vis();setView('mtf');const m=vis();setView('chart');const c=vis();W.hidden=h0;return (!g&&!m&&c)||JSON.stringify({grid:g,mtf:m,chart:c})})()"""),
     ('Плотность там, где её уже снимали, — предупреждение о спуфере', """(async()=>{anTgD=0;delete ANRM.ETHUSDT;const d=D.ETHUSDT,now=Date.now(),sent=[],tg0=window.tgSend;window.tgSend=(h)=>{sent.push(String(h));return Promise.resolve()};for(const k in ANSP)delete ANSP[k];
         const a={key:'sp1',s:'ETHUSDT',side:-1,p:d.p*1.003,u0:2e6,usd:2e6,k:30,t0:now-3e5,seen:now,st:'stand',al:{},dist:.3,pv:2,eat:0};anGone(a,d);
@@ -1000,6 +1001,55 @@ CASES = [
     ('Арбитраж в фоновой вкладке: с оповещением опрашиваем, без него — нет', """(()=>{const o=abPoll,a=cfg.abAlP,l=abBgT;let n=0;window.abPoll=()=>{n++};Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});try{cfg.abAlP=2;abBgT=0;abTick();abTick();const x=n;cfg.abAlP=0;abBgT=0;abTick();return (x===1&&n===1)||JSON.stringify([x,n])}finally{window.abPoll=o;cfg.abAlP=a;abBgT=l;delete document.hidden}})()"""),
     ('Настройки → Telegram открываются', """(()=>{try{sec='tg';cfgUI();return /Журнал доставки/.test(document.body.textContent)||'нет журнала'}catch(e){return e.message}})()"""),
 ]
+
+
+async def bg_socket(pg):
+    """Роботы слушают биржи через фоновый поток: настоящий сервер на этом компьютере, порядок и число сообщений, отправка, закрытие, отказ фонового потока."""
+    import base64, hashlib, struct
+    got = []; live = []
+
+    async def srv(rd, wr):
+        try:
+            h = (await rd.readuntil(b'\r\n\r\n')).decode(); key = [x.split(':', 1)[1].strip() for x in h.split('\r\n') if x.lower().startswith('sec-websocket-key')][0]
+            wr.write(('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + base64.b64encode(hashlib.sha1((key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').encode()).digest()).decode() + '\r\n\r\n').encode())
+            live.append(wr); mine = []
+
+            def tx(s, op=1):
+                s = s if isinstance(s, bytes) else s.encode(); wr.write(bytes([0x80 | op]) + (bytes([len(s)]) if len(s) < 126 else bytes([126]) + struct.pack('>H', len(s))) + s)
+            while True:
+                a, b = await rd.readexactly(2); n = b & 127
+                if n == 126: n = struct.unpack('>H', await rd.readexactly(2))[0]
+                m = await rd.readexactly(4); d = bytes(x ^ m[i % 4] for i, x in enumerate(await rd.readexactly(n)))
+                if a & 15 == 8:
+                    if 'bye' not in mine: tx(d, 8); await wr.drain()
+                    break
+                d = d.decode(); got.append(d); mine.append(d)
+                if d == 'go':
+                    for i in range(500): tx(json.dumps({'i': i, 'x': 'я' * (i % 90)}))
+                elif d == 'bye': tx(struct.pack('>H', 4001) + 'хватит'.encode(), 8)
+                await wr.drain()
+        except Exception: pass
+        finally:
+            try: wr.close()
+            except Exception: pass
+    s = await asyncio.start_server(srv, '127.0.0.1', 0); port = s.sockets[0].getsockname()[1]
+    z = await asyncio.start_server(srv, '127.0.0.1', 0); dead = z.sockets[0].getsockname()[1]; z.close(); await z.wait_closed()   # порт, на котором точно никто не отвечает
+    try:
+        r = await pg.evaluate("""async ([port,dead])=>{const e=[],U='ws://localhost:'+port+'/',wait=async f=>{for(let i=0;i<120&&!f();i++)await new Promise(r=>setTimeout(r,25));return f()},o0=rbWs.tst,W0=window.WebSocket;let n=0;window.WebSocket=wsNat;
+          try{if(!WSF.on())return 'фоновый поток не включился';const M=[];let cl=null;const w=rbOpen('tst',U,d=>M.push(JSON.parse(d).i),w=>{n++;w.send('go')});if(!(w instanceof WSP))e.push('соединение не в фоне');if(w.readyState!==0)e.push('сразу '+w.readyState);let th=0;try{w.send('x')}catch(_){th=1}if(!th)e.push('отправка до открытия не ругается');
+            await wait(()=>M.length>=500);if(M.length!==500||M.some((x,i)=>x!==i))e.push('пришло '+M.length+', порядок '+M.slice(0,5));if(w.readyState!==1||!w._op||!w._got||rbWs.tst!==w)e.push('после открытия: '+[w.readyState,!!w._op,!!w._got]);
+            w.onclose=x=>{cl=x};w.send('bye');await wait(()=>cl);if(!cl||cl.code!==4001||cl.reason!=='хватит'||cl.target!==w||w.readyState!==3)e.push('закрытие: '+JSON.stringify(cl&&[cl.code,cl.reason,w.readyState]));if(WSF.m.has(w._i))e.push('закрытое соединение осталось в списке');
+            delete rbWs.tst;let late=0;const v=rbOpen('tst',U,()=>late++,w=>w.send('go'));await wait(()=>v.readyState===1);v.onclose=null;v.close();delete rbWs.tst;const l0=late;await new Promise(r=>setTimeout(r,200));if(late!==l0||v.readyState<2)e.push('после закрытия пришло ещё '+(late-l0));
+            let bad=null;const q=wsBg('ws://localhost:'+dead+'/');q.onclose=x=>{bad=x};await wait(()=>bad);if(!bad||bad.code!==1006)e.push('нет сервера: '+(bad&&bad.code));
+            let f=null;const z=wsBg(U);z.onclose=x=>{f=x};await wait(()=>z.readyState===1);WSF.fail();if(!f||f.code!==1006||z.readyState!==3)e.push('отказ фонового потока не закрыл соединения');const y=wsBg(U);if(y instanceof WSP)e.push('после отказа всё ещё фон');let op=0;y.onopen=()=>op=1;await wait(()=>op);if(!op)e.push('обычное соединение после отказа не открылось');y.close()}
+          finally{WSF.ok=null;WSF.got=0;window.WebSocket=W0;if(o0)rbWs.tst=o0;else delete rbWs.tst}return e.length?e.join(' || '):true}""", [port, dead])
+        if r is True and got.count('go') != 2: return 'сервер получил: ' + str(got)
+        return r
+    finally:
+        for w in live:
+            try: w.close()
+            except Exception: pass
+        s.close()
 
 
 async def main():
