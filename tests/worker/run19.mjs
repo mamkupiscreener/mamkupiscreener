@@ -6,6 +6,8 @@ const px = async (u, o = O, x = {}) => (await mod.default.fetch(new Request('htt
 eq('со скринера', await px('https://api.bybit.com/v5'), 200);
 eq('без Origin', await px('https://api.bybit.com/v5', ''), 403);
 eq('чужой сайт', await px('https://api.bybit.com/v5', 'https://evil.com'), 403);
+eq('прежний адрес больше не свой', await px('https://api.bybit.com/v5', 'https://imam222322.github.io'), 403);
+eq('ответ открыт только нынешнему адресу', (await mod.default.fetch(new Request('https://w/lst', { headers: { Origin: 'https://imam222322.github.io' } }), env)).headers.get('Access-Control-Allow-Origin'), O);
 eq('чужой хост', await px('https://evil.com/'), 403);
 eq('POST к Hyperliquid', await px('https://api.hyperliquid.xyz/info', O, { method: 'POST', body: '{}' }), 200);
 eq('POST на торговый адрес Hyperliquid нельзя', await px('https://api.hyperliquid.xyz/exchange', O, { method: 'POST', body: '{}' }), 405);

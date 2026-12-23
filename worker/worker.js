@@ -2,13 +2,13 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 84;
+const VERSION = 85;
 // проценты со знаком: настоящий минус, а не дефис, и без «-0.0%»
 const pcS = (v, k) => { const a = Math.abs(v).toFixed(k); return (+a === 0 ? '' : v > 0 ? '+' : '−') + a + '%'; };
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
 let SUB = 0;
 { const f0 = globalThis.fetch; globalThis.fetch = function (...a) { SUB++; return f0.apply(globalThis, a); }; }
-const ORIGINS = ['https://mamkupiscreener.github.io', 'https://imam222322.github.io'];
+const ORIGINS = ['https://mamkupiscreener.github.io'];
 const SITE = 'https://mamkupiscreener.github.io/mamkupiscreener/';
 const MAX_AGE = 180 * 24 * 3600;
 
