@@ -17,6 +17,7 @@ jobs:
       - run: node --check worker/worker.js
       - run: node tests/worker/check.mjs
       - run: node tests/whales.mjs
+      - run: node tests/leverage.mjs
   site:
     runs-on: ubuntu-latest
     timeout-minutes: 25

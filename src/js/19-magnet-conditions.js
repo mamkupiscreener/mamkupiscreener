@@ -6,7 +6,7 @@ const mgOn=()=>cfg.mgAl!==false;   // на 12 монетах 20–21.12 вышл
 function mgCoins(){const S=new Set(),now=Date.now();if(sel)S.add(sel);(fav||[]).slice(0,10).forEach(s=>S.add(s));for(const a of ARC){if(now-a.t>30*6e4)break;if(a.k!=='mg')S.add(a.s)}return [...S].filter(s=>D[s]&&D[s].p).slice(0,20)}
 async function mgnLoad(){if(!mgOn()||!mkLead||(window.bnBan&&bnBan())||(window.bnBusy&&bnBusy()))return;const now=Date.now(),s=mgCoins().find(x=>!MGC[x]||now-MGC[x].t>3e5);if(!s)return;MGC[s]=Object.assign(MGC[s]||{},{t:now});
  try{const [oi,k]=await Promise.all([j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`),j(`${F}/fapi/v1/klines?symbol=${s}&interval=5m&limit=600`)]);if(!Array.isArray(k)||!k.length)return;
-  const r=lqmCalc(oi,k),day=Math.floor(now/864e5)*864e5,T=k.filter(x=>+x[0]>=day),Y=k.filter(x=>+x[0]>=day-864e5&&+x[0]<day),hi=A=>A.length?Math.max(...A.map(x=>+x[2])):null,lo=A=>A.length?Math.min(...A.map(x=>+x[3])):null;
+  await lqLoad();const r=lqmCalc(oi,k,null,lqLev(s)),day=Math.floor(now/864e5)*864e5,T=k.filter(x=>+x[0]>=day),Y=k.filter(x=>+x[0]>=day-864e5&&+x[0]<day),hi=A=>A.length?Math.max(...A.map(x=>+x[2])):null,lo=A=>A.length?Math.min(...A.map(x=>+x[3])):null;
   Object.assign(MGC[s],{L:r.L,S:r.S,st:r.st,hod:hi(T),lod:lo(T),pdh:Y.length>=200?hi(Y):null,pdl:Y.length>=200?lo(Y):null})}catch(e){erq(e)}}
 function mgLevels(s){const d=D[s],c=MGC[s],p=d&&d.p,out=[];if(!p)return out;
  for(const x of d.dens||[])if(x.usd>=Math.max(1.5e5,(d.vol||0)*4e-4))out.push({p:x.p,k:'den',w:x.usd,t:`плотность ${x.side>0?'покупки':'продажи'} $${fm(x.usd)}`});
