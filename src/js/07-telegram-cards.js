@@ -127,13 +127,16 @@ function lqRender(){const a=(cfg.lqSel?lqs.filter(e=>e.s===sel):lqs).slice(0,14)
  $('lq').innerHTML='<div class="lh">Ликвидации от $'+fm(cfg.lqMin)+'<button class="px" data-pclose="lq" title="Скрыть панель">✕</button></div>'+(a.map(e=>`<div class="lr" data-s="${e.s}" style="color:${e.side==='SELL'?cfg.col.r:cfg.col.g}"><span>${f(e.t)}</span><b>${e.s.replace('USDT','')}</b><span>${e.side==='SELL'?'лонг':'шорт'}</span><span>$${fm(e.usd)}</span></div>`).join('')||'<div class="lh">Пока пусто…</div>')}
 function bk(ms){const s=TSEC[tf],t=ms/1000-off();return firstT?firstT+Math.floor((t-firstT)/s)*s:Math.floor(t/s)*s}
 let rbFocus=null;
+// подписи сумм на соседних свечах налезали друг на друга: в пределах ширины подписи остаётся самая крупная, у остальных — только метка (сумма видна при наведении)
+function mkThin(L){let bs=6;try{bs=chart.timeScale().options().barSpacing||6}catch(e){erq(e)}const w=Math.min(40,Math.max(1,Math.ceil(38/bs)-1)),ts=TSEC[tf]||60,K={};
+ L.slice().sort((a,b)=>b.usd-a.usd||b.t-a.t).forEach(x=>{const i=Math.round(x.t/ts),S=K[x.side]||(K[x.side]=new Set());for(let q=-w;q<=w;q++)if(S.has(i+q))return;S.add(i);x.tx='$'+fm(x.usd)});return L}
 function marks(){if(!cs)return;const out=[];
  if(cfg.lqOn&&cfg.lqMk){const m=new Map();(LQ[sel]||[]).forEach(e=>{const t=bk(e.t),k=t+e.side,v=m.get(k);m.set(k,{t,side:e.side,usd:(v?v.usd:0)+e.usd})});
-  m.forEach(x=>out.push({time:x.t,position:x.side==='SELL'?'belowBar':'aboveBar',color:x.side==='SELL'?cfg.col.cdn:cfg.col.cu,shape:'circle',text:'$'+fm(x.usd)}))}
+  mkThin([...m.values()]).forEach(x=>out.push({time:x.t,position:x.side==='SELL'?'belowBar':'aboveBar',color:x.side==='SELL'?cfg.col.cdn:cfg.col.cu,shape:'circle',text:x.tx||''}))}
  if(cfg.trOn&&MT[sel]){const m=new Map();MT[sel].forEach(T=>T.fills.forEach(f=>{const t=bk(f.time),k=t+f.side,v=m.get(k);m.set(k,{t,side:f.side,q:(v?v.q:0)+ +f.qty})}));
   m.forEach(x=>out.push({time:x.t,position:x.side==='BUY'?'belowBar':'aboveBar',color:x.side==='BUY'?cfg.col.g:cfg.col.r,shape:x.side==='BUY'?'arrowUp':'arrowDown',text:x.side==='BUY'?'B':'S'}))}
  if(cfg.btOn&&cfg.btMk&&BT[sel]){const m=new Map(),mn=btMinFor(sel);BT[sel].forEach(e=>{const t=bk(e.t),k=t+e.side,v=m.get(k);m.set(k,{t,side:e.side,usd:(v?v.usd:0)+e.usd})});
-  m.forEach(x=>out.push({time:x.t,position:x.side==='BUY'?'belowBar':'aboveBar',color:(x.side==='BUY'?cfg.col.cu:cfg.col.cdn),shape:'square',size:x.usd>=mn*5?2:1,text:'$'+fm(x.usd)}))}
+  mkThin([...m.values()]).forEach(x=>out.push({time:x.t,position:x.side==='BUY'?'belowBar':'aboveBar',color:(x.side==='BUY'?cfg.col.cu:cfg.col.cdn),shape:'square',size:x.usd>=mn*5?2:1,text:x.tx||''}))}
  if(typeof RB!=='undefined'&&rbFocus){const F=RB.get(rbFocus);if(F&&F.s===sel){const B=F.side==='BUY',m=new Map();(F.tr&&F.tr.length?F.tr:[{t:F.last,u:F.usd}]).forEach(e=>{const t=bk(e.t),v=m.get(t)||{n:0,u:0};v.n++;v.u+=e.u||F.usd;m.set(t,v)});
   m.forEach((v,t)=>out.push({time:t,position:B?'belowBar':'aboveBar',color:B?cfg.col.g:cfg.col.r,shape:B?'arrowUp':'arrowDown',size:1.3,text:(v.n>1?v.n+'× ':'')+'$'+fm(v.u)}))}}
  if(typeof prMarks==='function'&&!(rbFocus&&RB.get(rbFocus)&&RB.get(rbFocus).s===sel))prMarks(out,bk);

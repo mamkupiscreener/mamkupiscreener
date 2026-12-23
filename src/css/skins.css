@@ -247,7 +247,7 @@ body.sk-feed #ruv h2{font-family:Unbounded,var(--ff)}
 #sgst .sl b{color:var(--t);font-weight:600;display:inline;font-size:inherit}
 #sgst .sl.wr{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 #sgst{container-type:inline-size}
-@media (max-width:1500px){#sgst{grid-template-columns:1.25fr .9fr 1.5fr 1.05fr .95fr}}
+@media (max-width:1500px){#sgst{grid-template-columns:1.4fr .9fr 1.4fr 1fr .9fr}}
 @container (max-width:800px){#sgst>div{padding:8px 9px}#sgst .sl{font-size:11.5px;letter-spacing:-.01em}#sgst small{font-size:11px}}
 #sgst .fb{display:flex;height:6px;border-radius:9px;overflow:hidden;margin:6px 0 4px;background:color-mix(in srgb,var(--t) 7%,transparent)}
 #sgst[data-n="1"]{grid-template-columns:1fr}

@@ -3,7 +3,7 @@
 // и превью выбранной монеты справа: мини-график, сводка и то, насколько вообще работают алерты.
 const SG={sel:null,k:{},kl:{},oi:{},h1:'',h2:'',h3:'',at:0};
 function sgShow(v){cfg.sgView=v;const P=$('sgv');if(P)P.hidden=!v;if(v){SG.h1=SG.h2=SG.h3='';const M=$('sgm');if(M)M._sk=0;sgRender()}vSync()}
-const sgPc=v=>v==null||!isFinite(v)?'–':(v>=0?'+':'−')+Math.abs(v).toFixed(Math.abs(v)<10?1:0)+'%';
+const sgPc=v=>v==null||!isFinite(v)?'–':pcS(v,Math.abs(v)<10?1:0);
 function sgSpark(s,w,h){const d=D[s],H=d&&d.h;if(!H||H.length<3)return '';const st=Math.max(1,Math.floor(H.length/48)),P=[];for(let i=0;i<H.length;i+=st)P.push(H[i][1]);if(P[P.length-1]!==H[H.length-1][1])P.push(H[H.length-1][1]);
  let mn=Math.min(...P),mx=Math.max(...P);if(!(mx>mn)){mx=mn*1.0001+1e-12;mn=mn*.9999}const n=P.length,pts=P.map((v,i)=>(i/(n-1)*w).toFixed(1)+','+(h-2-(v-mn)/(mx-mn)*(h-4)).toFixed(1)).join(' ');
  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${P[n-1]>=P[0]?'var(--g)':'var(--r)'}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`}
@@ -72,7 +72,7 @@ function sgPrev(){const s=SG.sel,d=D[s],A=$('sgph'),B=$('sgpb');if(!A||!B||!d)re
  if(a!==SG.h2){SG.h2=a;A.innerHTML=a}
  const oi=SG.oi[s],ls=(crowdLS(s),WVC[s]&&WVC[s].v),pc2=v=>v==null?'–':`<span class="${v>=0?'up':'dn'}">${v>=0?'+':'−'}${Math.abs(v).toFixed(1)}%</span>`;
  if(!oi||Date.now()-oi.t>12e4){SG.oi[s]={t:Date.now(),v:oi?oi.v:null};if(!(window.bnBan&&bnBan()))j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=13`).then(R=>{if(Array.isArray(R)&&R.length>1){const a0=+R[0].sumOpenInterest,a1=+R[R.length-1].sumOpenInterest;SG.oi[s]={t:Date.now(),v:a0>0?(a1/a0-1)*100:null};SG.h3=''}}).catch(()=>{})}
- const T=[['Объём 24ч','$'+fm(d.vol||0)],['NATR 5м',d.natr!=null?(+d.natr).toFixed(2)+'%':'–'],['Фандинг',d.fr!=null?(d.fr*100).toFixed(3)+'%':'–'],['ОИ за 1ч',pc2(SG.oi[s]&&SG.oi[s].v)],['Сделок 24ч',fm(d.n||0)],['Лонги',ls!=null?Math.round(ls*100)+'%':'–']];
+ const T=[['Объём 24ч','$'+fm(d.vol||0)],['NATR 5м',d.natr!=null?(+d.natr).toFixed(2)+'%':'–'],['Фандинг',d.fr!=null?pcS(d.fr*100,3):'–'],['ОИ за 1ч',pc2(SG.oi[s]&&SG.oi[s].v)],['Сделок 24ч',fm(d.n||0)],['Лонги',ls!=null?Math.round(ls*100)+'%':'–']];
  const st=[['imp','Импульс'],['rb','Робот'],['pd','Памп']].map(([k,n])=>{const x=ALS.st[k]&&ALS.st[k][15],p=x&&x.n>=5?Math.round(x.w/x.n*100):null,v=aoSure(x),cl=p==null||x.n<30?'var(--m)':v>0?'var(--g)':v<0?'var(--r)':'var(--t)';   // цвет — только когда это вряд ли случайность, как в таблице под графиком: 4 из 5 — ещё не «работает»
   return `<div class="sgar" title="${x&&x.n?x.n+' случаев'+(alWeak(k)?' · автоотсев: без звука и Telegram':''):'данных пока нет'}"><span>${n}</span><i><u style="width:${p||0}%;background:${cl}"></u></i><b style="color:${cl}">${p==null?(x&&x.n?'мало данных':'–'):p+'%'}</b></div>`}).join('');
  const b=`<div class="sgtl">${T.map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div><div class="sgah"><b>Насколько работают алерты</b><span>цена ушла в сторону сигнала через 15 мин</span></div>${st}<div class="sgbt"><button type="button" data-sgo="${s}">📈 Открыть график</button><button type="button" data-sgtt="${s}">↗ В TigerTrade</button></div>`;
