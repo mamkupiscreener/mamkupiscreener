@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 82;
+const VERSION = 83;
 // проценты со знаком: настоящий минус, а не дефис, и без «-0.0%»
 const pcS = (v, k) => { const a = Math.abs(v).toFixed(k); return (+a === 0 ? '' : v > 0 ? '+' : '−') + a + '%'; };
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
@@ -813,10 +813,11 @@ const RSV = { Gate: 1, MEXC: 1 };
 async function srvTrades(ex, s, dir) {
   if (RSV[ex]) return null;
   let T = [];
-  if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${s}&limit=500`); T = ((j.result && j.result.list) || []).map((t) => ({ u: +t.price * +t.size, b: t.side === 'Buy' })); }
-  else if (ex === 'OKX') { const j = await jf(`https://www.okx.com/api/v5/market/trades?instId=${s.replace('USDT', '')}-USDT-SWAP&limit=500`); T = (j.data || []).map((t) => ({ u: +t.px * +t.sz, b: t.side === 'buy' })); }
-  else { const a = await jf(`https://fapi.binance.com/fapi/v1/aggTrades?symbol=${s}&limit=500`); T = (Array.isArray(a) ? a : []).map((t) => ({ u: +t.p * +t.q, b: !t.m })); }
-  T = T.filter((t) => t.u > 0); if (T.length < 30) return null;
+  if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${s}&limit=500`); T = ((j.result && j.result.list) || []).map((t) => ({ t: +t.time, u: +t.price * +t.size, b: t.side === 'Buy' })); }
+  else if (ex === 'OKX') { const j = await jf(`https://www.okx.com/api/v5/market/trades?instId=${s.replace('USDT', '')}-USDT-SWAP&limit=500`); T = (j.data || []).map((t) => ({ t: +t.ts, u: +t.px * +t.sz, b: t.side === 'buy' })); }
+  else { const a = await jf(`https://fapi.binance.com/fapi/v1/aggTrades?symbol=${s}&limit=500`); T = (Array.isArray(a) ? a : []).map((t) => ({ t: +t.T, u: +t.p * +t.q, b: !t.m })); }
+  // только последние 15 минут: у тихой монеты 500 сделок — это часы, и старые покупки выдавались за причину движения
+  const t15 = Date.now() - 9e5; T = T.filter((t) => t.u > 0 && t.t >= t15); if (T.length < 30) return null;
   const vb = T.filter((t) => t.b).reduce((a, t) => a + t.u, 0), vs = T.filter((t) => !t.b).reduce((a, t) => a + t.u, 0), buy = vb + vs > 0 ? vb / (vb + vs) * 100 : null;
   // кто давит в сторону сигнала: одинаковые заявки — алгоритм, несколько очень крупных — крупный игрок, иначе толпа
   const sd = T.filter((t) => (dir >= 0 ? t.b : !t.b)), vol = sd.reduce((a, t) => a + t.u, 0), w = dir >= 0 ? 'Покупает' : 'Продаёт', ww = dir >= 0 ? 'покупок' : 'продаж';
