@@ -19,7 +19,7 @@ document.addEventListener('keydown',e=>{
  clearTimeout(shT);if(cfg.hk.ruler==='Shift'&&cfg.rulM==='hold')rl=null;
  const escBound=e.key==='Escape'&&!e.shiftKey&&Object.values(cfg.hk).includes('Escape');
  if(e.key==='Escape'&&!(escBound&&$('cfg').hidden&&!tool&&!rl&&document.activeElement!==$('q'))){closeCfg();tool=null;pend=null;try{rulSet(false)}catch(_){erq(_)}syncBtns();$('chart').classList.remove('arm');$('q').blur();$('q').value='';q='';dirty=1;return}
- const a=document.activeElement,typing=a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&!/checkbox|color|range/.test(a.type)));
+ const a=document.activeElement,typing=a&&(a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable||(a.tagName==='INPUT'&&!/checkbox|color|range/.test(a.type)));
  if(typing||!$('cfg').hidden||e.ctrlKey||e.metaKey||e.altKey)return;const c=kc(e);
  if(c===cfg.hk.next){e.preventDefault();step(1)}else if(c===cfg.hk.prev){e.preventDefault();step(-1)}
  else if(c===cfg.hk.cfg){e.preventDefault();openCfg()}

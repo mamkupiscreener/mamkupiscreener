@@ -2,7 +2,7 @@
    Цена линии в момент времени — по прямой между точками; при пробое ценой — алерт (всплывашка, звук, Telegram) */
 /* ===== автонаклонки: как автоуровни, но наклонные — линия через ≥3 точки разворота (касания) без закрытия свечей за ней.
    Считаются по свечам открытого таймфрейма (последние 300), пересчёт раз в 3 с при новой свече или смене монеты/ТФ */
-const ATC={k:'',L:[]},AT_FAR=5;
+const ATC={k:'',L:[],O:[]},AT_FAR=5;
 function atCalc(B,N){const n=B.length,out=[];if(n<30)return out;let atr=0;for(let i=Math.max(1,n-100);i<n;i++)atr+=B[i][2]-B[i][3];atr/=Math.min(99,n-1);const tol=Math.max(atr*.3,B[n-1][4]*.0008);
  const piv=(i,hi)=>{const v=B[i][hi?2:3];for(let k=1;k<=5;k++){if(i-k<0||i+k>=n)return false;const a=B[i-k][hi?2:3],b=B[i+k][hi?2:3];if(hi?(a>v||b>=v):(a<v||b<=v))return false}return true};
  for(const hi of [false,true]){const P=[];for(let i=5;i<n-5;i++)if(piv(i,hi))P.push(i);const C=[];
@@ -20,12 +20,15 @@ function atCalc(B,N){const n=B.length,out=[];if(n<30)return out;let atr=0;for(le
   C.sort((a,b)=>b.sc-a.sc);const used=[];for(const c of C){if(used.length>=N)break;if(used.some(u=>c.t.filter(x=>u.t.includes(x)).length>=2))continue;used.push(c)}out.push(...used)}
  return out}
 function atUpd(){if(!(cfg.alOn&&cfg.atOn!==false)||typeof bars==='undefined'||!bars){ATC.L=[];return}const q=[sel,tf,nBars,firstT,lastT,cfg.atN||2].join('|');if(ATC.L.length&&ATC.k&&ATC.q===q&&ATC.qk===ATC.k)return;const ks=Object.keys(bars).map(Number).sort((a,b)=>a-b).slice(-300);if(ks.length<30){ATC.L=[];return}
- const key=sel+'|'+tf+'|'+ks[0]+'|'+ks[ks.length-1]+'|'+(cfg.atN||2);ATC.q=q;ATC.qk=key;if(key===ATC.k)return;ATC.k=key;const B=ks.map(t=>[t,...bars[t]]);ATC.T=ks;
+ const key=sel+'|'+tf+'|'+ks[0]+'|'+ks[ks.length-1]+'|'+(cfg.atN||2);ATC.q=q;ATC.qk=key;if(key===ATC.k)return;ATC.k=key;
+ /* свеча закрылась далеко за линией — пересчёт такую линию уже не вернёт. Прошлые линии держим ещё два пересчёта, иначе про самые сильные пробои алерта не было */
+ const vw=sel+'|'+tf;ATC.O=ATC.vw===vw&&ATC.T&&ks[ks.length-1]-ATC.T[ATC.T.length-1]<=TSEC[tf]*2?ATC.L.concat((ATC.O||[]).filter(o=>!o.old&&(o.old=1)&&!ATC.L.some(l=>l.t1===o.t1&&l.hi===o.hi))):[];ATC.vw=vw;const B=ks.map(t=>[t,...bars[t]]);ATC.T=ks;
  ATC.L=atCalc(B.map(b=>[b[0],b[1],b[2],b[3],b[4]]),cfg.atN||2).map(c=>({hi:c.hi,t1:ks[c.i]+off(),p1:c.yi,t2:ks[c.j]+off(),p2:c.yi+c.sl*(c.j-c.i),n:c.t.length,tt:c.t.map(x=>ks[x]+off()),s:sel}))}
 setInterval(()=>{try{atUpd();atAlert()}catch(e){erq(e)}},3000);
-const ATS={};function atAlert(){if(!cfg.atAl||!ATC.L.length)return;const d=D[sel];if(!d||!d.p)return;const now=Date.now()/1000,lb=ATC.T&&ATC.T[ATC.T.length-2];const cl=lb!=null&&bars[lb]?bars[lb][3]:null;if(cl==null)return;
- for(const L of ATC.L){if(L.s!==sel)continue;const lp=tlAt(L,lb+off()),k=L.s+':'+L.t1+':'+L.hi,br=L.hi?cl>lp:cl<lp;if(!br){ATS[k]=0;continue}if(ATS[k])continue;ATS[k]=1;if(cmMuted(sel))continue;
-  const c=sel.replace(/USDT$/,''),pr=dp(d.p),txt=`📐 ${c}: пробой автонаклонки (${L.n} касания) ${L.hi?'вверх ▲':'вниз ▼'}`;toast(txt,sel);sfx(cfg.sAl);try{arch('al',sel,txt,L.hi?1:-1)}catch(e){erq(e)}
+const ATS={};function atAlert(){const LL=ATC.L.concat((ATC.O||[]).filter(o=>!ATC.L.some(l=>l.t1===o.t1&&l.hi===o.hi)));if(!cfg.atAl||!LL.length)return;const d=D[sel];if(!d||!d.p)return;const now=Date.now()/1000,lb=ATC.T&&ATC.T[ATC.T.length-2];const cl=lb!=null&&bars[lb]?bars[lb][3]:null;if(cl==null)return;
+ for(const L of LL){if(L.s!==sel)continue;const lp=tlAt(L,lb+off()),k=L.s+':'+tf+':'+L.t1+':'+L.hi,br=L.hi?cl>lp:cl<lp;if(!br){ATS[k]=lb;continue}
+  /* пробой — это когда линию мы видели целой, и вот свеча закрылась за ней. Открыли монету, а цена давно за линией — не новость */const ok=ATS[k]>0&&lb-ATS[k]<=TSEC[tf]*3;ATS[k]=-1;if(!ok||cmMuted(sel))continue;
+  const c=sel.replace(/USDT$/,''),pr=dp(d.p),txt=`📐 ${c}: пробой автонаклонки (${nP(L.n,'касание','касания','касаний')}) ${L.hi?'вверх ▲':'вниз ▼'}`;toast(txt,sel);sfx(cfg.sAl);try{arch('al',sel,txt,L.hi?1:-1)}catch(e){erq(e)}
   try{tgSend(`📐 <b>Пробой автонаклонки</b> <code>${c}</code> ${L.hi?'▲ вверх':'▼ вниз'}\n${L.hi?'Сопротивление':'Поддержка'} по ${L.n} касаниям · свеча закрылась ${L.hi?'выше':'ниже'} · цена <code>${(+d.p).toFixed(pr)}</code>`,0,{inline_keyboard:[[{text:'📈 Открыть в скринере',url:location.origin+location.pathname+'#'+sel}]]},'al')}catch(e){erq(e)}}}
 let tlPend=null;const TLS={};
 const tlAt=(L,t)=>L.p1+(L.p2-L.p1)*(t-L.t1)/((L.t2-L.t1)||1);
