@@ -22,7 +22,7 @@ Date.now=()=>ckNow()+ckOff;
 const ckTx=o=>{const s=Math.round(Math.abs(o)/1000),t=s<90?s+' с':s<5400?Math.round(s/60)+' мин':(s/3600).toFixed(1).replace('.0','')+' ч';return (o<0?'спешат на ':'отстают на ')+t};
 function ckSee(E){if(!(E>16e11))return;const d=E-ckNow(),p=performance.now();if(!CK.n)CK.t0=p;CK.n++;if(d>CK.mx)CK.mx=d;if(CK.n<3||p-CK.t0<(CK.ok?6000:1500))return;
  const m=Math.round(CK.mx),pv=CK.prev;CK.prev=m;CK.n=0;CK.mx=-Infinity;if(Math.abs(m-ckOff)<3e3){CK.ok=1;return}if(pv==null||Math.abs(m-pv)>1500)return;
- const o=m>-5e3&&m<3e3?0:m,L=$('login'),A=document.activeElement;if(L&&!L.hidden||A&&/^(INPUT|TEXTAREA|SELECT)$/.test(A.tagName))return;   /* человек входит или печатает — поправим в следующем окне */
+ const o=m>-15e3&&m<3e3?0:m;/* до 15 с «спешат» — это может быть и задержка самой биржи на резком рынке */if(o===ckOff){CK.ok=1;return}const L=$('login'),A=document.activeElement;if(L&&!L.hidden||A&&/^(INPUT|TEXTAREA|SELECT)$/.test(A.tagName))return;   /* человек входит или печатает — поправим в следующем окне */
  ckSet(o)}
 function ckSet(o){const back=o-ckOff<-6e4;ckOff=o;CK.ok=1;let kept=false;try{o?localStorage.setItem('ckOff',o):localStorage.removeItem('ckOff');kept=(+localStorage.getItem('ckOff')||0)===o&&sessionStorage.getItem('ckR')!==String(o)}catch(e){}
  // время прыгнуло назад: всё, что уже проверено «в будущем», молчало бы до этого часа. Начинаем с чистого листа, один раз
