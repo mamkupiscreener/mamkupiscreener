@@ -221,11 +221,15 @@ let rbMkL=[];
 function rbChart(){rbMkL=cfg.rbOn&&cfg.rbMk&&sel?[...RB.values()].filter(x=>x.s===sel&&rbAct(x)&&(x.type==='mover'||x.type==='ice'||x.type==='uptick')).sort((a,b)=>b.conf-a.conf).slice(0,6):[]}
 let rbMV=-1;
 setInterval(()=>{const n=Date.now();for(const [k,x] of RB)if(n-x.last>15*6e4){RB.delete(k);if(x.s===sel)rbVer++}rbRender();rbChart();if(rbVer!==rbMV){rbMV=rbVer;if(cfg.rbMk)marks()}},1000);
+// таблица для Excel. Русский и немецкий Excel ждут «;» между колонками и запятую в дробях — иначе всё попадало в одну колонку. Текст, который начинается с + или −, Excel считает формулой: ставим перед ним пробел
+function arCsv(L,cm){if(cm==null)cm=(1.5).toLocaleString().includes(',');const p2=n=>String(n).padStart(2,'0'),dt=t=>{const d=new Date(t);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`},
+ q=v=>'"'+String(v??'').replace(/^(?=[=+\-@\t])/,' ').replace(/"/g,'""')+'"',n=v=>v==null||!isFinite(v)?'':cm?String(v).replace('.',','):String(v);
+ return [['Время','Вид','Монета','Событие','Цена'].map(q)].concat(L.map(x=>[dt(x.t),q((ARK[x.k]||[x.k])[0]),q(x.s),q(x.txt),n(x.p)])).map(r=>r.join(cm?';':',')).join('\r\n')}
 $('arv').onclick=e=>{const t=e.target,k=t.closest('[data-ark]');if(k){arK=k.dataset.ark;arRender();return}const pp=t.closest('[data-arp]');if(pp){arP=+pp.dataset.arp;arRender();return}
  if(t.closest('[data-arclr]')){if(confirm('Удалить весь архив алертов?')){ARC=[];localStorage.removeItem('arc');cfg.arcC=Date.now();save();arRender()}return}
- if(t.closest('[data-arcsv]')){const rows=[['time','type','coin','event','price']].concat(ARC.map(x=>[new Date(x.t).toISOString(),ARK[x.k][0],x.s,x.txt,x.p]));const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='mamkupiscreener-alerts.csv';a.click();return}
+ if(t.closest('[data-arcsv]')){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+arCsv(ARC)],{type:'text/csv'}));a.download='mamkupiscreener-alerts.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return}
  const tr=t.closest('[data-as]');if(tr&&D[tr.dataset.as]){setView('chart');pick(tr.dataset.as)}};
-function rbGo(s,id){rbFocus=id||null;setView('chart');if(sel!==s)pick(s);marks();[400,1200,2500].forEach(ms=>setTimeout(marks,ms));const x=id&&RB.get(id);if(x)toast(`${RBT[x.type][0]} ${x.s.replace('USDT','')}: ${x.side==='BUY'?'зелёные ▲ — покупки':'красные ▼ — продажи'} робота на графике`)}
+function rbGo(s,id){rbFocus=id||null;setView('chart');if(sel!==s)pick(s);marks();[400,1200,2500].forEach(ms=>setTimeout(marks,ms));const x=id&&RB.get(id);if(x)toast(`${rbTn(x)} ${x.s.replace('USDT','')}: ${x.side==='BUY'?'зелёные ▲ — покупки':'красные ▼ — продажи'} робота на графике`)}
 (function boot(){if(Object.values(D).filter(okS).length>=10){rbStart();psStart()}else setTimeout(boot,300)})();setInterval(()=>{rbStart();psStart()},10*6e4);
 // panels: collapse on header click, drag by header
 (()=>{const P=$('pans');let st=null;const place=()=>{if(cfg.ppos){P.style.left=cfg.ppos.x+'px';P.style.top=cfg.ppos.y+'px';P.style.right='auto';P.classList.add('mv')}else{P.style.left='';P.style.top='';P.style.right='';P.classList.remove('mv')}};place();

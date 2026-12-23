@@ -46,7 +46,7 @@ function psChk(s,k,ex){const d=D[s];if(!d||!okS(d))return;const o=+k.o,hi=+k.h,l
  if(fu&&!(psLast[s+'u']>now-120000)){psLast[s+'u']=now;psFire(d,1,up,ru,ex,pv)}
  if(fd&&!(psLast[s+'d']>now-120000)){psLast[s+'d']=now;psFire(d,-1,dn,rd,ex,pv)}}
 function psFire(d,dir,pct,ret,ex,pv){const rp=pv?` · повтор: ${pv.p.toFixed(1)}% был ${Math.max(1,Math.round((Date.now()-pv.t)/6e4))} мин назад`:'';const c=d.s.replace('USDT',''),xn=ex&&ex!=='bin'?PSX[ex]:'',t=`⤒ Прострел ${dir>0?'▲ вверх':'▼ вниз'} ${c}${xn?' · '+xn:''} ${pct.toFixed(1)}% · откат ${Math.round(ret)}%${rp}`;
- if(cfg.psToast)toast(t,d.s,12000);if(cfg.psSnd)sfx(cfg.sPs);if(cfg.psVoice)speak('Прострел '+(dir>0?'вверх ':'вниз ')+c+' '+(pct<10?pct.toFixed(1).replace('.',' и '):Math.round(pct))+' процента');
+ if(cfg.psToast)toast(t,d.s,12000);if(cfg.psSnd)sfx(cfg.sPs);if(cfg.psVoice)speak('Прострел '+(dir>0?'вверх ':'вниз ')+c+' '+vPct(pct));
  if(cfg.psTg){const cc=tgCard(d,`⤒ Прострел ${dir>0?'вверх':'вниз'} <code>${hx(c)}</code>${xn?' · '+xn:''} <b>${pct.toFixed(1)}%</b>, откат ${Math.round(ret)}%${rp}`);tgSend(cc.text,0,cc.kb,'ps')}
  imps.unshift({t:Date.now(),s:d.s,dir,pct,p:d.p,kind:'ps'});arch('ps',d.s,'Прострел '+(xn?xn+' ':'')+(dir>0?'вверх ':'вниз ')+pct.toFixed(1)+'%, откат '+Math.round(ret)+'%'+rp,dir);if(imps.length>50)imps.pop();impDirty=1}
 let spkLast=0;
@@ -66,5 +66,7 @@ async function vDiag(){const t='Импульс вверх, Биткоин, дв�
  if(!ok){speakBr(t,true);toast('Голос: браузерный — нейро и Google не сработали. '+(ttsWhy||''),0,9000)}else toast(src==='google'?'Голос: Google':ttsWhy==='нейро ✓'?'Голос: нейро ✓':'Нейро не сработал ('+(ttsWhy||'?')+'), играет Google',0,9000)}
 function speak(txt,force){if((!cfg.snd||weakNow())&&!force)return;if((cfg.vSrc||'svet')!=='browser'){speakNeuro(txt,force).then(ok=>{if(!ok)speakBr(txt,force)});return}speakBr(txt,force)}
 function speakBr(txt,force){if(!window.speechSynthesis)return;try{if(speechSynthesis.pending&&!force)return;if(force)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt),v=vPick();u.lang='ru-RU';if(v)u.voice=v;const nat=v&&/natural|neural|online|google/i.test(v.name);u.rate=(cfg.vRate||1)*(nat?1:1.05);u.pitch=nat?1:1.08;u.volume=Math.min(1,cfg.vol*1.5+.2);speechSynthesis.speak(u)}catch(e){erq(e)}}
-const vMoney=u=>u>=1e6?(u/1e6).toFixed(1).replace('.0','').replace('.',' и ')+' миллиона':u>=1e3?Math.round(u/1e3)+' тысяч':Math.round(u)+'';
+// числа вслух: «3 и 5 процента», «12 процентов», «21 тысяча»; одна тысяча и 21 тысяча — женского рода, голос читает их сам
+const vNum=(x,a,b,c)=>{const n=x<9.95?x.toFixed(1):String(Math.round(x));return /\.[1-9]/.test(n)?n.replace('.',' и ')+' '+b:nP(+n,a,b,c)};
+const vPct=x=>vNum(Math.abs(x),'процент','процента','процентов'),vMoney=u=>u>=999500?vNum(u/1e6,'миллион','миллиона','миллионов'):u>=1e3?nP(Math.round(u/1e3),'тысяча','тысячи','тысяч'):Math.round(u)+'';
 

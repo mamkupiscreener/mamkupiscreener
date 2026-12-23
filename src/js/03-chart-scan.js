@@ -51,7 +51,8 @@ function sfx(name,force){if(!name||name==='none'||(!cfg.snd&&!force)||(!force&&w
   else if(name==='click')tn(t,2200,.03,'square',v*.4);
   else if(name==='pluck'){tn(t,440,.5,'triangle',v);tn(t,880,.2,'sine',v*.3);L=.5}
   t+=L+.08}}catch(e){erq(e)}}
-function say(txt){if(!cfg.voice||!cfg.snd||!window.speechSynthesis||weakNow())return;try{const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.volume=Math.min(1,cfg.vol*1.5+.2);speechSynthesis.speak(u)}catch(e){erq(e)}}
+// импульсы, алерты, листинги — тем же голосом, что выбран в «Голос озвучки» (раньше всегда звучал стандартный голос браузера)
+function say(txt){if(cfg.voice)speak(txt)}
 function beep(n=1,f=880){if(!cfg.snd)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const v=Math.max(cfg.vol,.01);
  for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.22;o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.start(t);o.stop(t+.2)}}catch(e){erq(e)}}
 function openImp(s){if(cfg.ruView){setView('chart');pick(s);return}if(s&&!D[s]){const m=/^([A-Z0-9]+)USD_?(PERP|\d{6})?$/.exec(s);if(m&&D[m[1]+'USDT'])s=m[1]+'USDT'}if(cfg.sgView||cfg.dosView||cfg.ghView||cfg.ocView||cfg.spxView||cfg.pmView||cfg.rbView||cfg.arView||cfg.dmOn2||cfg.abView||cfg.wbView||cfg.mgOn)setView('chart');pick(s);if(cfg.tt)tigerSend(s)}

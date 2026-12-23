@@ -13,7 +13,7 @@ function bzFeed(L){if(!Array.isArray(L))return;const now=Date.now(),thr=bzThr(),
 async function bzRun(L){bzBusy=1;for(const d of L){const o=BZ[d.s]||(BZ[d.s]={});o.at=Date.now();try{const K=await j(`${F}/fapi/v1/premiumIndexKlines?symbol=${d.s}&interval=1m&limit=123`);if(!Array.isArray(K))continue;const r=bzEval(K,bzThr());if(!r)continue;o.m=r.m;if(r.hit&&r.dv<0){o.al=Date.now();bzFire(d,r)}}catch(e){erq(e)}}bzBusy=0}
 const bzPc=v=>(v>=0?'+':'−')+Math.abs(v/100).toFixed(2)+'%';
 function bzFire(d,r){const c=d.s.replace('USDT',''),t=`Фьючерс дешевле спота: ${bzPc(r.m+r.dv)}, обычно ${bzPc(r.m)}`;arch('bz',d.s,t,1);if(alMuted('bz'))return;toast(`⚖️ ${c}: ${t}. Примерно в 6 случаях из 10 через 15 минут цена выше`,d.s,15000,{src:'bz',dir:1});try{sfx(cfg.sAl)}catch(e){erq(e)}
- if(cfg.bzTg===true)try{const cc=tgCard(d,`⚖️ <b>Фьючерс дешевле спота</b> <code>${hx(c)}</code>\n${hx(t)}\nНа истории через 15 минут цена выше примерно в 6 случаях из 10`);tgSend(cc.text,0,cc.kb,'bz')}catch(e){erq(e)}}
+ if(cfg.bzTg===true)try{const cc=tgCard(d,`⚖️ <b>Фьючерс дешевле спота</b> <code>${hx(c)}</code>\nСейчас ${bzPc(r.m+r.dv)}, обычно ${bzPc(r.m)}\nНа истории через 15 минут цена выше примерно в 6 случаях из 10`);tgSend(cc.text,0,cc.kb,'bz')}catch(e){erq(e)}}
 
 // ===== СМЕНА ЧАСА: в первую минуту часа объём в среднем ×1.8, размах свечи ×1.6 (140 монет из 140, 14 дней декабря 2026).
 // Сторону угадать нельзя (одинаковая в 47% часов), и рывок не продолжается (42–46%). Поэтому это не сигнал, а предупреждение с цифрами самой монеты.

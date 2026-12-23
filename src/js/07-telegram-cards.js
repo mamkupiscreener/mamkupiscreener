@@ -63,10 +63,10 @@ function mkCardDraw(g, W, H, d) {
 async function tgImg(t,s,kind){const K0=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=1m&limit=240`);if(!K0||K0.length<20)throw 0;
  const k=K0.map(x=>({t:+x[0],o:+x[1],c:+x[4],q:+x[7],tb:+x[10]})),last=k[k.length-1].c,at=n=>k[Math.max(0,k.length-1-n)].c,d=D[s]||{},coin=s.replace('USDT','');
  const pc=v=>v==null||!isFinite(v)?'–':(v>=0?'+':'')+(+v).toFixed(1)+'%',G='#3ddc97',Rd='#f6465d',M='#9aa0ac',cc=v=>v==null||!isFinite(v)?M:v>0?G:v<0?Rd:M,
-  clean=x=>String(x||'').replace(/<[^>]+>/g,'').replace(/[^\p{L}\p{N}%+\-−.,:;·×$€()\/▲▼—–!@«»"' ]/gu,'').replace(/\s+/g,' ').trim(),noCoin=x=>x.replace(new RegExp('(^|\\s)'+coin+':?(?=\\s|$)'),' ').replace(/\s+/g,' ').trim();
+  clean=x=>String(x||'').replace(/<[^>]+>/g,'').replace(/[^\p{L}\p{N}%+\-−.,:;·×$€()\/▲▼→—–!@«»"' ]/gu,'').replace(/\s+/g,' ').trim(),noCoin=x=>x.replace(new RegExp('(^|\\s)'+coin+':?(?=\\s|$)'),' ').replace(/\s+/g,' ').trim();
  const L=tgStrip(t).split('\n').filter(Boolean),hd0=L[0]||'',hd=clean(hd0),
   // у каскадов, фандинга и айсбергов слова «лонг/шорт» значат обратное направлению цены — для них направление задаём явно
-  dir=kind==='lc'?(/лонгов/.test(hd0)?-1:/шортов/.test(hd0)?1:0):kind==='fr'?(/шорты платят/i.test(t)?1:/лонги платят/i.test(t)?-1:0):kind==='ice'?(/на покупку/.test(hd0)?1:/на продажу/.test(hd0)?-1:0):
+  dir=kind==='lc'?(/лонгов/.test(hd0)?-1:/шортов/.test(hd0)?1:0):kind==='fr'?(/шорты платят/i.test(t)?1:/лонги платят/i.test(t)?-1:0):kind==='ice'?(/на покупку/.test(hd0)?1:/на продажу/.test(hd0)?-1:0):kind==='flow'?(/против шорта/.test(hd0)?1:/против лонга/.test(hd0)?-1:0):/появился на/.test(hd0)?(/покупает/.test(t)?1:/продаёт/.test(t)?-1:0):
    /▼|⬇|[Дд]амп|вниз|продаёт|продаваш|шорт|[-−]\d+(?:[.,]\d+)?%/.test(hd0)?-1:/▲|⬆|[Пп]амп|вверх|покупа|аптик|лонг|\+\d/.test(hd0)?1:0,col=dir>0?G:dir<0?Rd:'#e7b84a';
  const o=typeof PM!=='undefined'&&PM[s]&&Date.now()-(PM[s].t||0)<20*6e4?PM[s]:null,S=o&&o.st&&PMST[o.st]?PMST[o.st]:null,isP=kind==='pd'||(!kind&&S);
  let oi=o&&o.oi!=null?o.oi:null;if(oi==null)try{const a=await j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=13`);if(Array.isArray(a)&&a.length>2)oi=(+a[a.length-1].sumOpenInterest/+a[0].sumOpenInterest-1)*100}catch(e){erq(e)}
@@ -79,13 +79,13 @@ async function tgImg(t,s,kind){const K0=await j(`${F}/fapi/v1/klines?symbol=${s}
  let main=noCoin(hd);const dm=/([▲▼])\s*\$([\d.,]+\s*[KMBTkmb]?)\s*@\s*([\d.,]+)\s*·\s*([\d.,]+)%/.exec(hd),lv=/(\d+(?:[.,]\d+)?)\s*$/.exec(main);
  if(kind==='den'&&dm)main=`Плотность на ${dm[1]==='▲'?'покупку':'продажу'} $${dm[2]} по ${dm[3]} — до цены ${dm[4]}%`;
  else if(kind==='al'&&lv&&main.replace(/[▲▼\s]/g,'')===lv[1])main=`Цена ${dir<0?'опустилась':dir>0?'поднялась':'дошла'} до ${lv[1]}`;
- if(main)main=main[0].toUpperCase()+main.slice(1);
+ main=main.replace(/\s+на$/,'');   /* «появился на BTC»: монета уже в заголовке карточки */if(main)main=main[0].toUpperCase()+main.slice(1);
  const lines=[{ic:'dot',c:col,b:true,t:main||hd,max:2}];
  if(o&&o.who)lines.push({ic:'who',c:'#a78bfa',t:clean(pmWhoTx(o.who,1)),max:2});
  const mvl=L.find(x=>x.startsWith('↻'));let mvk=mvl?Object.keys(MVT).find(k=>mvl.includes(MVT[k][0])):null;if(!mvl&&isP&&o)mvk=mvType(dir||1,oi);
  if(mvk)lines.push({ic:'dot',c:MVT[mvk][2],t:clean(mvl?mvl.replace(/^↻\s*/,''):mvTx(mvk,oi)),max:2});
  const bl=L.find(x=>x.startsWith('⚠️ Против рынка'));if(bl)lines.push({ic:'dot',c:'#f59e0b',t:clean(bl),max:1});
- const det=L.slice(1).find(x=>!/^(\d|NATR|V \$|F |ОИ |BTC |🧱|👻|↻|⚠️ Против)/.test(x));if(det&&clean(det))lines.push({ic:'info',t:clean(det),max:2});
+ const det=L.slice(1).find(x=>!/^(\d[\d.,]* · 24ч|NATR|V \$|F |ОИ |BTC |🧱|👻|↻|⚠️ Против)/.test(x));if(det&&clean(det))lines.push({ic:'info',t:clean(det),max:2});
  const gl=L.find(x=>x.startsWith('👻'));if(gl)lines.push({ic:'dot',c:/✅/.test(gl)?G:/❌/.test(gl)?Rd:'#e7b84a',t:clean(gl),max:2});
  const data={tag,coin,badge,spark:k.slice(-90).map(x=>x.c),sparkCol:dir<0?Rd:dir>0?G:'#9a9488',sparkFill:dir<0?'rgba(246,70,93,0.2)':dir>0?'rgba(61,220,151,0.2)':'rgba(154,148,136,0.25)',sparkLbl:pc(c15),sparkSub:'· 15м',sparkLblC:cc(c15),price:String(+last.toPrecision(6)),
   tiles:[['1ч',pc(c1h),cc(c1h)],['4ч',pc(c4h),cc(c4h)],['Объём',rv!=null?'×'+rv.toFixed(1):'–'],['Покупки',buy!=null?Math.round(buy)+'%':'–',buy==null?M:buy>=55?G:buy<45?Rd:'#ffffff'],['ОИ 1ч',pc(oi),cc(oi)],['Фандинг',d.fr!=null?(d.fr*100).toFixed(3)+'%':'–',d.fr!=null&&d.fr<0?Rd:M]],

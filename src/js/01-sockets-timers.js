@@ -14,6 +14,29 @@ function erq(e,un){try{if(!e||!e.message)return;const n=e.name||'';if(!un&&n!=='
  const M=erq.m||(erq.m=new Map()),q=erq.q||(erq.q={});q[m]=(q[m]||0)+1;let k;if(q[m]<=20){const w=(/at (?:async )?(?:new )?([\w$.]+) \(/.exec(String(e.stack||''))||/^([\w$.]+)@/m.exec(String(e.stack||''))||[])[1]||'?';k=w+': '+m}else k='… '+m;
  const o=M.get(k)||{n:0,t0:Date.now(),un:0};o.n++;o.t=Date.now();if(un)o.un++;M.set(k,o);if(M.size>60)M.delete(M.keys().next().value)}catch(_){}}
 addEventListener('error',e=>{if(e.error)erq(e.error,1)});addEventListener('unhandledrejection',e=>erq(e.reason,1));
+// ===== НАЖАТИЕ НЕ ТЕРЯЕТСЯ. Списки, шапки и панели перерисовываются раз в секунду. Если это случалось, пока кнопка мыши зажата, старая кнопка исчезала и браузер
+// не присылал click вовсе — на вкладках «Поиск роботов» и «Арбитраж» пропадало примерно каждое десятое нажатие.
+// Запоминаем, на что нажали. Если за время нажатия этот элемент заменили таким же новым — отдаём click ему (той же монете и той же кнопке, даже если список успел пересортироваться)
+(()=>{let P=null,O=null;const ds=e=>{const d=Object.assign({},e.dataset);delete d.tip;return Object.keys(d).length?JSON.stringify(d):''};
+ const isB=e=>/^(BUTTON|A|LABEL|SUMMARY|INPUT)$/i.test(e.tagName),own=e=>{for(let x=e;x&&x!==document.body;x=x.parentElement)if(isB(x)||x.id||x.onclick||ds(x))return x;return null};
+ // подпись: вид элемента, id и data-атрибуты; у кнопки без них — её текст. Плюс ближайший внешний элемент с данными: «✕» в строке SOL и «✕» в строке BTC — разные кнопки
+ const one=e=>e.tagName+'|'+(e.id||'')+'|'+ds(e)+(e.id||ds(e)?'':'|'+(e.textContent||'').trim().slice(0,60)),sig=(e,box)=>{let s=one(e);for(let x=e.parentElement;x&&x!==box;x=x.parentElement)if(ds(x)||x.id){s+=' < '+one(x);break}return s};
+ const same=(box,tag,s)=>[...box.getElementsByTagName(tag)].filter(x=>sig(x,box)===s);
+ const seen=L=>{if(P&&!P.rm)for(const r of L)for(const n of r.removedNodes)if(n.contains(P.el)){P.rm=true;return}},stop=()=>{if(O){O.disconnect();O=null}P=null};
+ const find=p=>{let M=p.M;if(!M.isConnected){const box=p.boxes.find(x=>x.isConnected);if(!box)return null;const L=same(box,p.tag,p.s0===box?p.s:sig2(p,box));if(!L.length)return null;const h=document.elementFromPoint(p.x,p.y);M=L.find(x=>h&&x.contains(h))||L[Math.min(L.length-1,Math.max(0,p.i))]}
+  let t=M;for(const i of p.path){const c=t.children[i];if(!c)break;t=c}
+  if(p.path.length&&!isB(M)&&!ds(M)&&!M.onclick&&(t.tagName!==p.el.tagName||t.textContent!==p.txt))return null;return t.getClientRects().length&&!t.closest(':disabled')?{M,t}:null};
+ const sig2=(p,box)=>p.sg.get(box)||p.s;
+ addEventListener('mousedown',e=>{stop();const el=e.target;if(e.button||!(el instanceof Element)||/^(SELECT|OPTION|CANVAS|TEXTAREA|HTML|BODY|IFRAME)$/i.test(el.tagName)||el.tagName==='INPUT'&&!/^(checkbox|radio|button|submit)$/.test(el.type))return;
+  const M=own(el);if(!M)return;const path=[];for(let x=el;x!==M;x=x.parentElement)path.unshift([].indexOf.call(x.parentElement.children,x));
+  const boxes=[],sg=new Map();for(let x=M.parentElement;x;x=x.parentElement)if(x.id||x===document.body){boxes.push(x);if(sg.size<4||x===document.body)sg.set(x,sig(M,x))}if(!boxes.length)return;
+  const s0=boxes[0],s=sg.get(s0);P={el,M,path,boxes,sg,s0,s,tag:M.tagName,i:same(s0,M.tagName,s).indexOf(M),x:e.clientX,y:e.clientY,n:e.detail,rm:false,got:null,txt:el.textContent};
+  O=new MutationObserver(seen);O.observe(document.body,{childList:true,subtree:true})},true);
+ addEventListener('click',e=>{if(P)P.got=e.target},true);
+ addEventListener('mouseup',e=>{const p=P;if(!p||e.button)return;seen(O.takeRecords());if(!p.rm||Math.hypot(e.clientX-p.x,e.clientY-p.y)>12)return stop();O.disconnect();O=null;
+  setTimeout(()=>{if(P===p)P=null;try{const r=find(p);if(!r||p.got&&(r.M.contains(p.got)||!p.got.contains(r.M)))return;const o={bubbles:true,cancelable:true,composed:true,view:window,detail:p.n||1,clientX:e.clientX,clientY:e.clientY,ctrlKey:e.ctrlKey,shiftKey:e.shiftKey,altKey:e.altKey,metaKey:e.metaKey};
+   r.t.dispatchEvent(new MouseEvent('click',o));if(p.n===2&&r.t.isConnected)r.t.dispatchEvent(new MouseEvent('dblclick',o))}catch(er){erq(er)}},0)},true);
+ addEventListener('blur',stop);addEventListener('dragstart',stop,true)})();
 // 1 сделка, 3 сделки, 5 сделок
 const nP=(n,a,b,c)=>{const x=Math.abs(n)%100,y=x%10;return n+' '+(x>10&&x<20?c:y===1?a:y>1&&y<5?b:c)};
 const erqTx=()=>[...(erq.m||new Map())].sort((a,b)=>b[1].t-a[1].t).map(([k,o])=>`${new Date(o.t).toLocaleTimeString('ru')} ×${o.n}${o.un?' (не перехвачена)':''} ${k}`);
@@ -34,11 +57,14 @@ addEventListener('online',()=>{for(const k in WSB){WSB[k].n=0;WSB[k].u=0}});
 (function(){if(window.WT)return;let w=null;try{w=new Worker(URL.createObjectURL(new Blob(["const T={};onmessage=e=>{const d=e.data;if(d.c==='s'){T[d.i]=d.r?setInterval(()=>postMessage(d.i),d.ms):setTimeout(()=>{delete T[d.i];postMessage(d.i)},d.ms)}else{clearInterval(T[d.i]);clearTimeout(T[d.i]);delete T[d.i]}}"],{type:'text/javascript'})))}catch(e){w=null}
  const nS=window.setTimeout.bind(window),nI=window.setInterval.bind(window),nCT=window.clearTimeout.bind(window),nCI=window.clearInterval.bind(window),CB=new Map();let id=1e9,ok=!!w;
  window.WT={on:()=>ok,n:()=>CB.size,native:{setTimeout:nS,setInterval:nI}};if(!w)return;
- w.onerror=()=>{ok=false};w.onmessage=e=>{const o=CB.get(e.data);if(!o)return;if(!o.r)CB.delete(e.data);try{typeof o.f==='function'?o.f.apply(window,o.a):(0,eval)(String(o.f))}catch(er){nS(()=>{throw er},0)}};
- const put=(f,ms,a,r)=>{const i=++id;CB.set(i,{f,a,r});w.postMessage({c:'s',i,ms:Math.max(0,+ms||0),r});return i};
+ // фоновый поток не запустился или упал: всё, что он отсчитывал, переносим на обычные таймеры — иначе скринер замер бы целиком
+ let got=0;const run=i=>{const o=CB.get(i);if(!o)return;if(!o.r)CB.delete(i);try{typeof o.f==='function'?o.f.apply(window,o.a):(0,eval)(String(o.f))}catch(er){nS(()=>{throw er},0)}};
+ const fail=()=>{if(!ok)return;ok=false;try{w.terminate()}catch(e){}for(const [i,o] of CB)o.nt=o.r?nI(run,o.ms,i):nS(run,o.ms,i)};window.WT.fail=fail;
+ w.onerror=fail;w.onmessage=e=>{got=1;if(ok)run(e.data)};w.postMessage({c:'s',i:0,ms:1});nS(()=>{if(!got)fail()},6000);
+ const put=(f,ms,a,r)=>{const i=++id;CB.set(i,{f,a,r,ms:Math.max(r?4:0,+ms||0)});w.postMessage({c:'s',i,ms:Math.max(0,+ms||0),r});return i};
  window.setInterval=function(f,ms,...a){return ok?put(f,Math.max(4,+ms||0),a,true):nI(f,ms,...a)};
  window.setTimeout=function(f,ms,...a){return ok&&(+ms>=100||document.hidden)?put(f,ms,a,false):nS(f,ms,...a)};
- const clr=i=>{if(CB.has(i)){CB.delete(i);try{w.postMessage({c:'c',i})}catch(e){erq(e)}return true}return false};
+ const clr=i=>{if(CB.has(i)){const o=CB.get(i);CB.delete(i);if(o.nt!=null){nCT(o.nt);nCI(o.nt);return true}try{w.postMessage({c:'c',i})}catch(e){erq(e)}return true}return false};
  window.clearTimeout=function(i){if(!clr(i))nCT(i)};window.clearInterval=function(i){if(!clr(i))nCI(i)}})();
 // ---- «Всё о монете»: график можно пролистать вниз — под ним карточки со всем, что скринер знает о выбранной монете
 (function(){const W=document.getElementById('cw');if(!W||document.getElementById('cwin'))return;const inn=document.createElement('div');inn.id='cwin';while(W.firstChild)inn.appendChild(W.firstChild);W.appendChild(inn);
