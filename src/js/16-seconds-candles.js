@@ -1,7 +1,7 @@
 // ===== секундные свечи (1с / 5с) из ленты сделок
 const SEC=new Map(),SECD=new Set(),SECF={};let secDb=null,secPend=null;
 function secIdb(){if(secDb)return secDb;secDb=new Promise(res=>{try{const q=indexedDB.open('mamkupi',1);q.onupgradeneeded=()=>{q.result.createObjectStore('sec')};q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)}catch(e){res(null)}});return secDb}
-// строка секунды: [время, открытие, макс, мин, закрытие, объём, номер первой сделки, номер последней]. Биржа нумерует сделки подряд:
+// строка секунды: [время, открытие, макс, мин, закрытие, объём, номер первой сделки, номер последней, дельта в $ (купили по рынку минус продали)]. Биржа нумерует сделки подряд:
 // номера идут без пропуска — на рынке было тихо, с пропуском — скринер эти сделки не видел (смотрели другую монету, был закрыт)
 const secHole=(x,y)=>x[7]>0&&y[6]>0?y[6]>x[7]+1:y[0]-x[0]>60;
 function secJoin(A,B){if(!A.length)return B;if(!B.length)return A;const m=new Map();for(const x of A)m.set(x[0],x);for(const x of B){const y=m.get(x[0]);if(!y||x[5]>=y[5])m.set(x[0],x)}return [...m.values()].sort((x,y)=>x[0]-y[0])}
@@ -17,21 +17,21 @@ async function secTrim(){const db=await secIdb();if(!db)return;await new Promise
 setTimeout(secTrim,90000);
 // связь мигнула, пока смотрели секундный график: номера сделок перескочили — докачиваем пропущенное, но не чаще раза в минуту
 let secMT=0;function secMiss(s){if(secMT)return;secMT=setTimeout(()=>{secMT=0;const t=tf;if(s!==sel||!/s$/.test(t))return;secK(s,t,1).then(k=>{if(s===sel&&t===tf)drawK(s,k,false)}).catch(()=>{})},Math.max(1500,(SECF[s]||0)+61000-Date.now()))}
-function secAdd(s,p,q,T,a){if(!(p>0))return;a=+a||0;let b=SEC.get(s);if(!b){b=[];SEC.set(s,b);secLoad(s)}const t=Math.floor(T/1000),L=b[b.length-1];if(L&&a>0&&a<=L[7])return;   // эту сделку уже посчитали — пришла вторым потоком
+function secAdd(s,p,q,T,a,sell){if(!(p>0))return;a=+a||0;const dl=sell?-p*q:p*q;let b=SEC.get(s);if(!b){b=[];SEC.set(s,b);secLoad(s)}const t=Math.floor(T/1000),L=b[b.length-1];if(L&&a>0&&a<=L[7])return;   // эту сделку уже посчитали — пришла вторым потоком
  if(L&&a>0&&L[7]>0&&a>L[7]+1&&s===sel&&/s$/.test(tf))secMiss(s);
- if(L&&L[0]===t){if(p>L[2])L[2]=p;if(p<L[3])L[3]=p;L[4]=p;L[5]+=q;if(a)L[7]=a}else if(!L||t>L[0])b.push([t,p,p,p,p,q,a,a]);else{const i=b.findIndex(x=>x[0]===t);if(i>=0){const x=b[i];x[2]=Math.max(x[2],p);x[3]=Math.min(x[3],p);x[5]+=q}}
+ if(L&&L[0]===t){if(p>L[2])L[2]=p;if(p<L[3])L[3]=p;L[4]=p;L[5]+=q;if(a)L[7]=a;L[8]=(L[8]||0)+dl}else if(!L||t>L[0])b.push([t,p,p,p,p,q,a,a,dl]);else{const i=b.findIndex(x=>x[0]===t);if(i>=0){const x=b[i];x[2]=Math.max(x[2],p);x[3]=Math.min(x[3],p);x[5]+=q;x[8]=(x[8]||0)+dl}}
  if(b.length>15000)b.splice(0,b.length-14400);SECD.add(s);if(s===sel&&/s$/.test(tf)){secPend=s;if(!secRaf)secRaf=requestAnimationFrame(secFlush)}}
-let secRaf=0;function secFlush(){secRaf=0;const s=secPend;if(s!==sel||!/s$/.test(tf)||!firstT)return;const b=SEC.get(s);if(!b||!b.length)return;const st=TSEC[tf],o=off(),L=b[b.length-1],t0=Math.floor(L[0]/st)*st;let O,H=-Infinity,Lo=Infinity,C,V=0;
- for(let i=b.length-1;i>=0&&b[i][0]>=t0;i--){const x=b[i];O=x[1];if(x[2]>H)H=x[2];if(x[3]<Lo)Lo=x[3];V+=x[5]}C=L[4];const t=t0-o;if(t<lastT)return;if(t>lastT){prevT=lastT;lastT=t}bars[t]=[O,H,Lo,C];
- try{cs.update({time:t,open:O,high:H,low:Lo,close:C});vs.update({time:t,value:V,color:vc(C,O)});vwLive({t:t0*1000,h:H,l:Lo,c:C,v:V},t)}catch(e){erq(e)}}
+let secRaf=0;function secFlush(){secRaf=0;const s=secPend;if(s!==sel||!/s$/.test(tf)||!firstT)return;const b=SEC.get(s);if(!b||!b.length)return;const st=TSEC[tf],o=off(),L=b[b.length-1],t0=Math.floor(L[0]/st)*st;let O,H=-Infinity,Lo=Infinity,C,V=0,Q=0;
+ for(let i=b.length-1;i>=0&&b[i][0]>=t0;i--){const x=b[i];O=x[1];if(x[2]>H)H=x[2];if(x[3]<Lo)Lo=x[3];V+=x[5];Q+=x[8]||0}C=L[4];const t=t0-o;if(t<lastT)return;if(t>lastT){prevT=lastT;lastT=t}bars[t]=[O,H,Lo,C];
+ try{cs.update({time:t,open:O,high:H,low:Lo,close:C});vs.update({time:t,value:V,color:vc(C,O)});vwLive({t:t0*1000,h:H,l:Lo,c:C,v:V},t);cvdLive({Q:Q/2,q:0},t)}catch(e){erq(e)}}
 // свечи, по которым считать слои графика: у секундных они не в общем кэше, а в записи сделок
 const kNow=s=>/s$/.test(tf)?secRows(s,tf):(KC.get(s+tf)||{}).k;
-function secAgg(b,st,H){const out=[];let cur=null,pr=null;for(const x of b){const t=Math.floor(x[0]/st)*st;if(H&&pr&&secHole(pr,x))H.add(t*1000);pr=x;if(!cur||cur[0]!==t*1000){cur=[t*1000,x[1],x[2],x[3],x[4],x[5]];out.push(cur)}else{if(x[2]>cur[2])cur[2]=x[2];if(x[3]<cur[3])cur[3]=x[3];cur[4]=x[4];cur[5]+=x[5]}}return out}
+function secAgg(b,st,H){const out=[];let cur=null,pr=null;for(const x of b){const t=Math.floor(x[0]/st)*st;if(H&&pr&&secHole(pr,x))H.add(t*1000);pr=x;if(!cur||cur[0]!==t*1000){cur=[t*1000,x[1],x[2],x[3],x[4],x[5],x[8]||0];out.push(cur)}else{if(x[2]>cur[2])cur[2]=x[2];if(x[3]<cur[3])cur[3]=x[3];cur[4]=x[4];cur[5]+=x[5];cur[6]+=x[8]||0}}return out}
 // докачать нужно, если истории почти нет или последняя сделка старая, а поток по монете не шёл (вернулись к ней с другой монеты)
 const secOld=(s,b,now)=>b[b.length-1][0]<now-5&&!(secW&&secWK.split(',').includes(s));
 async function secK(s,t,miss){let b=await secLoad(s);const now=Date.now()/1000,need=!b.length||b[0][0]>now-90,old=!need&&(!!miss||secOld(s,b,now));
  if((need||old)&&!(SECF[s]>Date.now()-(old?6e4:300000))&&!(window.bnBan&&bnBan())&&!(window.bnBusy&&bnBusy())){SECF[s]=Date.now();try{const a=await j(`${F}/fapi/v1/aggTrades?symbol=${s}&limit=1000`);const tmp=new Map();
-   a.forEach(x=>{const t1=Math.floor(x.T/1000),p=+x.p,q=+x.q,a=+x.a||0;const c=tmp.get(t1);if(c){c[2]=Math.max(c[2],p);c[3]=Math.min(c[3],p);c[4]=p;c[5]+=q;c[7]=a}else tmp.set(t1,[t1,p,p,p,p,q,a,a])});
+   a.forEach(x=>{const t1=Math.floor(x.T/1000),p=+x.p,q=+x.q,a=+x.a||0,dl=x.m?-p*q:p*q;const c=tmp.get(t1);if(c){c[2]=Math.max(c[2],p);c[3]=Math.min(c[3],p);c[4]=p;c[5]+=q;c[7]=a;c[8]+=dl}else tmp.set(t1,[t1,p,p,p,p,q,a,a,dl])});
    b=secJoin([...tmp.values()].sort((x,y)=>x[0]-y[0]),SEC.get(s)||[]);SEC.set(s,b);SECD.add(s)}catch(e){erq(e)}}
  return secRows(s,t)}
 // строки секундного графика из записи: тихие секунды заполняем ценой закрытия, чтобы график шёл ровно. Пропуск, когда скринер сделок не видел, ровной линией не рисуем: цена в это время ходила
@@ -44,7 +44,7 @@ function secRu(){const now=Date.now();if(cfg.lsMode!=='ruff'||cfg.ruSec===false)
  secRT=now;add.forEach(s=>{if(secRL.includes(s)&&!SECQ.includes(s))SECQ.push(s)})}
 setInterval(async()=>{if(!SECQ.length||document.hidden||(window.bnBg&&bnBg()))return;const s=SECQ.shift();if(!D[s]||s===sel||!secRL.includes(s))return;try{await secK(s,'5s')}catch(e){erq(e)}},15000);   // история сделок весит 20 — не чаще раза в 15 с; дальше сделки пишутся по сокету бесплатно
 function secColl(){secRu();const L=[...new Set((cfg.secColl===false?[]:fav.filter(s=>D[s]).slice(0,15)).concat(secRL))],k=L.slice().sort().join();if(k===secWK&&(secW||!L.length))return;if(!secW&&L.length&&!wsOk('sec'))return;secWK=k;if(secW){secW.onclose=null;try{secW.close()}catch(e){erq(e)}secW=null}if(!L.length)return;
- secW=new WebSocket(W+'/stream?streams='+L.map(s=>s.toLowerCase()+'@aggTrade').join('/'));secW.onmessage=e=>{try{const m=JSON.parse(e.data).data;if(m&&m.e==='aggTrade'&&m.s!==sel)secAdd(m.s,+m.p,+m.q,m.T,m.a)}catch(_){erq(_)}};secW.onclose=e=>{secW=null;secWK='';setTimeout(secColl,wsBack('sec',3000,e))}}
+ secW=new WebSocket(W+'/stream?streams='+L.map(s=>s.toLowerCase()+'@aggTrade').join('/'));secW.onmessage=e=>{try{const m=JSON.parse(e.data).data;if(m&&m.e==='aggTrade'&&m.s!==sel)secAdd(m.s,+m.p,+m.q,m.T,m.a,m.m)}catch(_){erq(_)}};secW.onclose=e=>{secW=null;secWK='';setTimeout(secColl,wsBack('sec',3000,e))}}
 setInterval(secColl,5000);
 const WQ=[];let wBusy=0;
 function warm(list,front,maxAge){list.forEach(([s,t])=>{if(!s||/s$/.test(t))return;const c=KC.get(s+t);if(c&&Date.now()-c.at<(maxAge||60000))return;if(WQ.some(x=>x[0]===s&&x[1]===t))return;front?WQ.unshift([s,t]):WQ.push([s,t])});if(WQ.length>80)WQ.length=80;wRun()}
