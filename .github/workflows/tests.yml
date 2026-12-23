@@ -8,6 +8,7 @@ permissions:
 jobs:
   worker:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,6 +18,7 @@ jobs:
       - run: node tests/worker/check.mjs
   site:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -30,5 +32,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install playwright==1.63.0 && playwright install --with-deps chromium
+      - run: pip install playwright==1.63.0
+      # установка браузера иногда зависает на стороне GitHub (23.12 — больше 10 минут вместо 30 секунд): ждём 3 минуты и пробуем ещё, до трёх раз
+      - name: браузер для проверки
+        run: |
+          for i in 1 2 3; do
+            if sudo env "PATH=$PATH" "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" timeout -k 10 180 playwright install-deps chromium && timeout -k 10 180 playwright install chromium; then exit 0; fi
+            echo "попытка $i не удалась"; sleep 5
+          done
+          exit 1
       - run: ${{ matrix.cmd }}
