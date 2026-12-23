@@ -2,11 +2,16 @@
 const AN={};const anOn=()=>cfg.anOn!==false;
 function anIs(d,x){const mn=cfg.anMin||5e5,k=cfg.anK||20;return x.usd>=mn&&(x.k>=k||d.vol>0&&x.usd>=d.vol*(cfg.anVol||1.5)/100)}
 function anScan(d){if(!anOn()||!d.dens)return;const now=Date.now();for(const x of d.dens){if(!anIs(d,x))continue;const key=d.s+'|'+x.side+'|'+x.p;let a=AN[key];
-  if(!a)a=AN[key]={key,s:d.s,side:x.side,p:x.p,u0:x.usd,usd:x.usd,k:x.k,t0:x.t0||now,seen:now,st:'stand',al:{}};else{a.seen=now;if(a.st==='gone')a.st='stand';a.usd=x.usd;if(x.usd>a.u0&&a.st==='stand')a.u0=x.usd;a.k=Math.max(a.k,x.k)}a.dist=Math.abs(x.p/d.p-1)*100;a.pv=d.vol?a.u0/d.vol*100:0}
+  if(!a)a=AN[key]={key,s:d.s,side:x.side,p:x.p,u0:x.usd,usd:x.usd,k:x.k,t0:x.t0||now,seen:now,st:'stand',al:{},fu:now};else{a.seen=now;if(x.usd>=a.u0*.95)a.fu=now;if(a.st==='gone')a.st='stand';a.usd=x.usd;if(x.usd>a.u0&&a.st==='stand')a.u0=x.usd;a.k=Math.max(a.k,x.k)}a.dist=Math.abs(x.p/d.p-1)*100;a.pv=d.vol?a.u0/d.vol*100:0}
  // заявки, которых больше нет в стакане
  for(const key in AN){const a=AN[key];if(a.s!==d.s||a.seen===now)continue;anGone(a,d)}}
-function anGone(a,d){if(a.st==='eaten'||a.st==='removed')return;const crossed=a.side>0?d.p<a.p:d.p>a.p,near=Math.abs(a.p/d.p-1)*100<=.35;a.gt=Date.now();
- if(crossed||near&&a.eat>=.25){a.st='eaten';anAl(a,'eaten',d)}else{a.st='removed';if(cfg.anRm!==false&&(a.dist??9)<=.35&&Date.now()-a.t0>=3*6e4&&(a.eat||0)<.5)anAl(a,'rm',d)}}
+// съели или сняли: заявка могла просто уменьшиться рядом с ценой. Съесть её можно, только если цена до неё дошла и в эти минуты продали (для покупки) или купили (для продажи) хотя бы на половину пропавшей суммы.
+// ZEC 23.12: до заявки 0.27%, а скринер в одну секунду прислал «почти съели» и «пробой» — её сняли. true — съели, false — сняли, null — проверить не удалось
+async function anAte(a,drop){try{if(window.bnBan&&bnBan())return null;const t0=(a.fu||a.seen||Date.now())-3e3,n=Math.min(60,Math.ceil((Date.now()-t0)/6e4)+1),K=await j(`${F}/fapi/v1/klines?symbol=${a.s}&interval=1m&limit=${n}`);if(!Array.isArray(K)||!K.length)return null;
+ let v=0,hit=false;for(const k of K)if(+k[0]+6e4>t0&&(a.side>0?+k[3]<=a.p:+k[2]>=a.p)){hit=true;v+=a.side>0?+k[7]-+k[10]:+k[10]}return hit&&v>=drop*.5}catch(e){return null}}
+function anPull(a,d){a.st='removed';if(cfg.anRm!==false&&(a.dist??9)<=.35&&Date.now()-a.t0>=3*6e4&&(a.eat||0)<.5)anAl(a,'rm',d)}
+function anGone(a,d){if(a.st==='eaten'||a.st==='removed'||a.ck)return;const crossed=a.side>0?d.p<a.p:d.p>a.p,near=Math.abs(a.p/d.p-1)*100<=.35;a.gt=Date.now();
+ if(!crossed&&!near)return anPull(a,d);a.ck=1;return anAte(a,a.u0).then(ok=>{a.ck=0;if(ok??(crossed||a.eat>=.25)){a.st='eaten';anAl(a,'eaten',d)}else{if(ok===false)a.eat=0;anPull(a,d)}}).catch(erq)}
 /* монета-спуфер: маркетмейкер весь день ставит и снимает одинаковые заявки ~$500K в 0.4–0.6% от цены (NEAR 14.12: 36 «сняли» за 8 часов).
    2 снятия за час — дальше «сняли» по этой монете молчат 3 часа, одно сообщение об этом */
 let anTgD=6000;const ANRM={};function anSpoofMute(s){const n=Date.now(),r=ANRM[s]||(ANRM[s]={t:[],mute:0});if(n<r.mute)return 2;r.t=r.t.filter(x=>n-x<36e5);r.t.push(n);if(r.t.length>=3){r.mute=n+3*36e5;return 1}return 0}
@@ -32,6 +37,9 @@ async function anWatch(){if(!anOn()||anBusy)return;const now=Date.now();for(cons
   const bk=await j(`${F}/fapi/v1/depth?symbol=${a.s}&limit=100`);const nowT=Date.now(),lv=new Map();bk.bids.forEach(x=>lv.set('1|'+(+x[0]),+x[0]*+x[1]));bk.asks.forEach(x=>lv.set('-1|'+(+x[0]),+x[0]*+x[1]));
   for(const b of Object.values(AN)){if(b.s!==a.s||!(b.st==='stand'||b.st==='eat'))continue;const u=lv.get(b.side+'|'+(+b.p));b.dist=Math.abs(b.p/d.p-1)*100;if(b.dist>1.2)continue;
    if(u==null){const top=b.side>0?+bk.bids[bk.bids.length-1][0]:+bk.asks[bk.asks.length-1][0];if(b.side>0?b.p<top:b.p>top)continue;anGone(b,d);continue}
+   if(b.ck)continue;const e=Math.max(0,1-u/b.u0);if(e<=.05)b.fu=nowT;
+   // уменьшилась рядом с ценой — проверяем по сделкам. Не съели, а убавили: считаем от нового размера, а если осталась мелочь — сняли
+   if(e>=.1&&b.dist<=.35&&e>(b.ok||0)+.05){if(await anAte(b,b.u0-u)===false){b.k*=u/b.u0;b.eh=[];b.ok=b.eat=0;b.fu=nowT;b.usd=u;if(!anIs(d,{usd:u,k:b.k})){b.gt=nowT;anPull(b,d);continue}b.u0=u}else b.ok=e}
    b.usd=u;b.seen=nowT;b.eat=Math.max(0,1-u/b.u0);(b.eh=b.eh||[]).push([nowT,u]);if(b.eh.length>40)b.eh.shift();if(b.dist<=.3&&b.eat>=.1)b.st='eat';
    /* «подходит» — только если плотность простояла хотя бы 15 с: днём по DOGE дважды пришло «стоит 1с», и обе заявки потом сняли (спуфинг) */
    if(b.dist<=(cfg.anD||.3)&&nowT-(b.t0||nowT)>=15e3)anAl(b,'near',d);if(b.dist<=.35&&b.eat>=.3)anAl(b,'e30',d);if(b.dist<=.35&&b.eat>=.7)anAl(b,'e70',d)}}}catch(e){erq(e)}anBusy=0}
