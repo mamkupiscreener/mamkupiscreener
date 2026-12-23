@@ -14,7 +14,7 @@ function hlRows(){const n=Date.now(),R=[],ago=t=>{const s=Math.round((n-t)/1000)
  const dn=cfg.denList||cfg.cols.includes('den')||cfg.dmOn2||cfg.dmAl||anOn();row('Плотности',!dn?'off':age(HLT.den,3e4,12e4),!dn?'выключены':HLT.den?'проверка '+ago(HLT.den):'ещё не сканировались');
  row('ОИ под графиком',!cfg.oi?'off':oiErr?'warn':'ok',!cfg.oi?'выключен':oiErr?oiErr:'в норме');
  row('Киты Hyperliquid',!ocOn()?'off':age(HLT.wh,9e4,6e5),!ocOn()?'ончейн выключен':HLT.wh?'проверка '+ago(HLT.wh):'ещё не опрашивались');
- row('Заводы и выводы (Etherscan)',!cfg.esKey?'off':ocErr.cex?'bad':ESNO.size?'warn':'ok',!cfg.esKey?'ключ не вставлен':ocErr.cex?ocErr.cex:ESNO.size?'без платного ключа пропускаю: '+[...ESNO].join(', '):'в норме');
+ row('Заводы и выводы с бирж',!ocOn()?'off':ocErr.cex?'warn':age(HLT.cx,18e4,9e5),!ocOn()?'ончейн выключен':ocErr.cex?ocErr.cex:HLT.cx?'проверка '+ago(HLT.cx):'ещё не опрашивались');
  {const ok=TGL.find(x=>x.ok),bad=TGL.find(x=>!x.ok&&/ошиб|error|HTTP|сеть|Failed|fetch|Telegram|timeout|не удалось/i.test(x.why||''));const on=cfg.tgOn||cfg.auth;row('Telegram',!on?'off':bad&&(!ok||bad.t>ok.t)?'bad':ok?'ok':'warn',!on?'отправка выключена':bad&&(!ok||bad.t>ok.t)?'не дошло: '+(bad.why||'ошибка'):ok?'последнее сообщение '+ago(ok.t):'ещё ничего не отправлял')}
  row('Сервер 24/7',!WORKER_URL||cfg.lstOn===false?'off':age(HLT.srv,18e4,6e5),!WORKER_URL?'не настроен':cfg.lstOn===false?'проверяется через листинги — они выключены':HLT.srv?'ответил '+ago(HLT.srv):'не отвечает');
  {const L=erqTx(),un=[...(erq.m||new Map()).values()].some(o=>o.un&&n-o.t<6e5);row('Ошибки в коде',un?'warn':L.length?'off':'ok',L.length?`видов: ${L.length} — список ниже, его можно скопировать и прислать разработчику`:'нет')}
