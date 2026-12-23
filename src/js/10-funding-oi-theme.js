@@ -7,9 +7,9 @@ function frAlChk(){if(cfg.frAl===false||!mkLead)return;const thr=(cfg.frAlP||.1)
  // по одной монете — не чаще раза в 4 часа, если перекос не вырос в полтора раза (у монет с часовым фандингом алерт шёл каждую выплату)
  const L2=L.filter(d=>{const c=FRC[d.s];return !(c&&now-c.t<4*36e5&&Math.abs(d.fr)<c.a*1.5)});L2.slice(0,3).forEach(d=>FRC[d.s]={t:now,a:Math.abs(d.fr)});try{localStorage.setItem('frc',JSON.stringify(FRC))}catch(e){erq(e)}
  for(const d of L2.slice(0,3)){const left=d.nf-now;
-  const c=d.s.replace('USDT',''),neg=d.fr<0,m=Math.max(1,Math.round(left/6e4)),txt=`Фандинг ${(d.fr*100).toFixed(3)}% — выплата через ${m} мин: ${neg?'шорты платят лонгам':'лонги платят шортам'}`;
+  const c=d.s.replace('USDT',''),neg=d.fr<0,m=Math.max(1,Math.round(left/6e4)),txt=`Фандинг ${pcS(d.fr*100,3)} — выплата через ${m} мин: ${neg?'шорты платят лонгам':'лонги платят шортам'}`;
   try{arch('fr',d.s,txt,neg?1:-1)}catch(e){erq(e)}toast(`💸 ${c}: ${txt}`,d.s,15000);try{sfx(cfg.sAl)}catch(e){erq(e)}
-  if(cfg.frTg===true){try{const cc=tgCard(d,`💸 <b>Перекос фандинга</b> <code>${hx(c)}</code> ${(d.fr*100).toFixed(3)}% — выплата через ${m} мин\n${neg?'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх':'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив'}`);tgSend(cc.text,0,cc.kb,'fr')}catch(e){erq(e)}}}
+  if(cfg.frTg===true){try{const cc=tgCard(d,`💸 <b>Перекос фандинга</b> <code>${hx(c)}</code> ${pcS(d.fr*100,3)} — выплата через ${m} мин\n${neg?'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх':'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив'}`);tgSend(cc.text,0,cc.kb,'fr')}catch(e){erq(e)}}}
  for(const k in FRAL)if(now-FRAL[k]>12*36e5)delete FRAL[k]}
 const arr=r=>{if(!Array.isArray(r))throw new Error(r.msg||'ошибка');return r};
 let oiAcc=lsGet('oiacc',{});for(const k in oiAcc)if(!k.startsWith('astnh')&&!Array.isArray(oiAcc[k])||k.startsWith('bgx')&&oiAcc[k].some(z=>!z||z[1]>5e6))delete oiAcc[k];let oiAccT=0;
