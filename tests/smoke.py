@@ -1026,6 +1026,8 @@ CASES = [
     ('Клавиша Esc закрывает верхнее окно — по одному за нажатие', """(async()=>{const e=[],V=id=>{const x=$(id);return !!x&&!x.hidden&&x.getClientRects().length>0},K=()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true})),w=t=>new Promise(r=>setTimeout(r,t)),o=[cfg.seenV,cfg.view];setView('chart');try{for(const [id,f] of [['prof',()=>pfOpen()],['news',()=>newsShow(true)],['layp',()=>$('blay').click()],['hlp',()=>$('hlb').click()],['cfg',()=>openCfg('main')],['dwed',()=>{setView('dmap');const b=[...document.querySelectorAll('button')].find(b=>b.offsetParent&&/Сканирование/.test(b.textContent));b.click()}]]){f();await w(60);if(!V(id)){e.push(id+' не открылось');continue}K();await w(60);if(V(id))e.push(id+' не закрылось')}
         setView('chart');openCfg('main');pfOpen();await w(60);K();await w(40);if(V('prof')||!V('cfg'))e.push('закрылись оба окна сразу');K();await w(40);if(V('cfg'))e.push('настройки остались');return !e.length||e.join(' | ')}finally{cfg.seenV=o[0];$('cfg').hidden=true;pfClose();setView('chart')}})()"""),
     ('Сводка под графиком уходит и возвращается сразу, без рывка через секунду', """(async()=>{const o=cfg.sgStrip,e=[],V=()=>!!$('sgst')&&$('sgst').getClientRects().length>0,w=t=>new Promise(r=>setTimeout(r,t));cfg.sgStrip=true;try{setView('chart');sgStrip();await w(30);if(!V())return 'сводки нет на графике';for(const v of ['robots','arb','sig','ghost']){setView(v);await w(30);if(V())e.push(v+': сводка осталась');setView('chart');await w(30);if(!V())e.push(v+': на графике не вернулась')}return !e.length||e.join(' | ')}finally{cfg.sgStrip=o;setView('chart');sgStrip()}})()"""),
+    ('Меню «Слои»: до каждого пункта можно дотянуться на любом экране', lambda pg: layers_reach(pg)),
+    ('Маленький телефон: до фильтров арбитража и вкладок призрака можно долистать, прокрутка не сбрасывается', lambda pg: small_tabs(pg)),
     ('Магнит: проверка запускается сама', """(async()=>{const f=mgCheck;let n=0;window.mgCheck=()=>{n++};await new Promise(r=>setTimeout(r,2700));window.mgCheck=f;return n>0||'за 2.7 с ни разу не запустилась'})()"""),
     ('Живые свечи: не теряются при догрузке истории, пропуск докачивается, опоздавшая не роняет график', """(async()=>{setView('chart');const w=ms=>new Promise(r=>setTimeout(r,ms)),W0=window.WebSocket,F0=window.fetch,k0=kw,key=sel+tf,st=TSEC[tf]*1000,e=[];await getK(sel,tf);const c=KC.get(key),keep=c.k.slice();drawK(sel,c.k,true);
         const cd=t=>[t,'100','101','99','100','5',0,'500',9,'2','250','0'];let end=0;if(k0)k0.onclose=null;window.WebSocket=function(){this.send=()=>{};this.close=()=>{};this.readyState=1};
@@ -1198,6 +1200,38 @@ async def view_race(pg):
         await c.close()
     await asyncio.gather(*[one(k, v) for k, v in (('ghView', 'ghost'), ('dosView', 'dos'), ('ocView', 'chain'), ('abView', 'arb'), ('pmView', 'pump'), ('sgView', 'sig'))])
     return not bad or ' | '.join(bad)
+
+
+async def layers_reach(pg):
+    bad = []
+    try:
+        await pg.evaluate("setView('chart')")
+        for w, h in ((1280, 600), (1366, 768), (1600, 900), (820, 1180), (960, 1040), (1024, 768), (360, 640), (844, 390)):
+            await pg.set_viewport_size({'width': w, 'height': h}); await pg.wait_for_timeout(250)
+            r = await pg.evaluate("""(async()=>{const P=$('layp'),W=$('cw');W.scrollTop=0;if(P.hidden)$('blay').click();await new Promise(r=>setTimeout(r,80));const o=[],T=[...P.querySelectorAll('.tg')];for(const t of T){t.scrollIntoView({block:'nearest'});const r=t.getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(!e||!P.contains(e))o.push(t.textContent.replace('★','').trim().slice(0,14))}if(W.scrollTop>2)o.push('меню длиннее экрана, прокрутился график');W.scrollTop=0;if(!P.hidden)$('blay').click();return T.length<15?'пунктов '+T.length:o.slice(0,4).join(', ')})()""")
+            if r: bad.append(f'{w}×{h}: {r}')
+    finally:
+        await pg.set_viewport_size({'width': 1600, 'height': 900}); await pg.wait_for_timeout(300)
+    return '; '.join(bad[:5]) or True
+
+
+async def small_tabs(pg):
+    bad = []
+    try:
+        for w, h in ((360, 560), (844, 390)):
+            await pg.set_viewport_size({'width': w, 'height': h})
+            r = await pg.evaluate("""(async()=>{const o=[],w=t=>new Promise(r=>setTimeout(r,t)),m0=cfg.abMore,t0=cfg.ghTab;
+              const reach=(V,q,n)=>{const L=[...V.querySelectorAll(q)].filter(b=>b.getClientRects().length);if(!L.length)o.push(n+': кнопок нет');for(const b of L){b.scrollIntoView({block:'center'});let hid=false;for(let p=b.parentElement;p;p=p.parentElement)if(p.scrollTop>0&&getComputedStyle(p).overflowY==='hidden'){hid=true;p.scrollTop=0}/* пальцем такое не прокрутить */const r=b.getBoundingClientRect(),e=document.elementFromPoint(r.left+Math.min(r.width/2,40),r.top+r.height/2);if(hid||!e||!b.contains(e)&&!e.contains(b)){o.push(n+': не достать «'+b.textContent.trim().slice(0,16)+'»');break}}};
+              const keep=async(V,f,n)=>{const x=document.createElement('div');x.style.cssText='height:900px';V.appendChild(x);V.scrollTop=160;const s0=V.scrollTop;f();await w(60);if(V.scrollTop<s0-2)o.push(n+': прокрутка сбросилась '+s0+' → '+V.scrollTop);x.remove();V.scrollTop=0};
+              setView('arb');await w(150);const B=[...$('abv').querySelectorAll('button')].find(b=>/Ещё настройки/.test(b.textContent));if(B)B.click();await w(150);reach($('abv'),'.abh button','арбитраж');await keep($('abv'),()=>abRender(),'арбитраж');
+              const C=[...$('abv').querySelectorAll('button')].find(b=>/Скрыть настройки/.test(b.textContent));if(C)C.click();
+              setView('ghost');await w(150);reach($('ghv'),'button','призрак');await keep($('ghv'),()=>ghRender(),'призрак');
+              setView('pump');await w(150);reach($('pmv'),'.abh button','пампы');setView('dos');await w(150);reach($('dosv'),'.abh button','досье');setView('chain');await w(150);reach($('ocv'),'.abh button','ончейн');
+              cfg.ghTab=t0;setView('chart');return o.slice(0,5).join(' | ')})()""")
+            if r: bad.append(f'{w}×{h}: {r}')
+    finally:
+        await pg.evaluate("setView('chart')"); await pg.set_viewport_size({'width': 1600, 'height': 900}); await pg.wait_for_timeout(300)
+    return '; '.join(bad) or True
 
 
 async def rail_fits(pg):

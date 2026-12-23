@@ -7,7 +7,9 @@
  const sp=document.createElement('span');sp.className='tsp0';const wrap=document.createElement('span');wrap.id='laywrap';wrap.append(lb,P);
  A.append($('views'),$('vmenu'),sp,wrap);const sp2=T.querySelector('.tsp');const hx0=$('hdx'),fp0=$('feedp');B.append($('sym'),$('tf'),$('tph'),$('hb'),sp2);if(hx0)B.append(hx0);B.append($('px'));T.innerHTML='';T.append(A,B);if(fp0)T.appendChild(fp0);A.appendChild(F);
  const cnt=()=>{const n=P.querySelectorAll('.tg.on').length;$('blayn').textContent=n||'';$('blayn').hidden=!n};new MutationObserver(cnt).observe(P,{subtree:true,attributes:true,attributeFilter:['class']});cnt();
- lb.onclick=e=>{e.stopPropagation();P.hidden=!P.hidden;lb.classList.toggle('on',!P.hidden)};document.addEventListener('click',e=>{if(!P.hidden&&!e.target.closest('#laywrap')){P.hidden=true;lb.classList.remove('on')}});
+ // меню — 935 px: на ноутбуке низ уходил за экран. Не хватает высоты — в две колонки, не хватает и так — прокрутка внутри
+ const fit=()=>{if(P.hidden)return;P.classList.remove('two');P.style.maxHeight='';if(innerWidth<=800)return;const c=$('cw').getBoundingClientRect(),b=lb.getBoundingClientRect().bottom,h=Math.max(200,Math.min(innerHeight,c.bottom)-b-20);if(P.scrollHeight>h&&c.width>=600)P.classList.add('two');P.style.maxHeight=Math.round(h)+'px'};addEventListener('resize',fit);
+ lb.onclick=e=>{e.stopPropagation();P.hidden=!P.hidden;lb.classList.toggle('on',!P.hidden);fit()};document.addEventListener('click',e=>{if(!P.hidden&&!e.target.closest('#laywrap')){P.hidden=true;lb.classList.remove('on')}});
  P.querySelectorAll('.tg').forEach(b=>{if(!b.querySelector('.lysw')){const t=b.textContent;b.innerHTML=`<span>${t}</span><i class="lystar" title="Закрепить в шапке для быстрого доступа">★</i><i class="lysw"></i>`}});
  // звёздочка у слоя — кнопка этого слоя появляется в шапке рядом с «Слои»
  const PB=document.createElement('span');PB.id='laypin';wrap.prepend(PB);
