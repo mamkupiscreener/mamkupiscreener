@@ -16,12 +16,14 @@ const PMF={};let pmFastN=0;function pmFastChk(d,n){if(!(cfg.pmAl||cfg.pmView||cf
  if(pmFastN>=2||(window.bnBan&&bnBan())||(window.bnBusy&&bnBusy()))return;PMF[d.s]=n;pmFastN++;pmDeep(d,true).catch(()=>{}).finally(()=>{pmFastN--;if(cfg.pmView)try{pmRender()}catch(e){erq(e)}})}
 const pmMed=a=>{const b=a.filter(x=>x>0).sort((x,y)=>x-y);return b.length?b[b.length>>1]:0};
 // кто покупает: один размер заявки много раз (алгоритм), крупные сделки (кит) или толпа
+// «кто покупает» — только за последние 15 минут: у тихой монеты тысяча сделок — это часы, и «103 одинаковые покупки» к пампу не относились
+const pmWin=T=>T.filter(x=>Date.now()-x.T<=9e5);
 function pmWho(T){const buys=T.filter(x=>!x.m),sells=T.filter(x=>x.m),nv=x=>+x.p*+x.q,bv=buys.reduce((a,x)=>a+nv(x),0),sv=sells.reduce((a,x)=>a+nv(x),0);
  const r={bv,sv,delta:bv+sv>0?(bv-sv)/(bv+sv)*100:0,span:T.length>1?(T[T.length-1].T-T[0].T)/1000:0,kind:'crowd'};if(bv<=0)return r;
  const G={};for(const x of buys){const k=(+x.q).toPrecision(3);(G[k]||(G[k]={n:0,v:0,t:[]})).n++;G[k].v+=nv(x);G[k].t.push(x.T)}
  let top=null;for(const k in G){const g=G[k];if(g.n>=6&&(!top||g.v>top.v))top=Object.assign({q:k},g)}
  if(top){const iv=[];for(let i=1;i<top.t.length;i++)iv.push(top.t[i]-top.t[i-1]);const m=iv.reduce((a,x)=>a+x,0)/iv.length,sd=Math.sqrt(iv.reduce((a,x)=>a+(x-m)**2,0)/iv.length);
-  r.algo={n:top.n,usd:top.v/top.n,share:top.v/bv*100,tmr:m>0&&sd/m<.6,every:m/1000};}
+  r.algo={n:top.n,usd:top.v/top.n,share:top.v/bv*100,tmr:m>0&&sd/m<.6,ex:m>0&&sd/m<.3,every:m/1000};}
  const sz=buys.map(nv).sort((a,b)=>b-a),k=Math.max(1,Math.ceil(sz.length*.03)),big=sz.slice(0,k).reduce((a,x)=>a+x,0);r.big={share:big/bv*100,min:sz[k-1]};
  if(r.algo&&r.algo.share>=20)r.kind='algo';else if(r.big.share>=45&&sz.length>=20)r.kind='whale';return r}
 // где толкают: объём и начало движения по биржам (1м свечи)
@@ -81,7 +83,7 @@ async function pmDeep(d,withT){const o=PM[d.s]||(PM[d.s]={s:d.s,t0:Date.now()});
  }catch(e){o.err=1;return}
  try{const H=await j(`${F}/futures/data/openInterestHist?symbol=${d.s}&period=5m&limit=13`);if(H.length>=2){const a=+H[0].sumOpenInterest,b=+H[H.length-1].sumOpenInterest;o.oi=a>0?(b/a-1)*100:null;o.oiUsd=+H[H.length-1].sumOpenInterestValue||b*d.p||null}}catch(e){erq(e)}
  if(d.fr!=null)o.fr=d.fr;else try{o.fr=+(await j(`${F}/fapi/v1/premiumIndex?symbol=${d.s}`)).lastFundingRate}catch(e){erq(e)}if(!isFinite(o.fr))o.fr=null;
- if(withT)try{const T=await j(`${F}/fapi/v1/aggTrades?symbol=${d.s}&limit=1000`);if(Array.isArray(T)&&T.length>50)o.who=pmWho(T)}catch(e){erq(e)}
+ if(withT)try{const T=await j(`${F}/fapi/v1/aggTrades?symbol=${d.s}&limit=1000`);if(Array.isArray(T)){const W=pmWin(T);o.who=W.length>=30?pmWho(W):null}}catch(e){erq(e)}
  pmClass(o,d,1);if(o.st!=='watch'&&pmWq<5&&(!o.where||Date.now()-o.where.t>60000)){pmWq++;try{const w=await pmWhere(o);if(w)o.where=w}catch(e){erq(e)}}
  pmAlert(o,d);pmGt(o,d)}
 // Пампер из турнира призраков берёт монеты со вкладки «Пампы» сам — даже если оповещения о пампах выключены
@@ -99,8 +101,8 @@ const PMST={run:['🚀 Разгон','Цена растёт на объёме, �
 const pmDs=o=>{const b=o.buy;return o.st!=='run'||b==null||b>=52?PMST[o.st][1]:b<48?'Цена растёт, но по рынку больше продают, чем покупают — рост может не удержаться':'Цена растёт на объёме, покупают и продают почти поровну'};
 const pmRv=v=>v>=1.15?`в ${v.toFixed(1)} раза больше обычного`:v<.87?`меньше обычного (×${v.toFixed(1)})`:'как обычно';
 const pmAt=t=>{const d=new Date(t);return (d.toDateString()===new Date(Date.now()).toDateString()?'':'вчера ')+'в '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})};
-function pmWhoTx(w,full){if(!w)return'<span class="mut">–</span>';if(w.kind==='algo'){const a=w.algo;return full?`Алгоритм: одинаковые покупки по ~$${fm(a.usd)} × ${nP(a.n,'раз','раза','раз')}, это ${Math.round(a.share)}% всех покупок${a.tmr?`, ровно каждые ~${a.every<10?a.every.toFixed(1):Math.round(a.every)}с`:''}`:`🤖 алго ${Math.round(a.share)}%`}
- if(w.kind==='whale')return full?`Крупный игрок: самые большие 3% сделок дают ${Math.round(w.big.share)}% покупок (от $${fm(w.big.min)})`:`🐋 кит ${Math.round(w.big.share)}%`;return full?(w.delta<-10?'Крупного покупателя не видно, толпа больше продала, чем купила'+(w.span>0?' — за '+rbDur(w.span*1e3):''):'Покупает толпа — крупного участника не видно'):'толпа'}
+function pmWhoTx(w,full){if(!w)return w===null&&full?'Сделок мало — за 15 минут меньше 30, кто покупает, не понять':'<span class="mut">–</span>';if(w.kind==='algo'){const a=w.algo;return full?`Алгоритм: одинаковые покупки по ~$${fm(a.usd)} × ${nP(a.n,'раз','раза','раз')}, это ${Math.round(a.share)}% всех покупок${w.span>0?' за '+rbDur(w.span*1e3):''}${a.tmr?`, ${a.ex?'ровно':'примерно'} каждые ~${a.every<10?a.every.toFixed(1):Math.round(a.every)}с`:''}`:`🤖 алго ${Math.round(a.share)}%`}
+ if(w.kind==='whale')return full?`Крупный игрок: самые большие 3% сделок дают ${Math.round(w.big.share)}% покупок${w.span>0?' за '+rbDur(w.span*1e3):''} (от $${fm(w.big.min)})`:`🐋 кит ${Math.round(w.big.share)}%`;return full?(w.delta<-10?'Крупного покупателя не видно, толпа больше продала, чем купила'+(w.span>0?' — за '+rbDur(w.span*1e3):''):'Покупает толпа — крупного участника не видно'):'толпа'}
 const PMAL={},pmSg=v=>(v<0?'−':'+')+Math.abs(v||0).toFixed(1)+'%';   // «Набор» бывает и при небольшом минусе: раньше выходило «+-0.3%»
 function pmAlert(o,d){const th=cfg.pmAl||0;if(!th||o.sc<th||o.st==='dist'||o.st==='watch')return;if(cfg.pmWho&&!(o.who&&o.who.kind!=='crowd'))return;const now=Date.now();if(PMAL[o.s]&&now-PMAL[o.s]<30*6e4)return;const bag=btcAgainst(o.s,1);if(bag!=null&&(cfg.btcF||'mark')==='mute')return;PMAL[o.s]=now;
  const c=o.s.replace('USDT',''),t=`${PMST[o.st][0]} ${c} ${pmSg(o.c15)} за 15м · объём ×${(o.rv||0).toFixed(1)} · покупки ${Math.round(o.buy||0)}%`+(o.who&&o.who.kind!=='crowd'?' · '+pmWhoTx(o.who).replace(/<[^>]+>/g,''):'')+(o.where?(o.st==='acc'?` · набирают на ${PMEX[o.where.lead]}`:` · толкают на ${PMEX[o.where.lead]}`):'')+` · ${o.sc}/100`+(bag!=null?' · ⚠ против BTC':'');
