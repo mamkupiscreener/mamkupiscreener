@@ -1,8 +1,8 @@
 // ===== АЙСБЕРГИ: по цене исполнили в разы больше, чем было видно в стакане, а уровень держится — заявку всё время пополняют
 const ICE={},iceMk=[];const iceOn=()=>!!cfg.iceOn,iceThr=()=>Math.max(3e4,btMinFor(sel)*(cfg.iceK||2));
 function iceAdd(m){if(!iceOn()||m.s!==sel||!HM.ready||HM.s!==sel)return;const p=+m.p,q=+m.q,bid=!!m.m,B=bid?HM.bids:HM.asks,vis=B.get(p)||0,k=(bid?'b':'a')+p,now=Date.now();let r=ICE[k];
- if(!r||now-r.t0>9e4)r=ICE[k]={t0:now,ex:0,vis:0,k:0,mx:0,c:0,T:0,al:r&&r.al||0};if(!(Math.abs(m.T-r.T)<=5)){r.k++;r.c=0;r.T=m.T}r.c+=q;r.mx=Math.max(r.mx,r.c);r.ex+=q;r.vis=Math.max(r.vis,vis);const d=D[sel],cur=d&&d.p||p,hold=bid?cur>=p*.9995:cur<=p*1.0005;
- /* самый крупный удар не считаем — см. rbIce */if(hold&&r.ex*p>=iceThr()&&r.vis>0&&r.k>=4&&r.ex-r.mx>=3*r.vis&&(r.ex-r.mx)*p>=iceThr()/2&&now-r.al>10*6e4){r.al=now;iceAlert(sel,bid,p,r.ex*p,r.vis*p,now)}}
+ if(!r||now-r.t0>9e4)r=ICE[k]={t0:now,ex:0,vis:0,k:0,mx:0,c:0,T:0,bl:0,al:r&&r.al||0};if(!(Math.abs(m.T-r.T)<=5)){r.bl=iceBlk(r);r.k++;r.c=0;r.T=m.T}r.c+=q;r.mx=Math.max(r.mx,r.c);r.ex+=q;r.vis=Math.max(r.vis,vis);const d=D[sel],cur=d&&d.p||p,hold=bid?cur>=p*.9995:cur<=p*1.0005,h=r.ex-Math.max(r.mx,iceBlk(r));
+ /* самый крупный удар не считаем — см. rbIce */if(hold&&r.ex*p>=iceThr()&&r.vis>0&&r.k>=4&&h>=3*r.vis&&h*p>=iceThr()/2&&now-r.al>10*6e4){r.al=now;iceAlert(sel,bid,p,r.ex*p,r.vis*p,now)}}
 function iceAlert(s,bid,p,ex,vis,t){const c=s.replace('USDT',''),sd=bid?'покупку':'продажу',txt=`Айсберг на ${sd} по ${ghP(p)}: исполнили $${fm(ex)} при видимых $${fm(vis)} — заявку пополняют`;
  iceMk.unshift({s,p,bid,t,ex});if(iceMk.length>20)iceMk.pop();try{arch('ice',s,txt,bid?1:-1)}catch(e){erq(e)}toast(`🧊 ${c}: ${txt}`,s,15000);try{sfx(cfg.sAl)}catch(e){erq(e)}
  if(cfg.iceTg!==false&&D[s]&&!(cfg.alMute&&cfg.alMute.ice)){try{const cc=tgCard(D[s],`🧊 <b>Айсберг</b> <code>${hx(c)}</code> на ${sd} по ${ghP(p)}\nИсполнили <b>$${fm(ex)}</b>, а в стакане было видно $${fm(vis)} — заявку всё время пополняют, уровень держится`);tgSend(cc.text,0,cc.kb,'ice')}catch(e){erq(e)}}}

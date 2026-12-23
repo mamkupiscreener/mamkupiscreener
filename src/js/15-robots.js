@@ -66,9 +66,11 @@ function rbTwin(ex,s,side,q,iv,k){for(const y of RB.values())if(y.ex===ex&&y.s==
 const rbClk=x=>x.per<60?`раз в ${x.per} с`:`на ${x.sec}-й секунде минуты`;
 // Айсберг — заявку бьют много раз, а её подливают. Одна крупная сделка по цене, где в стакане было видно мало, — не айсберг: на живых биржах за 10 минут так выглядели
 // 14 находок из 18, причём с самой высокой уверенностью (на Gate это одиночные сделки по $100–150K). Поэтому самый крупный удар не считаем: без него должно остаться от трёх видимых объёмов и от половины порога в $
+// Удар в 30+ раз больше видимого — сделка мимо стакана (на Gate две такие по $150K при видимых $655 подряд): их не считаем вовсе. У настоящих айсбергов удар — в несколько раз больше видимого
+const iceBlk=e=>e.bl+(e.c>30*e.vis?e.c:0);
 function rbIce(ex,s,side,p,q,T){const st=rbBk[ex+'|'+s];if(!st||!st.B)return;const L=side==='BUY'?st.A:st.B;if(!L||!L.length||L[0][0]!==p)return;const mk=side==='BUY'?'SELL':'BUY',key=mk+p,now=Date.now();
- const e=st.ice[key]||(st.ice[key]={x:0,vis:0,t:now,rf:0,lq:null,t0:now,k:0,mx:0,c:0,T:0});if(!(Math.abs(T-e.T)<=5)){e.k++;e.c=0;e.T=T}e.c+=q;e.mx=Math.max(e.mx,e.c);e.x+=q;e.vis=Math.max(e.vis,L[0][1]);e.t=now;
- const h=e.x-e.mx;if(e.vis>0&&e.k>=4&&h>=3*e.vis&&h*p>=cfg.rbIce/2&&e.rf>=1&&e.x*p>=cfg.rbIce)rbHit({ex,s,type:'ice',side:mk,q:e.x,p,usd:e.x*p,n:Math.round(e.x/e.vis),nh:h/e.vis,rf:e.rf,key:p})}
+ const e=st.ice[key]||(st.ice[key]={x:0,vis:0,t:now,rf:0,lq:null,t0:now,k:0,mx:0,c:0,T:0,bl:0});if(!(Math.abs(T-e.T)<=5)){e.bl=iceBlk(e);e.k++;e.c=0;e.T=T}e.c+=q;e.mx=Math.max(e.mx,e.c);e.x+=q;e.vis=Math.max(e.vis,L[0][1]);e.t=now;
+ const h=e.x-Math.max(e.mx,iceBlk(e));if(e.vis>0&&e.k>=4&&h>=3*e.vis&&h*p>=cfg.rbIce/2&&e.rf>=1&&e.x*p>=cfg.rbIce)rbHit({ex,s,type:'ice',side:mk,q:e.x,p,usd:e.x*p,n:Math.round(e.x/e.vis),nh:h/e.vis,rf:e.rf,key:p})}
 // АПТИК — заявка одного и того же объёма, которая встаёт ровно на тик лучше лучшей цены, когда её перебивают.
 // Отличие от обычного движения цены: противоположная сторона стакана при этом стоит на месте — робот лезет внутрь спреда, а не едет вместе с ценой.
 // Раньше хватало «похожий объём (±3%) у лучшей цены сдвинулся 3 раза, шаг до 3 тиков» — на трендах и круглых объёмах это ловило мусор
