@@ -134,9 +134,12 @@ function rbAlert(x){try{ghOpen('rb',x.s,x.side==='BUY'?1:-1,`${rbTn(x)} ${x.side
  if(cfg.rbToast)toast(t,D[x.s]?x.s:null,10000,{src:'rb',dir:x.side==='BUY'?1:-1});if(cfg.rbSnd)sfx(cfg.sRb);if(cfg.rbVoice)speak(`${nm}, ${c}, ${rbExN(x.ex)}, ${rbIsSp(x.ex)?'спот':'фьючерсы'}, ${vMoney(x.usd)} долларов`);
  if(cfg.rbTg&&D[x.s]){const im=x.type==='uptick'?rbImb(x):'',cc=tgCard(D[x.s],`🤖 <b>${nm}</b> ${sd} <code>${hx(c)}</code> · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьючерсы'} · $${fm(x.usd)}${rbPatT(x)?' · '+rbPatT(x):''}`+(x.type==='uptick'?`\n${x.n} шагов${x.ticks!=null?' · +'+x.ticks+' тик.':''}${x.spm?' · '+(x.spm<10?x.spm.toFixed(1):Math.round(x.spm))+'/мин':''}${im?' · '+hx(im):''}`:''));tgSend(cc.text,0,cc.kb,'rb',{src:'rb',dir:x.side==='BUY'?1:-1,s:x.s})}}
 const rbHv=()=>cfg.rbNoHv?hvList():new Set();
-function rbList(){const hv=rbHv();return Object.values(D).filter(okS).filter(d=>!isEq(d.s)&&!hv.has(d.s)).sort((a,b)=>b.vol-a.vol).slice(0,cfg.rbN).map(d=>d.s)}
+// «самые объёмные» с запасом. Порядок по объёму меняется всё время, и раз в 10 минут из-за одной перестановки рвались и открывались заново потоки всех бирж.
+// Монета остаётся, пока не выпала из первых n·1.25; новая входит сразу, как только поднялась в первые 80%
+function stickTop(A,n,old){const far=new Set(A.slice(0,Math.ceil(n*1.25))),K=new Set(A.slice(0,Math.ceil(n*.8)));for(const s of old)if(K.size<n&&far.has(s))K.add(s);for(const s of A)if(K.size<n)K.add(s);return A.filter(s=>K.has(s))}
+function rbList(){const hv=rbHv();return stickTop(Object.values(D).filter(okS).filter(d=>!isEq(d.s)&&!hv.has(d.s)).sort((a,b)=>b.vol-a.vol).map(d=>d.s),cfg.rbN,rbSyms)}
 function rbStop(){for(const k in rbWs){const w=rbWs[k];if(w){w.onclose=null;clearInterval(w._pi);try{w.close()}catch(e){erq(e)}}delete rbWs[k]}for(const k in RBX)rbSt[k]=''}
-function rbStart(force){const L=cfg.rbOn?rbList():[],RX=eco()?cfg.rbEx.filter(k=>k==='bin'):cfg.rbEx,key=L.join()+'|'+RX.join()+(eco()?'|eco':'');if(!force&&key===rbKey)return;rbKey=key;rbSyms=L;rbStop();if(!L.length)return;
+function rbStart(force){const L=cfg.rbOn?rbList():[],RX=eco()?cfg.rbEx.filter(k=>k==='bin'):cfg.rbEx,key=L.slice().sort().join()+'|'+RX.join()+(eco()?'|eco':'');if(!force&&key===rbKey)return;rbKey=key;rbSyms=L;rbStop();if(!L.length)return;
  const FN={bin:rbBin,byb:rbByb,okx:rbOkx,bgt:rbBgt,gat:rbGat,mexc:rbMexc,bgx:rbBgx,hl:rbHl,ast:rbAst};if(cfg.rbMkt.includes('fut'))RX.forEach(k=>{try{FN[k]&&FN[k]()}catch(e){rbSt[k]='err'}});if(cfg.rbMkt.includes('spot')&&!eco())RX.filter(k=>RBSP[k]).forEach(k=>{try{rbSpot(k)}catch(e){rbSt[k+'.s']='err'}});rbRender()}
 const rbFail=k=>{rbSt[k]='err';setTimeout(()=>{if(cfg.rbOn&&rbSt[k]==='err')rbRe(k)},6e4)};
 function rbOpen(name,url,on,onopen){const o=rbWs[name];if(o){o.onclose=null;o.onmessage=null;clearInterval(o._pi);try{o.close()}catch(e){erq(e)}}/* второй такой же поток удвоил бы каждую сделку */const w=wsBg(url);rbWs[name]=w;w.onmessage=e=>{w._got=1;try{on(e.data)}catch(_){erq(_)}};w.onopen=()=>{w._op=Date.now();if(onopen)onopen(w)};w.onclose=e=>{clearInterval(w._pi);if(rbWs[name]===w){delete rbWs[name];setTimeout(()=>{if(cfg.rbOn&&!rbWs[name])rbRe(name)},wsBack('rb'+name,5000,e))}};return w}
@@ -256,6 +259,7 @@ function rbGo(s,id){rbFocus=id||null;setView('chart');if(sel!==s)pick(s);marks()
  P.addEventListener('pointerdown',e=>{const lh=e.target.closest('.lh');if(!lh||e.target.closest('.px')||e.button)return;const rc=$('cw').getBoundingClientRect(),pr=P.getBoundingClientRect();st={x:e.clientX,y:e.clientY,dx:e.clientX-pr.left,dy:e.clientY-pr.top,rc,mv:0,id:lh.parentElement.id};P.setPointerCapture(e.pointerId)});
  P.addEventListener('pointermove',e=>{if(!st)return;if(!st.mv&&Math.hypot(e.clientX-st.x,e.clientY-st.y)<5)return;st.mv=1;cfg.ppos={x:Math.max(0,Math.min(st.rc.width-60,e.clientX-st.rc.left-st.dx)),y:Math.max(40,Math.min(st.rc.height-40,e.clientY-st.rc.top-st.dy))};place()});
  P.addEventListener('pointerup',()=>{if(!st)return;if(!st.mv&&st.id){cfg.pcol[st.id]=!cfg.pcol[st.id];$(st.id).classList.toggle('pc',cfg.pcol[st.id])}st=null;save()});
+ P.addEventListener('pointercancel',()=>{if(st&&st.mv)save();st=null});
  P.addEventListener('dblclick',e=>{if(e.target.closest('.lh')){delete cfg.ppos;place();save()}})})();
 function btFlush(){const c=btCur;btCur=null;if(!c||c.usd<btMinFor(c.s))return;const a=BT[c.s]||(BT[c.s]=[]);a.push({t:c.t,side:c.side,p:c.pq/c.q,usd:c.usd});if(a.length>400)a.shift();btDirty=1;if(c.s===sel&&cfg.sBt!=='none')sfx(cfg.sBt)}
 function btAdd(m){const side=m.m?'SELL':'BUY',p=+m.p,q=+m.q,T=m.T;

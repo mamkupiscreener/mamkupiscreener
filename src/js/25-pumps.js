@@ -113,7 +113,7 @@ let rdT=0;const RDK={imp:'⚡',pd:'🔥',ps:'⤒',rb:'🤖',den:'🧱',wh:'🐋'
 function rdShow(v){cfg.rdView=v;$('rdv').hidden=!v;clearInterval(rdT);if(v){rdRender(1);rdT=setInterval(()=>{if(!document.hidden)rdRender()},2000)}vSync()}
 function rdData(){const now=Date.now(),out=[],RBm={},ANm={},ARm={},WHm={};
  if(typeof RB!=='undefined')RB.forEach(x=>{if(!rbAct(x)||x.conf<(cfg.rbConf||50))return;const o=RBm[x.s]||(RBm[x.s]={b:0,s:0,u:0,c:0});x.side==='BUY'?o.b++:o.s++;o.u+=x.usd||0;o.c=Math.max(o.c,x.conf)});
- for(const k in AN){const a=AN[k];if(a.st!=='stand'&&a.st!=='near')continue;const o=ANm[a.s];if(!o||a.dist<o.dist)ANm[a.s]=a}
+ for(const k in AN){const a=AN[k];if(!anLive(a))continue;const o=ANm[a.s];if(!o||a.dist<o.dist)ANm[a.s]=a}
  for(const a of ARC){if(now-a.t>15*6e4)break;if(!a.s)continue;const o=ARm[a.s]||(ARm[a.s]={n:0,k:{},last:null});o.n++;o.k[a.k]=(o.k[a.k]||0)+1;if(!o.last&&a.dir)o.last=a}
  try{for(const w of whAgg())if(w.s)WHm[w.s]=w}catch(e){erq(e)}
  for(const s in D){const d=D[s];if(!d||!d.p||!okS(d))continue;const m1=pmCh(d,1),m5=pmCh(d,5),m15=pmCh(d,15),pm=typeof PM!=='undefined'?PM[s]:null,rb=RBm[s],an=ANm[s],ar=ARm[s],wh=WHm[s];

@@ -15,7 +15,7 @@ function sgScore(){const now=Date.now(),S={},g=s=>S[s]||(S[s]={s,v:0,dir:0,why:[
  const W={imp:[10,'импульс'],pd:[12,'памп'],ps:[6,'прострел'],lc:[9,'каскад'],flow:[8,'поток'],wh:[8,'кит'],dex:[6,'DEX'],cex:[5,'завод/вывод'],sm:[6,'умный кошелёк'],mg:[7,'у уровня'],ice:[6,'айсберг'],rb:[5,'робот'],den:[5,'плотность'],lst:[15,'листинг'],fr:[5,'фандинг']},cnt={};
  for(const a of ARC){if(now-a.t>30*6e4)break;const w=W[a.k];if(!w)continue;const k=a.s+a.k;cnt[k]=(cnt[k]||0)+1;if(cnt[k]>2)continue;add(a.s,w[0]*(1-(now-a.t)/(30*6e4)*.5),w[1],a.dir||0)}
  try{RB.forEach(x=>{if(rbAct(x)&&x.type!=='mm')add(x.s,Math.min(8,(x.conf||0)/12),'робот',x.side==='BUY'?1:-1)})}catch(e){erq(e)}
- try{for(const a of Object.values(AN))if((a.st==='stand'||a.st==='near')&&a.dist!=null&&a.dist<=1)add(a.s,8,'плотность рядом',0)}catch(e){erq(e)}
+ try{for(const a of Object.values(AN))if(anLive(a)&&a.dist!=null&&a.dist<=1)add(a.s,8,a.st==='eat'?'плотность разъедают':'плотность рядом',0)}catch(e){erq(e)}
  for(const s in S){const d=D[s],m5=pmCh(d,5);if(m5!=null)add(s,Math.min(15,Math.abs(m5)*3),'',m5>0?1:-1)}
  return Object.values(S).map(o=>(o.v=Math.round(Math.min(100,o.v)),o)).filter(o=>o.v>=25).sort((a,b)=>b.v-a.v)}
 // ===== ГДЕ СЕЙЧАС ХОДИТ: размах последнего часа к обычному часу монеты (d.hM — медиана за сутки). История август–ноябрь, срез каждые 30 минут:
@@ -40,8 +40,8 @@ function sgCards(){const now=Date.now(),O={run:[],rb:[],wh:[]},S={run:new Set(),
  try{const L=[];RB.forEach(x=>{if(rbAct(x)&&x.type!=='mm')L.push(x)});L.sort((a,b)=>(b.usd||0)-(a.usd||0));
   for(const x of L.slice(0,14)){const T=RBT[x.type]||[x.type,'#94a3b8'];add('rb',{s:x.s,t:x.last,tag:rbTn(x).toLowerCase(),c:T[1],big:x.flow?rbUs(x):'$'+fm(x.usd||0)+(x.iv>0&&x.type!=='ice'?' / '+(x.iv<10?(+x.iv).toFixed(1).replace('.0',''):Math.round(x.iv))+' с':''),dir:x.side==='BUY'?1:-1,ds:`${x.flow?`${rbTn(x)}, ${Math.round(x.share*100)}% ленты`:`${T[0]} ${x.side==='BUY'?'на покупку':'на продажу'}`}, уверенность ${x.conf||0}%`+(x.ex?' · '+((typeof rbExN==='function'&&rbExN(x.ex))||x.ex):''),st:(x.conf||0)>=75})}}catch(e){erq(e)}
  // аномальные плотности у цены
- try{Object.values(AN).filter(a=>(a.st==='stand'||a.st==='near')&&a.dist!=null).sort((a,b)=>b.usd-a.usd).slice(0,10).forEach(a=>{const em=typeof eatMin==='function'?eatMin(a.s,a.usd):null;
-  add('rb',{s:a.s,key:a.s+'|den',t:a.t0||now,tag:'плотность',c:cfg.col.lv||'#2b59e8',big:'$'+fm(a.usd),dir:a.side>0?1:-1,ds:`${a.side>0?'Покупка':'Продажа'} по ${ghP(a.p)} — в ${(+a.dist).toFixed(2)}% от цены`+(em!=null?' · съедят за '+eatTx(em):''),st:a.dist<=1})})}catch(e){erq(e)}
+ try{Object.values(AN).filter(a=>anLive(a)&&a.dist!=null).sort((a,b)=>b.usd-a.usd).slice(0,10).forEach(a=>{const em=typeof eatMin==='function'?eatMin(a.s,a.usd):null;
+  add('rb',{s:a.s,key:a.s+'|den',t:a.t0||now,tag:'плотность',c:cfg.col.lv||'#2b59e8',big:'$'+fm(a.usd),dir:a.side>0?1:-1,ds:`${a.side>0?'Покупка':'Продажа'} по ${ghP(a.p)} — в ${(+a.dist).toFixed(2)}% от цены`+(a.st==='eat'?` · съели ${Math.round((a.eat||0)*100)}%`:'')+(em!=null?' · съесть '+eatFr(em):''),st:a.dist<=1})})}catch(e){erq(e)}
  // киты Hyperliquid: кто сильнее всего добавил за час
  try{whAgg().filter(o=>o.s&&D[o.s]&&Math.abs(o.d1||0)>=25e4).sort((a,b)=>Math.abs(b.d1)-Math.abs(a.d1)).slice(0,5).forEach(o=>add('wh',{s:o.s,key:o.s+'|whl',t:now-6e5,tm:'за час',tag:'киты · '+(o.d1>0?'в лонг':'в шорт'),c:o.d1>0?cfg.col.g:cfg.col.r,big:(o.d1>0?'+':'−')+'$'+fm(Math.abs(o.d1)),dir:o.d1>0?1:-1,ds:`Лонги $${fm(o.L)} · шорты $${fm(o.S)} у китов Hyperliquid`,st:Math.abs(o.d1)>=1e6}))}catch(e){erq(e)}
  // всё остальное — из архива алертов за последний час
@@ -126,14 +126,14 @@ $('dmv').onclick=e=>{const t=e.target;
   const x=b.dataset.dwx;if(x==='cancel'||x==='close'){$('dwed').hidden=true;return}
   if(x==='del'){cfg.dw=cfg.dw.filter(w=>w.id!=dwEdit.w.id);save();$('dwed').hidden=true;dmRender();return}
   if(x==='ok'){const w=dwEdit.w;w.name=(w.name||'').trim()||'Окно';let tile=0;if(dwEdit.isNew){const f=dwFree(w.w||380,w.h||300);tile=f.full;delete f.full;Object.assign(w,f);(cfg.dw=cfg.dw||[]).push(w)}else{const i=cfg.dw.findIndex(z=>z.id==w.id);if(i>=0){const el=$('dws').querySelector(`.dwin[data-id="${w.id}"]`);cfg.dw[i]=w}}save();$('dwed').hidden=true;dmRender();if(tile){dwTile();dmRender()}return}return}
- const row=t.closest('tr[data-s]');if(row){pick(row.dataset.s);if(cfg.tt)tigerSend(row.dataset.s)}};
+ const row=t.closest('tr[data-s]');if(row){if(tchUI())dmToggle(false);/* пальцем — сразу на график: двойного клика на телефоне нет */pick(row.dataset.s);if(cfg.tt)tigerSend(row.dataset.s)}};
 $('dmv').oninput=e=>{const t=e.target;if(!dwEdit)return;if(t.dataset.dn)dwEdit.w.name=t.value;if(t.dataset.dl)dwEdit.w.list=t.value};
 $('dmv').ondblclick=e=>{const n=e.target.closest('.dwn');if(n){const id=n.closest('.dwin').dataset.id,w=cfg.dw.find(z=>z.id==id),v=prompt?null:null;n.contentEditable='true';n.focus();document.getSelection().selectAllChildren(n);n.onblur=()=>{n.contentEditable='false';w.name=n.textContent.trim()||w.name;save()};n.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();n.blur()}};return}
  const row=e.target.closest('tr[data-s]');if(row){dmToggle(false);pick(row.dataset.s)}};
 $('dmv').addEventListener('pointerdown',e=>{const tb=e.target.closest('.dwt');if(!tb||e.target.closest('button')||e.target.closest('[contenteditable=true]'))return;const el=tb.parentElement,w=cfg.dw.find(z=>z.id==el.dataset.id);if(!w)return;
  e.preventDefault();const sx=e.clientX-(w.x??0),sy=e.clientY-(w.y??0),S=$('dws');dwDrag=1;el.classList.add('drag');S.appendChild(el);
- const mv=ev=>{w.x=Math.max(0,Math.min(S.clientWidth-el.offsetWidth,ev.clientX-sx));w.y=Math.max(0,Math.min(S.clientHeight-el.offsetHeight,ev.clientY-sy));el.style.left=w.x+'px';el.style.top=w.y+'px';el.style.maxWidth=(S.clientWidth-w.x)+'px';el.style.maxHeight=(S.clientHeight-w.y)+'px'},up=()=>{dwDrag=0;el.classList.remove('drag');removeEventListener('pointermove',mv);removeEventListener('pointerup',up);save()};
- addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+ const mv=ev=>{w.x=Math.max(0,Math.min(S.clientWidth-el.offsetWidth,ev.clientX-sx));w.y=Math.max(0,Math.min(S.clientHeight-el.offsetHeight,ev.clientY-sy));el.style.left=w.x+'px';el.style.top=w.y+'px';el.style.maxWidth=(S.clientWidth-w.x)+'px';el.style.maxHeight=(S.clientHeight-w.y)+'px'},up=()=>{dwDrag=0;el.classList.remove('drag');removeEventListener('pointermove',mv);for(const t of ['pointerup','pointercancel'])removeEventListener(t,up);save()};
+ addEventListener('pointermove',mv);for(const t of ['pointerup','pointercancel'])addEventListener(t,up)});
 $('balv').onclick=()=>{cfg.alOn=!cfg.alOn;save();$('balv').classList.toggle('on',cfg.alOn);alevLoad(sel)};
 $('bmg').onclick=()=>mgToggle('coins');$('bmtf').onclick=()=>mgToggle('mtf');
 $('bden').onclick=()=>{cfg.denOn=!cfg.denOn;save();$('bden').classList.toggle('on',cfg.denOn);denMain()};

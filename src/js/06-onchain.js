@@ -151,7 +151,10 @@ function ocRender(full){const V=$('ocv');if(!V||!cfg.ocView)return;const tab=cfg
  if(full||!V.querySelector('.abh')){V.innerHTML=`<div class="abh"><div class="abt"><b>🐋 Ончейн <sup class="beta">бета</sup></b></div><div class="abhow">Куда заходят большие деньги: позиции китов Hyperliquid (они видны всем), закупки и сбросы на DEX, заводы монет на биржи и выводы с них, кошельки, которые раньше уже заходили до пампов. Только открытые данные — ничего покупать не нужно.</div><div class="abf ocabf"></div></div><div class="abl"></div>`}
  const tabs=[['wh','🐋 Киты Hyperliquid'],['dex','💧 DEX'],['cex','🏦 Заводы и выводы'],['sm','🧠 Умные кошельки']];
  V.querySelector('.ocabf').innerHTML=tabs.map(([k,n])=>`<button class="chip ${tab===k?'on':''}" data-octab="${k}">${n}</button>`).join('')+`<span class="ghj-sp"></span><button class="chip ${cfg.ocTg!==false?'on':''}" data-octg="1">✈ Алерты в Telegram</button><button class="chip ${ocOn()?'on':''}" data-ocon="1">${ocOn()?'⏸ Работает':'▶ Включить'}</button>`;
- const B=V.querySelector('.abl');if(B.matches(':active'))return;const sc=B.scrollTop;B.innerHTML='<div class="ghj ocb">'+(tab==='wh'?ocWh():tab==='dex'?ocDex():tab==='cex'?ocCex():ocSm())+'</div>';B.scrollTop=sc}
+ const B=V.querySelector('.abl');if(B.matches(':active'))return;// вкладка перерисовывается каждые 5 секунд: пока человек печатает — не трогаем, а вставленный, но ещё не сохранённый ключ и раскрытый список адресов переносим
+ const AE=document.activeElement;if(!full&&AE&&B.contains(AE)&&/^(INPUT|TEXTAREA)$/.test(AE.tagName))return;
+ const dr=['eskey','exax'].map(i=>{const e=$(i);return e&&e.value!==e.defaultValue?[i,e.value]:null}).filter(Boolean),dt=!!B.querySelector('details[open]');
+ const sc=B.scrollTop;B.innerHTML='<div class="ghj ocb">'+(tab==='wh'?ocWh():tab==='dex'?ocDex():tab==='cex'?ocCex():ocSm())+'</div>';if(tab==='cex'){dr.forEach(([i,v])=>{const e=$(i);if(e)e.value=v});const q=B.querySelector('details');if(q&&dt)q.open=true}B.scrollTop=sc}
 const ocAgo=t=>{const s=(Date.now()-t)/1000;return s<60?Math.round(s)+' с':s<3600?Math.round(s/60)+' мин':s<86400?Math.round(s/3600)+' ч':Math.round(s/86400)+' дн'};
 const ocCoin=s=>s?`<b class="occ" data-ocgo="${s}">${s.replace('USDT','')}</b>`:'';
 function ocWh(){const A=whAgg().sort((a,b)=>(b.L+b.S)-(a.L+a.S)),done=OC.wl.filter(w=>whP(w.a)).length;

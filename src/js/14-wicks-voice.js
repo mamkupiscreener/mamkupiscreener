@@ -1,7 +1,7 @@
 // ===== scanner: wicks / прострелы
 let psWs=null,psKey='',psCnt=0;const psLast={},psX={},psSt={},psAg={};
 const PSX={bin:'Binance',byb:'Bybit',okx:'OKX',bgt:'Bitget',gat:'Gate',mexc:'MEXC',bgx:'BingX',ast:'Aster'};
-function psStart(){const syms=cfg.psOn?Object.values(D).filter(okS).sort((a,b)=>b.vol-a.vol).slice(0,cfg.psN).map(d=>d.s):[],ex=(cfg.psEx||['bin']).filter(k=>PSX[k]&&(!eco()||k==='bin')),key=syms.join()+'|'+cfg.psTf+'|'+ex.join();if(key===psKey&&(Object.keys(psX).length||!syms.length))return;psKey=key;psCnt=syms.length;
+function psStart(){const syms=cfg.psOn?stickTop(Object.values(D).filter(okS).sort((a,b)=>b.vol-a.vol).map(d=>d.s),cfg.psN,psKey.split('|')[0].split(',')).sort():[],ex=(cfg.psEx||['bin']).filter(k=>PSX[k]&&(!eco()||k==='bin')),key=syms.join()+'|'+cfg.psTf+'|'+ex.join();if(key===psKey&&(Object.keys(psX).length||!syms.length))return;psKey=key;psCnt=syms.length;
  for(const k in psX){const w=psX[k];w.onclose=null;clearInterval(w._pi);try{w.close()}catch(e){erq(e)}delete psX[k]}if(psWs){psWs.onclose=null;try{psWs.close()}catch(e){erq(e)}psWs=null}if(!syms.length)return;
  ex.forEach(k=>{try{psFeed(k,syms)}catch(e){psSt[k]='err'}})}
 function psWsOpen(k,url,on,onopen){const o=psX[k];if(o){o.onclose=null;o.onmessage=null;clearInterval(o._pi);try{o.close()}catch(e){erq(e)}}const w=wsBg(url);w.binaryType='arraybuffer';psX[k]=w;psSt[k]='…';w.onmessage=e=>{psSt[k]='ok';try{on(e.data,w)}catch(_){erq(_)}};w.onopen=()=>{try{onopen&&onopen(w)}catch(_){erq(_)}};w.onclose=e=>{clearInterval(w._pi);if(psX[k]===w){delete psX[k];psSt[k]='…';setTimeout(()=>{if(cfg.psOn&&!psX[k]&&(cfg.psEx||['bin']).includes(k)){const syms=psKey.split('|')[0].split(',').filter(Boolean);if(syms.length)psFeed(k,syms)}},wsBack('ps'+k,4000,e))}};return w}
