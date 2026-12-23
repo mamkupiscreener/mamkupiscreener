@@ -106,7 +106,7 @@ $('ct').oninput=e=>{const t=e.target;
 $('boi').onclick=()=>{cfg.oi=!cfg.oi;cfg.oiAuto=0;cfg.moiAuto=0;save();syncBtns();oiBuild(1)};
 $('bmo').onclick=()=>{cfg.moi=!cfg.moi;cfg.moiAuto=0;cfg.oiAuto=0;cfg.oi=true;save();syncBtns();oiBuild(1)};
 $('bc').querySelector('.vl').onclick=()=>{cfg.showC=!cfg.showC;save();syncBtns();dirty=1};$('bs').querySelector('.vl').onclick=()=>{cfg.showS=!cfg.showS;save();syncBtns();dirty=1};
-$('tools').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.tx){if(t.dataset.tx==='rot')cfg.tHz=!cfg.tHz;else cfg.tCol=!cfg.tCol;save();tState();return}const k=t.dataset.tl;if(!k)return;
+$('tools').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.tx){if(t.dataset.tx==='rot'){const z=$('tools').classList.contains('hz');cfg.tHz=!z;cfg.tV=z}else cfg.tCol=!cfg.tCol;save();tState();return}const k=t.dataset.tl;if(!k)return;
  if(k==='mag'){cfg.mag={off:'weak',weak:'strong',strong:'off'}[cfg.mag];toast('Магнит: '+{off:'выкл',weak:'слабый',strong:'сильный'}[cfg.mag]);theme();save();syncBtns()}
  else if(k==='clr'){const n=(cfg.lv[sel]||[]).length+(cfg.rays[sel]||[]).length+((cfg.tls||{})[sel]||[]).length,m=cfg.al.filter(a=>a.s===sel).length;if(!n&&!m){tlPend=null;rl=null;lines();return toast('На этой монете нет рисунков и алертов')}drSnap(sel);toastUndo(`Стёрто на ${sel.replace('USDT','')}: `+[n?nP(n,'рисунок','рисунка','рисунков'):'',m?nP(m,'алерт','алерта','алертов'):''].filter(Boolean).join(' и '));delete cfg.lv[sel];delete cfg.rays[sel];delete cfg.tls[sel];tlPend=null;cfg.al=cfg.al.filter(a=>a.s!==sel);rl=null;save();lines()}
  else if(k==='fs'){document.fullscreenElement?document.exitFullscreen():$('cw').requestFullscreen&&$('cw').requestFullscreen()}
@@ -122,7 +122,10 @@ function drDel([k,i]){const L=drL(k);if(!L[i]&&L[i]!==0)return;drSnap(sel);L.spl
 $('chart').addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-tchAt<1500)return;/* палец — своё долгое нажатие, с вопросом */if(tool){pend=null;setTool(null);return}const rc=$('chart').getBoundingClientRect(),h=drHit(e.clientX-rc.left,e.clientY-rc.top);if(h)drDel(h)});
 $('hs').onmousedown=e=>{e.preventDefault();document.body.classList.add('rsz');const mv=ev=>{const rc=$('cw').getBoundingClientRect();cfg.oh=Math.round(Math.max(10,Math.min(85,(rc.bottom-ev.clientY)/rc.height*100)));$('oip').style.height=cfg.oh+'%'},up=()=>{document.body.classList.remove('rsz');removeEventListener('mousemove',mv);removeEventListener('mouseup',up);save();syncR()};addEventListener('mousemove',mv);addEventListener('mouseup',up)};
 $('hs').ondblclick=()=>{cfg.oh=34;layoutOI();save()};
-function tState(){const T=$('tools');T.classList.toggle('hz',!!cfg.tHz);T.classList.toggle('col',!!cfg.tCol);setTimeout(()=>window.tPlace&&tPlace(),320)}
+// стоячая панель выше самого графика (маленький ноутбук, открыт ОИ) — кладём её набок: она закрывала график ОИ. Повернули или передвинули сами — не трогаем
+const tAuto=()=>innerWidth>820&&!cfg.tpos&&!cfg.tV&&!cfg.tCol&&$('chart').clientWidth>620&&$('chart').clientHeight>0&&$('chart').clientHeight<400;
+function tFit(){if($('tools').classList.contains('hz')!==(!!cfg.tHz||tAuto()))tState()}
+function tState(){const T=$('tools');T.classList.toggle('hz',!!cfg.tHz||tAuto());T.classList.toggle('col',!!cfg.tCol);setTimeout(()=>window.tPlace&&tPlace(),320)}
 (()=>{const T=$('tools'),G=T.querySelector('.tgrip'),place=()=>{if(!cfg.tpos){T.style.left='';T.style.top='';return}const W=$('cw'),mx=W.clientWidth-T.offsetWidth-4,my=W.clientHeight-T.offsetHeight-4;T.style.left=Math.max(4,Math.min(mx,cfg.tpos.x))+'px';T.style.top=Math.max(4,Math.min(my,cfg.tpos.y))+'px'};window.tPlace=place;tState();place();addEventListener('resize',place);
  G.onpointerdown=e=>{e.preventDefault();G.setPointerCapture(e.pointerId);const rc=$('cw').getBoundingClientRect(),tr=T.getBoundingClientRect(),dx=e.clientX-tr.left,dy=e.clientY-tr.top;T.classList.add('drag');
   G.onpointermove=ev=>{cfg.tpos={x:ev.clientX-rc.left-dx,y:ev.clientY-rc.top-dy};place()};G.onpointerup=()=>{G.onpointermove=null;T.classList.remove('drag');save()}};
