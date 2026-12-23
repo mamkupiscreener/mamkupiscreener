@@ -61,7 +61,7 @@ $('ct').onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;
  else if(x.rbupl){cfg.rbUpLead=!cfg.rbUpLead}else if(x.rbstop){cfg.rbStopAl=!cfg.rbStopAl}else if(x.scq){cfg.scQ=cfg.scQ===false}else if(x.scstr){cfg.scStrong=!cfg.scStrong}else if(x.oionly){cfg.oiOnly=!cfg.oiOnly}else if(x.btcf){cfg.btcF=x.btcf}else if(x.btcfp){cfg.btcFP=+x.btcfp}else if(x.vtest){vDiag();return}else if(x.vrate){cfg.vRate=+x.vrate;TTSC.clear();save();cfgUI(1);vDiag();return}else if(x.vsrc){cfg.vSrc=x.vsrc;ttsFail=0;save();cfgUI(1);vDiag();return}
  else if(x.bladd){let s=$('bl').value.trim().toUpperCase();if(!s)return;if(!s.endsWith('USDT'))s+='USDT';if(!cfg.bl.includes(s))cfg.bl.push(s)}
  else if(x.bd)cfg.bl=cfg.bl.filter(s=>s!==x.bd);
- else if(x.imp){try{const o=JSON.parse($('io').value);if(!o||!o.cfg||typeof o.cfg!=='object')throw 0;BAKNO.forEach(k=>delete o.cfg[k]);Object.assign(cfg,cfgFit(o.cfg));if(Array.isArray(o.fav))fav=o.fav.filter(x=>typeof x==='string');norm();volUI();oiBuild(1);lines()}catch(err){return toast('Неверный формат настроек')}}
+ else if(x.imp){try{const o=JSON.parse($('io').value);if(!o||!o.cfg||typeof o.cfg!=='object')throw 0;o.cfg=bakTxt(o.cfg);BAKNO.forEach(k=>delete o.cfg[k]);Object.assign(cfg,cfgFit(o.cfg));if(Array.isArray(o.fav))fav=bakTxt(o.fav).filter(x=>typeof x==='string');norm();volUI();oiBuild(1);lines()}catch(err){return toast('Неверный формат настроек')}}
  else if(x.nh)cfg.nhOn=!cfg.nhOn;else if(x.dn)cfg.dnOn=!cfg.dnOn;else if(x.dnv)cfg.dnN=+x.dnv;else if(x.dm)cfg.dmOn=!cfg.dmOn;else if(x.dmv)cfg.dmV=+x.dmv;else if(x.dh)cfg.dHide=!cfg.dHide;
  else if(x.scn){cfg.scOn=!cfg.scOn;impRender()}else if(x.scka!=null&&x.scka!=='')cfg.scK=+x.scka;else if(x.scp)cfg.scP=+x.scp;else if(x.scw)cfg.scW=+x.scw;else if(x.scd)cfg.scD=x.scd;else if(x.scv)cfg.scV=+x.scv;
  else if(x.tgon)cfg.tgOn=!cfg.tgOn;else if(x.tgal)cfg.tgAl=!cfg.tgAl;else if(x.tgimg)cfg.tgImg=cfg.tgImg===false;else if(x.syon){cfg.syncOff=!cfg.syncOff;setTimeout(syUI,50)}else if(x.sypush){if(!cfg.auth)return toast('Сначала войдите через Telegram');syPush(1).then(()=>toast(syErr?'☁ '+syErr:'☁ Сохранено на сервер'));return}else if(x.sypull){if(!cfg.auth)return toast('Сначала войдите через Telegram');syPull(1,+x.sypull-1);return}else if(x.ghverd)cfg.ghVerd=cfg.ghVerd===false;else if(x.tgsc)cfg.tgSc=!cfg.tgSc;
@@ -131,9 +131,12 @@ $('sp').onpointerdown=e=>{if(e.button)return;e.preventDefault();dragged=1;const 
  up=()=>{if(done)return;done=1;ov.remove();document.body.classList.remove('spdrag');['pointermove','mousemove'].forEach(t=>removeEventListener(t,mv,true));['pointerup','mouseup','pointercancel','blur'].forEach(t=>removeEventListener(t,up,true));document.removeEventListener('mouseleave',up);save()};
  ['pointermove','mousemove'].forEach(t=>addEventListener(t,mv,true));['pointerup','mouseup','pointercancel','blur'].forEach(t=>addEventListener(t,up,true));document.addEventListener('mouseleave',up);setTimeout(()=>{if(!done)ov.onpointerdown=up},0)};
 $('sp').onmousedown=e=>e.preventDefault();
+// монета в чёрный список — с кнопкой «Вернуть»: промах правой кнопкой убирал монету молча, а запись повторялась. Возвращаем и звезду на прежнее место
+function blPut(s){let i=fav.indexOf(s);if(!cfg.bl.includes(s))cfg.bl.push(s);fav=fav.filter(x=>x!==s);save();dirty=1;document.querySelectorAll('#toasts .blu').forEach(b=>{if(b.dataset.s===s){if(i<0)i=+b.dataset.i;b.closest('.ts').remove()}});toast(s.replace('USDT','')+' в чёрном списке',null,9000);const T=$('toasts').lastChild;if(!T)return;
+ const b=document.createElement('button');b.type='button';b.className='tsu blu';b.dataset.s=s;b.dataset.i=i;b.textContent='Вернуть';b.onclick=e=>{e.stopPropagation();cfg.bl=cfg.bl.filter(x=>x!==s);if(i>=0&&!fav.includes(s))fav.splice(i,0,s);save();dirty=1;T.remove()};T.classList.add('tsf');T.appendChild(b)}
 $('tb').onmousedown=e=>{const tr=e.target.closest('tr');if(!tr)return;if(e.button===1){e.preventDefault();return}if(e.button)return;const s=tr.dataset.s;
  if(e.target.closest('[data-f]')){fav=fav.includes(s)?fav.filter(x=>x!==s):[...fav,s];save();dirty=1;return}
- if(e.target.closest('[data-bl]')){if(!cfg.bl.includes(s))cfg.bl.push(s);fav=fav.filter(x=>x!==s);save();dirty=1;toast(s.replace('USDT','')+' в чёрном списке · нажмите, чтобы вернуть',0,6000);const T=$('toasts').lastChild;if(T){T.title='Вернуть монету';T.onclick=()=>{cfg.bl=cfg.bl.filter(x=>x!==s);save();dirty=1;T.remove()}}return}
+ if(e.target.closest('[data-bl]')){blPut(s);return}
  try{navigator.clipboard.writeText(s.replace('USDT','')).catch(()=>{})}catch(_){erq(_)}pick(s)};
 let miniC=null,miniS=null,miniT=null,miniCur='';
 function miniShow(tr){const s=tr.dataset.s;let M=$('mini');if(!M){M=document.createElement('div');M.id='mini';M.innerHTML='<div class="mnh"></div><div class="mnc"></div>';document.body.appendChild(M)}
@@ -149,7 +152,7 @@ $('tb').addEventListener('mouseleave',miniHide);addEventListener('blur',miniHide
 let hovT=null;$('tb').onmouseover=e=>{const tr=e.target.closest('tr');if(!tr||tr.dataset.s===sel)return;clearTimeout(hovT);hovT=setTimeout(()=>warm([[tr.dataset.s,tf]],true,30000),40)};
 $('tf').onmouseover=e=>{const t=e.target.dataset&&e.target.dataset.t;if(t&&t!==tf)warm([[sel,t]],true,30000)};
 setInterval(()=>{if(!document.hidden&&vis.length)warm(vis.slice(0,30).map(s=>[s,tf]),false,90000)},20000);
-$('tb').oncontextmenu=e=>{const tr=e.target.closest('tr');if(!tr)return;e.preventDefault();if(cfg.tt&&!e.shiftKey)return tigerSend(tr.dataset.s);cfg.bl.push(tr.dataset.s);save();dirty=1;toast(tr.dataset.s.replace('USDT','')+' убрана в чёрный список (вернуть: настройки → Список монет)')};
+$('tb').oncontextmenu=e=>{const tr=e.target.closest('tr');if(!tr)return;e.preventDefault();if(cfg.tt&&!e.shiftKey)return tigerSend(tr.dataset.s);blPut(tr.dataset.s)};
 $('tb').onauxclick=e=>{if(e.button!==1)return;const tr=e.target.closest('tr');if(tr&&cfg.tt)tigerSend(tr.dataset.s)};
 $('lq').onclick=e=>{if(e.target.closest('[data-pclose]')){cfg.lqOn=false;save();lqSync();return}const w=e.target.closest('.lr');if(w)pick(w.dataset.s)};
 $('imp').onclick=e=>{if(e.target.closest('[data-pclose]')){cfg.impOn=false;save();impRender();toast('Панель импульсов скрыта. Вернуть: кнопка «Импульсы»');return}const w=e.target.closest('.lr');if(w)openImp(w.dataset.s)};

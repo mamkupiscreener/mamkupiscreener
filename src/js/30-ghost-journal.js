@@ -146,7 +146,7 @@ function ghArbTick(){if(!GH.ap)GH.ap=[];if(!GH.ah)GH.ah=[];const now=Date.now();
  for(const p of GH.ap){const b=ghArbQ(p.bu,p.s),a=ghArbQ(p.se,p.s);if(!(b&&a&&b.b>0&&a.a>0)||!fresh(p.bu)||!fresh(p.se)){const age=(now-p.t)/6e4;if(age>=(cfg.ghArbT||60)+10){ghArbClose(p,p.lb||p.pa,p.la||p.pb,`нет свежих цен с ${!fresh(p.bu)||!b?abTx(p.bu):abTx(p.se)} — закрыл по последним известным`,1);ch=1}continue}
   p.seen=now;p.lb=b.b;p.la=a.a;const r=ghArbR(p,b.b,a.a),age=(now-p.t)/6e4;p.cur=r;if(r>(p.pk??-1e9))p.pk=r;
   const spx=(a.a/b.b-1)*100;p.spx=spx;
-  if(spx<=.05){ghArbClose(p,b.b,a.a,`спред сошёлся (${spx.toFixed(2)}%)`);ch=1}
+  if(spx<=.05){ghArbClose(p,b.b,a.a,`спред сошёлся (${pcS(spx,2)})`);ch=1}
   else if(r>=(p.sp0-p.fee)*.75&&r>0){ghArbClose(p,b.b,a.a,`забрал ${Math.round(r/(p.sp0-p.fee)*100)}% спреда`);ch=1}
   else if(r<=-3&&age<1){ghArbClose(p,b.b,a.a,'',1);(GH.abBan||(GH.abBan={}))[p.s]=now+864e5;ch=1}   // за секунды −3% и хуже — это не рынок, а кривые цены (разные монеты под одним тикером, зависшая котировка): сделку не считаем, связку в бан на сутки
   else if(r<=-1){ghArbClose(p,b.b,a.a,`спред разошёлся ещё сильнее — стоп −1%`);ch=1}

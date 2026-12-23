@@ -55,7 +55,7 @@ document.addEventListener('click',e=>{const t=e.target;if(t.closest('[data-bakx]
 function bakExport(){const o=bakObj();const b=new Blob([JSON.stringify(o)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mamkupi-settings-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Файл настроек сохранён в «Загрузки»')}
 function bakImport(f){if(!f)return;const rd=new FileReader();rd.onload=()=>{try{bakApply(JSON.parse(rd.result))}catch(e){toast('Это не файл настроек скринера')}};rd.readAsText(f)}
 // файл мог быть подделан: знаки разметки в текстах заменяем похожими, фон берём, только если это правда картинка, вход и ключи всегда остаются свои
-const bakTxt=v=>typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”'):Array.isArray(v)?v.map(bakTxt):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[bakTxt(k),bakTxt(x)])):v;
+const bakTxt=v=>typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”'):Array.isArray(v)?v.map(bakTxt):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>k!=='__proto__').map(([k,x])=>[bakTxt(k),bakTxt(x)])):v;
 function bakPick(o){if(!o||o.app!=='mamkupiscreener'||!o.ls||!o.ls.cfg)throw new Error('не файл настроек');const put={};const cur=lsGet('pf',{});
  for(const k of BAKK){const v=o.ls[k];if(typeof v!=='string')continue;if(k==='bgimg'){if(BAKIMG.test(v))put[k]=v;continue}
   let x=null;try{x=bakTxt(JSON.parse(v))}catch(e){erq(e)}if(!x||typeof x!=='object'||Array.isArray(x)!==(k==='fav'||k==='arc')){if(k==='cfg')throw new Error('не файл настроек');continue}

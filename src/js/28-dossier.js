@@ -2,7 +2,8 @@
 const DOSN=['Пила','Метроном','Кукушка','Дятел','Маятник','Кран','Пылесос','Насос','Часовщик','Сверло','Метла','Капля','Ткач','Паук','Сова','Ворон','Лис','Бобр','Крот','Шмель','Удав','Акула','Волк','Барсук','Ёж','Носорог','Сокол','Призрак','Тень','Зеркало','Эхо','Молот','Гвоздь','Кирка','Пружина','Шестерня','Компас','Якорь','Маяк','Колокол','Барабан','Свисток','Гонг','Кочегар','Мельник','Скрипач','Сапёр','Лоцман'];
 let DOS=lsGet('dos',{});for(const k in DOS)if(typeof DOS[k]!=='object')delete DOS[k];
 const DOSSUB=()=>cfg.dosSub||(cfg.dosSub=[]);
-const dosSave=()=>{const K=Object.keys(DOS);if(K.length>400)K.sort((a,b)=>DOS[a].last-DOS[b].last).slice(0,K.length-400).forEach(k=>delete DOS[k]);try{localStorage.setItem('dos',JSON.stringify(DOS))}catch(e){erq(e)}};
+// места на 400 карточек: убираем самые давние, но не те, на которые подписаны ★, — иначе подписка пропадала из списка, а робот возвращался под другим именем
+const dosSave=()=>{const n=Object.keys(DOS).length;if(n>400){const S=DOSSUB();Object.keys(DOS).filter(k=>!S.includes(k)).sort((a,b)=>DOS[a].last-DOS[b].last).slice(0,n-400).forEach(k=>delete DOS[k])}try{localStorage.setItem('dos',JSON.stringify(DOS))}catch(e){erq(e)}};
 function dosSig(x){const ub=Math.round(Math.log(Math.max(10,x.usd||10))/Math.log(1.6)),iv=x.iv>0?Math.round(Math.log2(x.iv)*2):'-';return [x.type,x.side,String(x.ex),ub,iv].join('|')}
 function dosName(sig){let h=0;for(const c of sig)h=(h*31+c.charCodeAt(0))>>>0;const base=DOSN[h%DOSN.length],used=new Set(Object.values(DOS).map(d=>d.n));if(!used.has(base))return base;for(let i=2;i<99;i++)if(!used.has(base+'-'+i))return base+'-'+i;return base+'-'+(h%1000)}
 let dosT=0;

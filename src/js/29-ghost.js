@@ -26,8 +26,8 @@ function ghSt(L){const w=L.filter(x=>x.r>0),gw=w.reduce((a,x)=>a+x.r,0),gl=-L.fi
 // 1) фильтр: сигнал стабильно в минусе — не брать (отдельно по сессиям: Азия / Европа / США / ночь)
 function ghBlock(src,dir,t){if(cfg.ghLearn===false||!ghSmart())return {block:false};t=t||Date.now();const from=t-30*864e5,L=GH.hist.filter(x=>x.t1>=from&&x.src===src&&x.dir===dir),ss=ghSess(t),L2=L.filter(x=>ghSess(x.t)===ss);
  const a=ghSt(L),b=ghSt(L2),nm=GHAN(src,dir);
- if(b.n>=12&&b.pf<.8&&b.avg<0)return {block:true,key:src+dir+ss,txt:`«${nm}» в сессию «${ss}» сливает: ${nP(b.n,'сделка','сделки','сделок')}, профит-фактор ${b.pf.toFixed(2)}, в среднем ${b.avg.toFixed(2)}%`};
- if(a.n>=15&&a.pf<.75&&a.avg<0)return {block:true,key:src+dir,txt:`«${nm}» сливает: ${nP(a.n,'сделка','сделки','сделок')} за 30 дней, профит-фактор ${a.pf.toFixed(2)}, в среднем ${a.avg.toFixed(2)}%`};
+ if(b.n>=12&&b.pf<.8&&b.avg<0)return {block:true,key:src+dir+ss,txt:`«${nm}» в сессию «${ss}» сливает: ${nP(b.n,'сделка','сделки','сделок')}, профит-фактор ${b.pf.toFixed(2)}, в среднем ${pcS(b.avg,2)}`};
+ if(a.n>=15&&a.pf<.75&&a.avg<0)return {block:true,key:src+dir,txt:`«${nm}» сливает: ${nP(a.n,'сделка','сделки','сделок')} за 30 дней, профит-фактор ${a.pf.toFixed(2)}, в среднем ${pcS(a.avg,2)}`};
  return {block:false}}
 // 2) подбор стопа и тейка: по каждой прошлой сделке знаем, куда цена ходила максимум «за» (pk) и «против» (mn) —
 // прогоняем сетку вариантов и берём лучший, но только если он сдал экзамен: подобранное на одной половине сделок обязано сработать на другой
