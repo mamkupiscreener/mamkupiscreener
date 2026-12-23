@@ -149,7 +149,8 @@ function marks(){if(!cs)return;const out=[];
  if(typeof PMR!=='undefined'&&PMR[sel]&&cfg.pmMk!==false){const st=PMS&&PMS[sel],ts=TSEC[tf]||300;PMR[sel].forEach(z=>{const near=st&&Math.abs(bk(z.t)-bk(st.t))<=4*ts;out.push({time:bk(z.t),position:near?'aboveBar':'belowBar',color:'#2ebd85',shape:'arrowUp',size:.8,text:'разгон'})})}   // рядом со «стартом» подписи налезали друг на друга — тогда «разгон» ставим над свечой
  if(typeof PMS!=='undefined'&&PMS[sel]&&cfg.pmMk!==false&&!(D[sel]&&D[sel].p<=PMS[sel].p)){const z=PMS[sel],d=D[sel];out.push({time:bk(z.t),position:'belowBar',color:'#f0b90b',shape:'arrowUp',size:.8,text:'старт'+(d&&d.p?' +'+((d.p/z.p-1)*100).toFixed((d.p/z.p-1)*100<10?1:0)+'%':'')})}
  try{ghMarks(out)}catch(e){erq(e)}
- try{cs.setMarkers(out.sort((x,y)=>x.time-y.time))}catch(e){erq(e)}}
+ // событие старше первой свечи: библиотека рисовала его на самой первой, и у левого края росла стопка чужих меток. Догрузится история — встанет на своё место
+ try{cs.setMarkers(out.filter(x=>x.time>=firstT).sort((x,y)=>x.time-y.time))}catch(e){erq(e)}}
 async function sgn(q){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(cfg.bs),{name:'HMAC',hash:'SHA-256'},false,['sign']),s=await crypto.subtle.sign('HMAC',k,e.encode(q));return [...new Uint8Array(s)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 async function priv(path,params,again){if(srvOff==null){try{const t=await j(F+'/fapi/v1/time');srvOff=t.serverTime-Date.now()}catch(e){srvOff=0}}
  const q=new URLSearchParams({...params,recvWindow:10000,timestamp:Date.now()+srvOff}).toString();let r;
