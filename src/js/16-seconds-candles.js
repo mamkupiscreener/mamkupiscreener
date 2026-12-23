@@ -23,7 +23,9 @@ function secAdd(s,p,q,T,a){if(!(p>0))return;a=+a||0;let b=SEC.get(s);if(!b){b=[]
  if(b.length>15000)b.splice(0,b.length-14400);SECD.add(s);if(s===sel&&/s$/.test(tf)){secPend=s;if(!secRaf)secRaf=requestAnimationFrame(secFlush)}}
 let secRaf=0;function secFlush(){secRaf=0;const s=secPend;if(s!==sel||!/s$/.test(tf)||!firstT)return;const b=SEC.get(s);if(!b||!b.length)return;const st=TSEC[tf],o=off(),L=b[b.length-1],t0=Math.floor(L[0]/st)*st;let O,H=-Infinity,Lo=Infinity,C,V=0;
  for(let i=b.length-1;i>=0&&b[i][0]>=t0;i--){const x=b[i];O=x[1];if(x[2]>H)H=x[2];if(x[3]<Lo)Lo=x[3];V+=x[5]}C=L[4];const t=t0-o;if(t<lastT)return;if(t>lastT){prevT=lastT;lastT=t}bars[t]=[O,H,Lo,C];
- try{cs.update({time:t,open:O,high:H,low:Lo,close:C});vs.update({time:t,value:V,color:vc(C,O)})}catch(e){erq(e)}}
+ try{cs.update({time:t,open:O,high:H,low:Lo,close:C});vs.update({time:t,value:V,color:vc(C,O)});vwLive({t:t0*1000,h:H,l:Lo,c:C,v:V},t)}catch(e){erq(e)}}
+// свечи, по которым считать слои графика: у секундных они не в общем кэше, а в записи сделок
+const kNow=s=>/s$/.test(tf)?secRows(s,tf):(KC.get(s+tf)||{}).k;
 function secAgg(b,st,H){const out=[];let cur=null,pr=null;for(const x of b){const t=Math.floor(x[0]/st)*st;if(H&&pr&&secHole(pr,x))H.add(t*1000);pr=x;if(!cur||cur[0]!==t*1000){cur=[t*1000,x[1],x[2],x[3],x[4],x[5]];out.push(cur)}else{if(x[2]>cur[2])cur[2]=x[2];if(x[3]<cur[3])cur[3]=x[3];cur[4]=x[4];cur[5]+=x[5]}}return out}
 // докачать нужно, если истории почти нет или последняя сделка старая, а поток по монете не шёл (вернулись к ней с другой монеты)
 const secOld=(s,b,now)=>b[b.length-1][0]<now-5&&!(secW&&secWK.split(',').includes(s));
@@ -31,8 +33,9 @@ async function secK(s,t,miss){let b=await secLoad(s);const now=Date.now()/1000,n
  if((need||old)&&!(SECF[s]>Date.now()-(old?6e4:300000))&&!(window.bnBan&&bnBan())&&!(window.bnBusy&&bnBusy())){SECF[s]=Date.now();try{const a=await j(`${F}/fapi/v1/aggTrades?symbol=${s}&limit=1000`);const tmp=new Map();
    a.forEach(x=>{const t1=Math.floor(x.T/1000),p=+x.p,q=+x.q,a=+x.a||0;const c=tmp.get(t1);if(c){c[2]=Math.max(c[2],p);c[3]=Math.min(c[3],p);c[4]=p;c[5]+=q;c[7]=a}else tmp.set(t1,[t1,p,p,p,p,q,a,a])});
    b=secJoin([...tmp.values()].sort((x,y)=>x[0]-y[0]),SEC.get(s)||[]);SEC.set(s,b);SECD.add(s)}catch(e){erq(e)}}
- // тихие секунды заполняем ценой закрытия, чтобы график шёл ровно. Пропуск, когда скринер сделок не видел, ровной линией не рисуем: цена в это время ходила
- const st=TSEC[t]||1,H=new Set(),ag=secAgg(b,st,H);if(!ag.length){const p=D[s]&&D[s].p;return p?[[Math.floor(now/st)*st*1000,p,p,p,p,0]]:[]}const out=[];for(let i=0;i<ag.length;i++){out.push(ag[i]);const nx=ag[i+1];if(nx&&!H.has(nx[0])){let tt=ag[i][0]+st*1000;let g=0;while(tt<nx[0]&&g<600){const c=ag[i][4];out.push([tt,c,c,c,c,0]);tt+=st*1000;g++}}}return out}
+ return secRows(s,t)}
+// строки секундного графика из записи: тихие секунды заполняем ценой закрытия, чтобы график шёл ровно. Пропуск, когда скринер сделок не видел, ровной линией не рисуем: цена в это время ходила
+function secRows(s,t){const b=SEC.get(s)||[],now=Date.now()/1000,st=TSEC[t]||1,H=new Set(),ag=secAgg(b,st,H);if(!ag.length){const p=D[s]&&D[s].p;return p?[[Math.floor(now/st)*st*1000,p,p,p,p,0]]:[]}const out=[];for(let i=0;i<ag.length;i++){out.push(ag[i]);const nx=ag[i+1];if(nx&&!H.has(nx[0])){let tt=ag[i][0]+st*1000;let g=0;while(tt<nx[0]&&g<600){const c=ag[i][4];out.push([tt,c,c,c,c,0]);tt+=st*1000;g++}}}return out}
 // сбор истории по избранным монетам, пока скринер открыт
 let secW=null,secWK='',secRL=[],secRT=0;const SECQ=[];
 // монеты из списка ершей (первые 12): сделки пишутся заранее, поэтому 5-секундный график открывается сразу с историей

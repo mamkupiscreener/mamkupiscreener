@@ -166,7 +166,7 @@ function bgLoad(file){if(!file)return;const fr=new FileReader();fr.onload=()=>{c
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.bgf&&t.files&&t.files[0])bgLoad(t.files[0])});
 addEventListener('change',e=>{const t=e.target;if(t&&t.id==='vsel'){cfg.vName=t.value;save();speak('Импульс вверх, Биткоин, два и пять процента',true)}});
 // подписи линейки: проценты и разница в цене, сколько свечей и времени, от какой цены к какой
-function rulTx(p1,p2,nb,st,pr){const n=(p2/p1-1)*100,d=p2-p1,k=Math.abs(Math.round(nb)),sec=k*st,tm=sec>=86400?Math.floor(sec/86400)+'д '+Math.floor(sec%86400/3600)+'ч':sec>=3600?Math.floor(sec/3600)+'ч '+Math.floor(sec%3600/60)+'м':Math.floor(sec/60)+'м';
+function rulTx(p1,p2,nb,st,pr){const n=(p2/p1-1)*100,d=p2-p1,k=Math.abs(Math.round(nb)),sec=k*st,tm=sec>=86400?Math.floor(sec/86400)+'д '+Math.floor(sec%86400/3600)+'ч':sec>=3600?Math.floor(sec/3600)+'ч '+Math.floor(sec%3600/60)+'м':sec>=60||!(sec>0)?Math.floor(sec/60)+'м'+(sec%60?' '+Math.round(sec%60)+'с':''):Math.round(sec)+'с';
  return [pcS(n,2)+'   '+(d>=0?'+':'−')+Math.abs(d).toFixed(pr),k+' свеч. · '+tm,p1.toFixed(pr)+' → '+p2.toFixed(pr)]}
 function rulSvg(x1,y1,x2,y2,c,L,W,H){const tc=(()=>{const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(c||'');if(!m)return'#fff';const [r,g,b]=[1,2,3].map(i=>parseInt(m[i],16)/255);return .2126*r+.7152*g+.0722*b>.6?'#111':'#fff'})();const xa=Math.min(x1,x2),ya=Math.min(y1,y2),w=Math.abs(x2-x1),hh=Math.abs(y2-y1),up=y2<=y1,a=Math.atan2(y2-y1,x2-x1),A=9,mx=(x1+x2)/2;
  const cw=Math.max(...L.map((s,i)=>s.length*(i?6.2:7.4)))+22,chh=12+L.length*16,cx=Math.max(4,Math.min(W-cw-4,mx-cw/2)),cy0=up?ya-chh-8:ya+hh+8,cy=Math.max(4,Math.min(H-chh-4,cy0));
