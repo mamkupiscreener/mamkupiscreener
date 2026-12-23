@@ -64,11 +64,13 @@ function ruStHtml(){const q=ruSum(),pv=v=>`<b class="${v>=0?'up':'dn'}">${v>=0?'
 function ruStAl(x){if(!cfg.ruAlS||!mkLead)return false;const cc=x.s.replace('USDT',''),a=x.d>0?'▲':'▼',t=`${a}${x.pa.toFixed(2)}% → ${a}${x.pb.toFixed(2)}%, а монета стоит в ${x.r.toFixed(1)}%`;RUN[x.s]=Date.now();
  toast(`⭐ Ёрш торчит из диапазона: ${cc} ${t} · уровень ${ghP(x.lv)}`,D[x.s]?x.s:null,16000);try{arch('ru',x.s,`⭐ Ёрш торчит из диапазона: ${t} · уровень ${ghP(x.lv)}`,0)}catch(e){erq(e)}try{sfx(cfg.sAl)}catch(e){erq(e)}
  if(cfg.ruAlTg!==false&&D[x.s])try{const k=tgCard(D[x.s],`⭐ <b>Ёрш торчит из диапазона</b> <code>${hx(cc)}</code>: ${t}\nУровень кончиков: <b>${ghP(x.lv)}</b>. Результат посчитаю сам`);tgSend(k.text,0,k.kb,'ru')}catch(e){erq(e)}return true}
-function ruNotify(s,c){if(!cfg.ruAl||!mkLead)return;const now=Date.now(),L=[...c.sp.values()].filter(x=>x.t>now-RUGAP-15*6e4&&x.p<=(cfg.ruD||1)&&x.r>=(cfg.ruR||60)).sort((a,b)=>a.t-b.t),g=ruGood(c,L.slice(-2));if(!g||g.b.t<now-12*6e4||(RUN[s]&&now-RUN[s]<36e5))return;RUN[s]=now;
+function ruNotify(s,c){if(!cfg.ruAl||!mkLead)return;const now=Date.now(),L=[...c.sp.values()].filter(x=>x.t>now-RUGAP-15*6e4&&x.p<=(cfg.ruD||1)&&x.r>=(cfg.ruR||60)).sort((a,b)=>a.t-b.t),Z=L.slice(-3),g=ruGood(c,Z);/* игла бывает из двух минут подряд — это один ёрш, пара заканчивается на первой из них */if(!g||g.b.t<now-12*6e4||Z[Z.length-1].t-g.b.t>12e4||(RUN[s]&&now-RUN[s]<36e5))return;RUN[s]=now;
  const sd=x=>(x.d>0?'▲':'▼')+x.p.toFixed(2)+'%',cc=s.replace('USDT',''),gap=Math.max(1,Math.round((g.b.t-g.a.t)/6e4)),rng=g.r!=null&&ruFl()?` · стоит в диапазоне ${g.r.toFixed(1)}%`:'',txt=`🦔 Ёрш повторился на ${cc}: ${sd(g.a)} → ${sd(g.b)} через ${gap} мин${rng}`;
  toast(txt,D[s]?s:null,14000);try{arch('ru',s,txt.replace(/^🦔 /,''),0)}catch(e){erq(e)}try{sfx(cfg.sAl)}catch(e){erq(e)}
  if(cfg.ruAlTg!==false&&D[s])try{const k=tgCard(D[s],`🦔 <b>Ёрш повторился</b> <code>${hx(cc)}</code>: ${sd(g.a)} → <b>${sd(g.b)}</b> через ${gap} мин${rng}\nТа же глубина от цены: ▲ ${ghP(D[s].p*(1+g.m/100))} · ▼ ${ghP(D[s].p*(1-g.m/100))}`);tgSend(k.text,0,k.kb,'ru')}catch(e){erq(e)}}
-function ruAdd(c,K,live,s){if(!c.rg)c.rg=[];const had=live?new Set(c.sp.keys()):null;
+// последняя минута в ответе биржи ещё идёт: игла в ней может к закрытию не вернуться. Раньше такая считалась ершом сразу, и алерт мог прийти на то, чего через полминуты уже нет
+const ruShut=K=>{const n=Date.now()+(typeof cdOff==='number'?cdOff:0)+1500;return K.filter(x=>+x[0]+6e4<=n)};
+function ruAdd(c,K,live,s){K=ruShut(K);if(!K.length)return;if(!c.rg)c.rg=[];const had=live?new Set(c.sp.keys()):null;
   {const P=[...new Set(K.flatMap(x=>[+x[1],+x[2],+x[3],+x[4]]))].sort((a,b)=>a-b);let m=Infinity;for(let i=1;i<P.length;i++){const d=P[i]-P[i-1];if(d>0&&d<m)m=d}if(isFinite(m)){m=+m.toPrecision(3);if(!c.tk||m<c.tk)c.tk=m}}
   for(const x of K){const t=+x[0],o=+x[1],h=+x[2],l=+x[3],cl=+x[4],qv=+x[7];if(!(o>0))continue;
    // фон: медиана размаха 10 предыдущих свечей. Ёрш — прострел минимум в 1.8 раза больше обычной свечи (а не просто волатильная монета)

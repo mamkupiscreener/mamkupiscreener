@@ -89,7 +89,7 @@ function alFirst(k){try{const n=Date.now(),m=JSON.parse(localStorage.getItem('al
 addEventListener('storage',e=>{if(e.key!=='cfg'||!e.newValue)return;try{const L=JSON.parse(e.newValue).al;if(Array.isArray(L)&&JSON.stringify(L)!==JSON.stringify(cfg.al)){cfg.al=L;lines()}}catch(er){erq(er)}});   // поставили или сняли алерт в одном окне — видно и в другом
 function addAl(s,p){const c=D[s]?D[s].p:p;cfg.al.push({s,p,dir:p>c?'up':'dn'});save();lines();toast('Алерт '+s.replace('USDT','')+' на '+p.toFixed(dp(c)))}
 function upd(x){if(!x.s.endsWith('USDT')||x.s.includes('_'))return;
- const d=D[x.s]||(D[x.s]={s:x.s}),o=d.p;d.ch=+x.P;d.vol=+x.q;d.n=+x.n;d.p=+x.c;dirty=1;if(cfg.al.length)chkAl(d,o);
+ const d=D[x.s]||(D[x.s]={s:x.s}),o=d.p;d.ch=+x.P;d.vol=+x.q;d.n=+x.n;d.p=+x.c;dirty=1;if(x.L!=null&&x.L!==d.tl){if(d.tl!=null)d.tt=Date.now();d.tl=x.L}if(cfg.al.length)chkAl(d,o);
  const n=Date.now(),hs=d.h||(d.h=[]);{const nh=d.nh||(d.nh=[]);if(!nh.length||n-nh[nh.length-1][0]>=2000){nh.push([n,d.n]);while(nh.length>2&&nh[1][0]<=n-60000)nh.shift();const a0=nh[0],dt=(n-a0[0])/1000;if(dt>=30){const avg=d.n/86400;d.tpsN=Math.max(0,(d.n-a0[1])/dt+avg);d.tps=avg>0?d.tpsN/avg:null}}}if(!hs.length||n-hs[hs.length-1][0]>=4000){hs.push([n,d.p]);while(hs[0][0]<n-20*6e4)hs.shift();chLive(d,n);try{pmFastChk(d,n)}catch(e){erq(e)}}if(cfg.scOn&&hs.length)scan(d,n)}
 const okS=d=>d.vol>=(isEq(d.s)?cfg.mvs:cfg.mvc)*1e6&&!cfg.bl.includes(d.s)&&!(cfg.dHide&&dimmed(d))&&(isEq(d.s)?cfg.showS:cfg.showC);
 const dimmed=d=>!(d.hot>Date.now())&&((cfg.dnOn&&d.natr!=null&&d.natr<cfg.dnN)||(cfg.dmOn&&d.ch!=null&&Math.abs(d.ch)<cfg.dmV));

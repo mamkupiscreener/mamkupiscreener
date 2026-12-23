@@ -4,6 +4,7 @@ OC=lsGet('onch',OC);
 let ocDirty=0;const ocSave=()=>{try{OC.ev=OC.ev.slice(0,400);OC.dexEv=OC.dexEv.slice(0,300);OC.sw=OC.sw.slice(0,400);OC.cex=OC.cex.slice(0,400);OC.smo=OC.smo.slice(-3000);OC.smEv=OC.smEv.slice(0,300);
  const ks=Object.keys(OC.cseen);if(ks.length>6000){const keep=ks.sort((a,b)=>OC.cseen[b]-OC.cseen[a]).slice(0,4000),n={};keep.forEach(k=>n[k]=OC.cseen[k]);OC.cseen=n}
  const ws=Object.keys(OC.sm);if(ws.length>4000){ws.sort((a,b)=>(OC.sm[b].sc*10+OC.sm[b].tot)-(OC.sm[a].sc*10+OC.sm[a].tot)).slice(3000).forEach(k=>delete OC.sm[k])}
+ if(OC.wl.length){const W=new Set(OC.wl.map(w=>w.a));for(const a in OC.pos)if(!W.has(a))delete OC.pos[a]}   // кит выпал из топа — его позиции больше не обновляются, хранить их незачем
  localStorage.setItem('onch',JSON.stringify(OC))}catch(e){erq(e)}};setInterval(()=>{if(ocDirty){ocDirty=0;ocSave()}},8000);
 const ocOn=()=>cfg.ocOff!==true,ocFut=c=>{const s=c.replace(/^k(?=[A-Z])/,'1000')+'USDT';return D[s]?s:kxS(kx(s).b)},
  // во сколько раз цена на графике больше, чем у Hyperliquid: kPEPE = 1000PEPE (×1), kDOGS против DOGSUSDT (×0.001)
@@ -27,13 +28,15 @@ function ocAlert(kind,s,txt,html,meta){if(kind==='wh'&&s&&meta){const now=Date.n
 
 // ---------- 1) КИТЫ HYPERLIQUID: позиции топ-трейдеров открыты всем
 let whBad=0,whRT=0;
+// позиции кита свежие, если смотрели их не больше 15 минут назад. Скринер закрывали на ночь — утром в памяти лежат вчерашние: по ним нельзя ни считать ликвидации, ни писать «кит открыл лонг» (это могло быть 8 часов назад)
+const whP=a=>{const P=OC.pos[a];return P&&Date.now()-P.t<15*6e4?P:null};
 async function whTop(){if(!ocOn())return;if(OC.wl.length&&Date.now()-OC.wlT<6*36e5)return;try{const r=await jx('https://stats-data.hyperliquid.xyz/Mainnet/leaderboard');const rows=(r.leaderboardRows||[]).map(x=>{const w={};(x.windowPerformances||[]).forEach(([k,v])=>w[k]=v||{});return {a:String(x.ethAddress||'').toLowerCase(),n:x.displayName||'',av:+x.accountValue||0,pd:+(w.day&&w.day.pnl)||0,pw:+(w.week&&w.week.pnl)||0,pm:+(w.month&&w.month.pnl)||0,pa:+(w.allTime&&w.allTime.pnl)||0,vm:+(w.month&&w.month.vlm)||0}}).filter(x=>x.a&&x.av>=(cfg.whAv||1e6)&&x.pm>0&&x.vm>0);
   rows.sort((a,b)=>b.pm-a.pm);OC.wl=rows.slice(0,cfg.whN||60);OC.wlT=Date.now();ocDirty=1;ocErr.wh='';whBad=0}catch(e){/* раньше после сбоя следующая попытка была только через полчаса */const m=Math.min(10,++whBad*2);clearTimeout(whRT);whRT=setTimeout(whTop,m*6e4);ocErr.wh=`Не удалось загрузить список китов Hyperliquid (${e.message}). Попробую ещё раз через ${nP(m,'минуту','минуты','минут')}`}ocR()}
 let whI=0;const ocErr={};
-async function whPoll(){if(!ocOn()||!OC.wl.length||document.hidden&&Math.random()<.5)return;const w=OC.wl[whI++%OC.wl.length];try{const r=await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'clearinghouseState',user:w.a})});HLT.wh=Date.now();
+async function whPoll(){if(!ocOn()||!OC.wl.length||document.hidden&&Math.random()<.5)return;const w=OC.wl[whI++%OC.wl.length];try{const r=await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'clearinghouseState',user:w.a})});if(!r||!Array.isArray(r.assetPositions))return;/* пустой ответ — это сбой, а не «кит всё закрыл» */HLT.wh=Date.now();
   const now=Date.now(),cur={};(r.assetPositions||[]).forEach(o=>{const p=o.position||{},sz=+p.szi;if(!sz||Math.abs(+p.positionValue)<1e4)return;   // остатки меньше $10K — пыль: не считаем ни в таблице, ни в событиях, ни на графике
   const mu=ocMu(p.coin);cur[p.coin]={sz:sz/mu,mu,px:+p.entryPx*mu,v:Math.abs(+p.positionValue),liq:p.liquidationPx?+p.liquidationPx*mu:0,lev:p.leverage&&p.leverage.value||0,up:+p.unrealizedPnl||0}});
-  w.eq=+(r.marginSummary&&r.marginSummary.accountValue)||w.av;const prev=OC.pos[w.a];OC.pos[w.a]={t:now,p:cur};ocDirty=1;if(!prev)return;
+  w.eq=+(r.marginSummary&&r.marginSummary.accountValue)||w.av;const prev=whP(w.a);OC.pos[w.a]={t:now,p:cur};ocDirty=1;if(!prev)return;
   const coins=new Set([...Object.keys(prev.p),...Object.keys(cur)]),WA=[];for(const c of coins){const a=prev.p[c],b=cur[c],sa=a?a.sz:0,sb=b?b.sz:0;if(sa===sb||a&&b&&(a.mu||1)!==(b.mu||1))continue;const px=(b||a).px||1,mark=b&&b.sz?b.v/Math.abs(b.sz):(a.v/Math.abs(a.sz)),dv=(Math.abs(sb)-Math.abs(sa))*mark,flip=sa&&sb&&Math.sign(sa)!==Math.sign(sb);
    let k='';if(!sa||flip)k='open';else if(!sb)k='close';else if(Math.abs(sb)>Math.abs(sa))k='add';else k='cut';const side=(sb||sa)>0?1:-1,val=k==='close'?a.v:Math.abs(dv);if(val<Math.max(5e4,(cfg.whMin||2e5)*.25))continue;
    const e={t:now,a:w.a,n:w.n,c,s:ocFut(c),k,side,dv:k==='close'?-a.v:k==='cut'?-Math.abs(dv):Math.abs(flip?b.v:dv),v:b?b.v:0,px:b?b.px:a.px,liq:b?b.liq:0,up:k==='close'||k==='cut'?a.up:0,lev:b?b.lev:a.lev};OC.ev.unshift(e);
@@ -44,13 +47,13 @@ async function whPoll(){if(!ocOn()||!OC.wl.length||document.hidden&&Math.random(
   if(WA.length===1)ocAlert('wh',...WA[0].slice(0,4));else if(WA.length>1)whMulti(w,WA);
   if(cur&&sel&&Object.keys(cur).some(c=>ocFut(c)===sel))whMarks();ocR()}catch(e){erq(e)}}
 // сводка по монете: сколько у китов в лонг и шорт
-function whAgg(){const A={},now=Date.now();for(const w of OC.wl){const P=OC.pos[w.a];if(!P)continue;for(const c in P.p){const p=P.p[c],o=A[c]||(A[c]={c,s:ocFut(c),L:0,S:0,nL:0,nS:0,eL:0,eS:0,d1:0,liq:[]});if(p.sz>0){o.L+=p.v;o.nL++;o.eL+=p.px*p.v}else{o.S+=p.v;o.nS++;o.eS+=p.px*p.v}if(p.liq)o.liq.push([p.liq,p.v,p.sz>0?1:-1])}}
+function whAgg(){const A={},now=Date.now();for(const w of OC.wl){const P=whP(w.a);if(!P)continue;for(const c in P.p){const p=P.p[c],o=A[c]||(A[c]={c,s:ocFut(c),L:0,S:0,nL:0,nS:0,eL:0,eS:0,d1:0,liq:[]});if(p.sz>0){o.L+=p.v;o.nL++;o.eL+=p.px*p.v}else{o.S+=p.v;o.nS++;o.eS+=p.px*p.v}if(p.liq)o.liq.push([p.liq,p.v,p.sz>0?1:-1])}}
  for(const e of OC.ev){if(now-e.t>36e5)break;const o=A[e.c];if(o)o.d1+=e.dv*e.side}return Object.values(A).map(o=>Object.assign(o,{eL:o.L?o.eL/o.L:0,eS:o.S?o.eS/o.S:0}))}
 // ===== КАРТА ЛИКВИДАЦИЙ КИТОВ: настоящие цены ликвидации отслеживаемых китов Hyperliquid по выбранной монете — полосы у правого края графика
 let whLm=[];const whLmOn=()=>cfg.whLm!==false&&ocOn(),WLMA={};
-function whLmUpd(){whLm=[];if(!whLmOn()||!sel)return;for(const w of OC.wl){const P=OC.pos[w.a];if(!P)continue;for(const c in P.p){const p=P.p[c];if(ocFut(c)===sel&&p.liq>0&&p.v>=1e4)whLm.push({p:p.liq,v:p.v,side:p.sz>0?1:-1})}}}
+function whLmUpd(){whLm=[];if(!whLmOn()||!sel)return;for(const w of OC.wl){const P=whP(w.a);if(!P)continue;for(const c in P.p){const p=P.p[c];if(ocFut(c)===sel&&p.liq>0&&p.v>=1e4)whLm.push({p:p.liq,v:p.v,side:p.sz>0?1:-1})}}}
 // алерт: цена подошла к скоплению ликвидаций китов — если дойдёт, их позиции закроют по рынку и движение может ускориться
-function whLmCheck(){if(!whLmOn()||cfg.whLmAl===false)return;const G={};for(const w of OC.wl){const P=OC.pos[w.a];if(!P)continue;for(const c in P.p){const p=P.p[c];if(!(p.liq>0)||p.v<1e4)continue;const s=ocFut(c);if(!s||!D[s]||!D[s].p)continue;(G[s]=G[s]||[]).push({p:p.liq,v:p.v,side:p.sz>0?1:-1})}}
+function whLmCheck(){if(!whLmOn()||cfg.whLmAl===false)return;const G={};for(const w of OC.wl){const P=whP(w.a);if(!P)continue;for(const c in P.p){const p=P.p[c];if(!(p.liq>0)||p.v<1e4)continue;const s=ocFut(c);if(!s||!D[s]||!D[s].p)continue;(G[s]=G[s]||[]).push({p:p.liq,v:p.v,side:p.sz>0?1:-1})}}
  const now=Date.now(),mn=cfg.whLmMin||1e6,dd=cfg.whLmD||1,nw=n=>nP(n,'кит','кита','китов').split(' ')[1];
  for(const s in G){const cur=D[s].p;for(const side of [1,-1]){const L=G[s].filter(x=>x.side===side&&(side>0?x.p<cur:x.p>cur)).sort((a,b)=>Math.abs(a.p-cur)-Math.abs(b.p-cur));if(!L.length)continue;
   const p0=L[0].p,C=L.filter(x=>Math.abs(x.p/p0-1)<.006),v=C.reduce((a,x)=>a+x.v,0),dist=Math.abs(p0/cur-1)*100;if(v<mn||dist>dd)continue;
@@ -67,7 +70,7 @@ async function crowdLS(s){const c=WVC[s];if(c&&Date.now()-c.t<5*6e4||!s||window.
 function wvc(w,acc){if(!w||!(w.L+w.S>0)||acc==null)return null;const wl=w.L/(w.L+w.S)*100,cl=acc*100,df=wl-cl;return {wl,cl,df,c:Math.abs(df)<5?'':df>0?'up':'dn',t:Math.abs(df)<5?'киты и толпа заодно':df>0?`киты бычьее толпы на ${Math.round(df)} п.`:`киты медвежьее толпы на ${Math.round(-df)} п.`}}
 // для таблицы китов: толпа по первым 20 монетам, по одной раз в полсекунды
 async function wvcFill(L){if(wvcBusy)return;wvcBusy=1;let got=0;try{for(const s of L.slice(0,20)){const c=WVC[s];if(c&&Date.now()-c.t<5*6e4)continue;await crowdLS(s);got++;await sleep(500)}}finally{wvcBusy=0}if(got)try{if(cfg.ocView)ocRender()}catch(e){erq(e)}}
-let whRays=[];function whMarks(){whRays=[];try{whLmUpd()}catch(e){erq(e)}if(cfg.whChart!==true||!sel)return;const L=[];for(const w of OC.wl){const P=OC.pos[w.a];if(!P)continue;for(const c in P.p)if(ocFut(c)===sel){const p=P.p[c];if(p.v>=1e4)L.push({w,p})}}   // пыль (остатки на пару долларов) на график не рисуем
+let whRays=[];function whMarks(){whRays=[];try{whLmUpd()}catch(e){erq(e)}if(cfg.whChart!==true||!sel)return;const L=[];for(const w of OC.wl){const P=whP(w.a);if(!P)continue;for(const c in P.p)if(ocFut(c)===sel){const p=P.p[c];if(p.v>=1e4)L.push({w,p})}}   // пыль (остатки на пару долларов) на график не рисуем
  // близкие уровни (до 0.3%) склеиваем в одну линию: «🐋 3 кита L $1.5M»
  const cl=(arr)=>{const G=[];arr.sort((a,b)=>a.x-b.x).forEach(o=>{const g=G[G.length-1];if(g&&g.side===o.side&&Math.abs(o.x/g.x-1)<.003){g.v+=o.v;g.n++;g.x=(g.x*(g.n-1)+o.x)/g.n;g.m.push(o.o)}else G.push(Object.assign({n:1,m:[o.o]},o))});return G.sort((a,b)=>b.v-a.v).slice(0,4)};
  const cur=D[sel]&&D[sel].p,info=(g,liq)=>{const M=g.m.slice().sort((a,b)=>b.p.v-a.p.v),c=g.side>0?'up':'dn';
@@ -151,7 +154,7 @@ function ocRender(full){const V=$('ocv');if(!V||!cfg.ocView)return;const tab=cfg
  const B=V.querySelector('.abl');if(B.matches(':active'))return;const sc=B.scrollTop;B.innerHTML='<div class="ghj ocb">'+(tab==='wh'?ocWh():tab==='dex'?ocDex():tab==='cex'?ocCex():ocSm())+'</div>';B.scrollTop=sc}
 const ocAgo=t=>{const s=(Date.now()-t)/1000;return s<60?Math.round(s)+' с':s<3600?Math.round(s/60)+' мин':s<86400?Math.round(s/3600)+' ч':Math.round(s/86400)+' дн'};
 const ocCoin=s=>s?`<b class="occ" data-ocgo="${s}">${s.replace('USDT','')}</b>`:'';
-function ocWh(){const A=whAgg().sort((a,b)=>(b.L+b.S)-(a.L+a.S)),done=OC.wl.filter(w=>OC.pos[w.a]).length;
+function ocWh(){const A=whAgg().sort((a,b)=>(b.L+b.S)-(a.L+a.S)),done=OC.wl.filter(w=>whP(w.a)).length;
  const set=`<div class="abf" style="padding:0 0 8px"><div class="abg"><label>Китов</label>${abSeg('whn',[[30,'30'],[60,'60'],[100,'100']],cfg.whN||60)}</div><div class="abg"><label>Капитал от</label>${abSeg('whav',[[3e5,'$300K'],[1e6,'$1M'],[5e6,'$5M']],cfg.whAv||1e6)}</div><div class="abg"><label>Алерт от</label>${abSeg('whmin',[[1e5,'$100K'],[2e5,'$200K'],[5e5,'$500K'],[1e6,'$1M']],cfg.whMin||2e5)}</div><button class="chip ${cfg.whChart===true?'on':''}" data-whchart="1">Позиции китов на графике</button><button class="chip ${cfg.whLm!==false?'on':''}" data-whlm="1" title="Полосы у правого края графика: где ликвидируют отслеживаемых китов по этой монете. Красные — лонги (ниже цены), зелёные — шорты (выше)">Карта ликвидаций</button><button class="chip ${cfg.whLmAl!==false?'on':''}" data-whlma="1" title="Алерт, когда до скопления ликвидаций китов от $1M осталось меньше 1%">Алерт у ликвидаций</button><button class="chip ${(cfg.ocMute||{}).wh?'':'on'}" data-ocmute="wh" title="Звук алертов о китах. Всплывашки и Telegram остаются">${(cfg.ocMute||{}).wh?'🔇 Звук алертов выключен':'🔊 Звук алертов'}</button></div>`;
  const note=`<div class="ghnote">Берём ${cfg.whN||60} самых прибыльных за месяц трейдеров Hyperliquid с капиталом от ${ocUsd(cfg.whAv||1e6)} и раз в минуту смотрим их позиции. Проверено ${done} из ${OC.wl.length}. ${ocErr.wh?`<b style="color:var(--d1,#f0616d)">${hx(ocErr.wh)}</b>`:''}</div>`;
  setTimeout(()=>wvcFill(A.filter(o=>o.s).map(o=>o.s)),0);
