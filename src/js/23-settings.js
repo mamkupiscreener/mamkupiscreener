@@ -110,14 +110,16 @@ $('tools').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.data
  if(k==='mag'){cfg.mag={off:'weak',weak:'strong',strong:'off'}[cfg.mag];toast('Магнит: '+{off:'выкл',weak:'слабый',strong:'сильный'}[cfg.mag]);theme();save();syncBtns()}
  else if(k==='clr'){const n=(cfg.lv[sel]||[]).length+(cfg.rays[sel]||[]).length+((cfg.tls||{})[sel]||[]).length,m=cfg.al.filter(a=>a.s===sel).length;if(!n&&!m){tlPend=null;rl=null;lines();return toast('На этой монете нет рисунков и алертов')}drSnap(sel);toastUndo(`Стёрто на ${sel.replace('USDT','')}: `+[n?nP(n,'рисунок','рисунка','рисунков'):'',m?nP(m,'алерт','алерта','алертов'):''].filter(Boolean).join(' и '));delete cfg.lv[sel];delete cfg.rays[sel];delete cfg.tls[sel];tlPend=null;cfg.al=cfg.al.filter(a=>a.s!==sel);rl=null;save();lines()}
  else if(k==='fs'){document.fullscreenElement?document.exitFullscreen():$('cw').requestFullscreen&&$('cw').requestFullscreen()}
- else if(k==='ruler'){rulSet(!rulArm);if(rulArm)toast('Линейка: зажмите левую кнопку мыши на графике и тяните. В следующий раз быстрее: зажмите колёсико мыши и тяните')}else setTool(k)};
-$('chart').addEventListener('contextmenu',e=>{e.preventDefault();if(tool){pend=null;setTool(null);return}const rc=$('chart').getBoundingClientRect(),y=e.clientY-rc.top,x=e.clientX-rc.left;let best=null,bd=14;
- {const k=tlHit(x,y);if(k>=0){drSnap(sel);cfg.tls[sel].splice(k,1);if(!cfg.tls[sel].length)delete cfg.tls[sel];save();toastUndo('Наклонный уровень удалён');return}}
+ else if(k==='ruler'){rulSet(!rulArm);if(rulArm)toast(tchUI()?'Линейка: ведите пальцем по графику. Следующее касание её уберёт':'Линейка: зажмите левую кнопку мыши на графике и тяните. В следующий раз быстрее: зажмите колёсико мыши и тяните')}else setTool(k)};
+// какой рисунок или алерт лежит под точкой: [вид, номер] или null
+function drHit(x,y){let best=null,bd=14;{const k=tlHit(x,y);if(k>=0)return ['tl',k]}
  (cfg.lv[sel]||[]).forEach((p,i)=>{const c=cs.priceToCoordinate(p);if(c!=null&&Math.abs(c-y)<bd){bd=Math.abs(c-y);best=['lv',i]}});
  cfg.al.forEach((a,i)=>{if(a.s!==sel)return;const c=cs.priceToCoordinate(a.p);if(c!=null&&Math.abs(c-y)<bd){bd=Math.abs(c-y);best=['al',i]}});
  (cfg.rays[sel]||[]).forEach((r,i)=>{const c=cs.priceToCoordinate(r.p),x0=xOf(r.t-off());if(c!=null&&Math.abs(c-y)<bd&&(x0==null||x>=x0-6)){bd=Math.abs(c-y);best=['ry',i]}});
- if(!best)return;
- drSnap(sel);if(best[0]==='lv')cfg.lv[sel].splice(best[1],1);else if(best[0]==='ry')cfg.rays[sel].splice(best[1],1);else cfg.al.splice(best[1],1);save();lines();toastUndo(best[0]==='al'?'Алерт удалён':best[0]==='ry'?'Луч удалён':'Уровень удалён')});
+ return best}
+const drL=k=>k==='al'?cfg.al:(cfg[{tl:'tls',lv:'lv',ry:'rays'}[k]]||{})[sel]||[];
+function drDel([k,i]){const L=drL(k);if(!L[i]&&L[i]!==0)return;drSnap(sel);L.splice(i,1);if(k==='tl'&&!L.length)delete cfg.tls[sel];save();lines();toastUndo({al:'Алерт удалён',ry:'Луч удалён',lv:'Уровень удалён',tl:'Наклонный уровень удалён'}[k])}
+$('chart').addEventListener('contextmenu',e=>{e.preventDefault();if(Date.now()-tchAt<1500)return;/* палец — своё долгое нажатие, с вопросом */if(tool){pend=null;setTool(null);return}const rc=$('chart').getBoundingClientRect(),h=drHit(e.clientX-rc.left,e.clientY-rc.top);if(h)drDel(h)});
 $('hs').onmousedown=e=>{e.preventDefault();document.body.classList.add('rsz');const mv=ev=>{const rc=$('cw').getBoundingClientRect();cfg.oh=Math.round(Math.max(10,Math.min(85,(rc.bottom-ev.clientY)/rc.height*100)));$('oip').style.height=cfg.oh+'%'},up=()=>{document.body.classList.remove('rsz');removeEventListener('mousemove',mv);removeEventListener('mouseup',up);save();syncR()};addEventListener('mousemove',mv);addEventListener('mouseup',up)};
 $('hs').ondblclick=()=>{cfg.oh=34;layoutOI();save()};
 function tState(){const T=$('tools');T.classList.toggle('hz',!!cfg.tHz);T.classList.toggle('col',!!cfg.tCol);setTimeout(()=>window.tPlace&&tPlace(),320)}
@@ -152,7 +154,11 @@ $('tb').addEventListener('mouseleave',miniHide);addEventListener('blur',miniHide
 let hovT=null;$('tb').onmouseover=e=>{const tr=e.target.closest('tr');if(!tr||tr.dataset.s===sel)return;clearTimeout(hovT);hovT=setTimeout(()=>warm([[tr.dataset.s,tf]],true,30000),40)};
 $('tf').onmouseover=e=>{const t=e.target.dataset&&e.target.dataset.t;if(t&&t!==tf)warm([[sel,t]],true,30000)};
 setInterval(()=>{if(!document.hidden&&vis.length)warm(vis.slice(0,30).map(s=>[s,tf]),false,90000)},20000);
-$('tb').oncontextmenu=e=>{const tr=e.target.closest('tr');if(!tr)return;e.preventDefault();if(cfg.tt&&!e.shiftKey)return tigerSend(tr.dataset.s);blPut(tr.dataset.s)};
+// айфон не присылает «правую кнопку» при долгом нажатии — ждём сами. Где присылает (андроид), она приходит раньше и таймер снимает
+let tbLp=0,tbLpX=0,tbLpY=0,tbLpD=0;$('tb').addEventListener('touchstart',e=>{tchAt=Date.now();clearTimeout(tbLp);tbLpD=0;const tr=e.target.closest('tr'),q=e.touches[0];if(!tr||!tr.dataset.s||e.touches.length!==1)return;tbLpX=q.clientX;tbLpY=q.clientY;tbLp=setTimeout(()=>{tbLpD=1;blPut(tr.dataset.s)},750)},{passive:true});
+$('tb').addEventListener('touchmove',e=>{const q=e.touches[0];if(Math.hypot(q.clientX-tbLpX,q.clientY-tbLpY)>8)clearTimeout(tbLp)},{passive:true});
+for(const t of ['touchend','touchcancel'])$('tb').addEventListener(t,e=>{clearTimeout(tbLp);if(tbLpD&&e.cancelable)e.preventDefault();tbLpD=0});
+$('tb').oncontextmenu=e=>{const tr=e.target.closest('tr');if(!tr)return;e.preventDefault();clearTimeout(tbLp);if(tbLpD)return;if(cfg.tt&&!e.shiftKey)return tigerSend(tr.dataset.s);blPut(tr.dataset.s)};
 $('tb').onauxclick=e=>{if(e.button!==1)return;const tr=e.target.closest('tr');if(tr&&cfg.tt)tigerSend(tr.dataset.s)};
 $('lq').onclick=e=>{if(e.target.closest('[data-pclose]')){cfg.lqOn=false;save();lqSync();return}const w=e.target.closest('.lr');if(w)pick(w.dataset.s)};
 $('imp').onclick=e=>{if(e.target.closest('[data-pclose]')){cfg.impOn=false;save();impRender();toast('Панель импульсов скрыта. Вернуть: кнопка «Импульсы»');return}const w=e.target.closest('.lr');if(w)openImp(w.dataset.s)};

@@ -50,6 +50,8 @@ function wsN(){const now=Date.now();while(WSA.length&&now-WSA[0]>3e5)WSA.shift()
 function wsBack(k,base,e){const now=Date.now(),w=e&&e.target,st=WSB[k]||(WSB[k]={n:0,u:0}),life=w&&w._t0?now-w._t0:0;st.n=life&&life<3e4?Math.min(st.n+1,6):0;let d=base*Math.pow(2,st.n);const n=wsN();if(n>220)d=Math.max(d,3e4);else if(n>150)d=Math.max(d,1e4);d=Math.min(d,6e4)+Math.random()*400;st.u=now+d;return d}
 function wsOk(k){const st=WSB[k];return !st||Date.now()>=st.u-60}
 /* телефон: роботы на девяти биржах и сканер стаканов по 80 монетам — это мегабайты мобильного трафика в минуту. На телефоне по умолчанию экономим: роботы и прострелы — только Binance, плотности — 25 самых ликвидных монет */
+// последнее касание пальцем и «управляют пальцем» — для подсказок
+let tchAt=0;const tchUI=()=>{try{return Date.now()-tchAt<6e4||matchMedia('(hover:none) and (pointer:coarse)').matches}catch(e){return false}};
 const isPhone=()=>{if(window.__phone!=null)return !!window.__phone;try{return matchMedia('(max-width:760px) and (pointer:coarse)').matches}catch(e){return false}},eco=()=>cfg.phoneEco!==false&&isPhone();
 addEventListener('online',()=>{for(const k in WSB){WSB[k].n=0;WSB[k].u=0}});
 // ---- фоновые таймеры. Когда вкладка свёрнута или в фоне дольше 5 минут, Chrome запускает обычные таймеры страницы раз в минуту —

@@ -70,6 +70,24 @@ function whRul(el,get){if(el._whr)return;el._whr=1;let a=null;const sv=document.
 let rDrag=0,rulArm=false;const cEl=$('chart');function rulSet(v){rulArm=v;const b=$('tools').querySelector('[data-tl="ruler"]');if(b)b.classList.toggle('on',v);cEl.classList.toggle('arm',v)}
 function rawHov(e){const rc=cEl.getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top,pr=cs.coordinateToPrice(y);if(pr==null)return;const ts=chart.timeScale(),l=ts.coordinateToLogical(x);
  hov=Object.assign(hov||{},{x,y,raw:pr,p:snapM(hov&&hov.time,y,pr,cfg.mag),l})}
+// ПАЛЕЦ: линейка (раньше на телефоне кнопка включалась, а мерить было нечем) и удаление одной линии долгим нажатием — на айфоне правой кнопки нет вовсе.
+// Замер остаётся на графике после отпускания: под пальцем цифр не видно. Убирает его следующее касание
+let tRul=0,lpT=0,lpX=0,lpY=0;const tPt=e=>{const t=e.touches[0]||e.changedTouches[0];return {clientX:t.clientX,clientY:t.clientY}};
+cEl.addEventListener('touchstart',e=>{tchAt=Date.now();clearTimeout(lpT);if(tRul===2)tRulOff();if(e.touches.length!==1){if(tRul===1)tRulEnd();return}const q=tPt(e);
+ if(rulArm){rawHov(q);if(!hov||hov.l==null)return;e.preventDefault();e.stopPropagation();rulSet(false);rl={l:hov.l,p:hov.p,e:{l:hov.l,p:hov.p},k:sel+tf};tRul=1;document.body.classList.add('rulon');return}
+ if(tool)return;const rc=cEl.getBoundingClientRect(),x=q.clientX-rc.left,y=q.clientY-rc.top;lpX=q.clientX;lpY=q.clientY;if(drHit(x,y))lpT=setTimeout(()=>{tchAt=Date.now();const h=drHit(x,y);if(h)drAsk(h)},550)},{capture:true,passive:false});
+cEl.addEventListener('touchmove',e=>{tchAt=Date.now();const q=tPt(e);if(tRul===1){e.preventDefault();e.stopPropagation();rawHov(q);if(hov&&hov.l!=null&&rl)rl.e={l:hov.l,p:hov.p};return}if(Math.hypot(q.clientX-lpX,q.clientY-lpY)>8)clearTimeout(lpT)},{capture:true,passive:false});
+function tRulEnd(){tRul=rl&&rl.e&&Math.abs(rl.e.l-rl.l)+Math.abs(rl.e.p/rl.p-1)*1e3>.5?2:0;if(!tRul)tRulOff()}
+function tRulOff(){tRul=0;rl=null;document.body.classList.remove('rulon')}
+for(const t of ['touchend','touchcancel'])cEl.addEventListener(t,e=>{tchAt=Date.now();clearTimeout(lpT);if(tRul===1){e.preventDefault();e.stopPropagation();tRulEnd()}},{capture:true,passive:false});
+// удаляем не сразу, а по кнопке: палец на графике держат и просто чтобы посмотреть свечу
+function drAsk(h){const L=drL(h[0]),it=L[h[1]],id=JSON.stringify(it),pr=v=>ghP(v),t={tl:()=>'Наклонный уровень',lv:()=>'Уровень '+pr(it),ry:()=>'Луч '+pr(it.p),al:()=>'Алерт на '+pr(it.p)}[h[0]]();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){erq(e)}
+ document.querySelectorAll('#toasts .drq').forEach(b=>b.closest('.ts').remove());toast(t,null,6000);const T=$('toasts').lastChild;if(!T)return;const b=document.createElement('button');b.type='button';b.className='tsu blu drq';b.textContent='Удалить';
+ b.onclick=e=>{e.stopPropagation();T.remove();const i=drL(h[0]).findIndex(x=>JSON.stringify(x)===id);if(i>=0)drDel([h[0],i])};T.classList.add('tsf');T.appendChild(b)}
+// пальцем двигается то же, что и мышью: перегородка под графиком и окошки «Поток», «Лонги и шорты», «Принты» (планшет). Слушаем сам элемент под пальцем: окошко перерисовывается каждую секунду, и касание иначе терялось
+document.addEventListener('touchstart',e=>{const T=e.target,h=e.touches.length===1&&T.closest&&T.closest('#hs,#flw .flh,#lsw .lsh,#prw .flh');if(!h||T.closest('button'))return;
+ const go=(t,ev,to)=>{const q=tPt(ev);to.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,button:0,buttons:t==='mouseup'?0:1,clientX:q.clientX,clientY:q.clientY}))},mv=ev=>{ev.preventDefault();go('mousemove',ev,document.body)},up=ev=>{T.removeEventListener('touchmove',mv);T.removeEventListener('touchend',up);T.removeEventListener('touchcancel',up);go('mouseup',ev,document.body)};
+ T.addEventListener('touchmove',mv,{passive:false});T.addEventListener('touchend',up);T.addEventListener('touchcancel',up);go('mousedown',e,h)},{passive:true});
 function rulEnd(){if(!rDrag)return;rDrag=0;rl=null;chart.applyOptions({handleScroll:true,handleScale:true})}
 cEl.addEventListener('mousedown',e=>{const arm=rulArm&&e.button===0;if(tool&&e.button===0||!arm&&!rulGo(e))return;rawHov(e);if(!hov)return;e.preventDefault();e.stopPropagation();if(arm)rulSet(false);
  rDrag=e.button===1?4:1;rl={l:hov.l,p:hov.p};chart.applyOptions({handleScroll:false,handleScale:false})},true);

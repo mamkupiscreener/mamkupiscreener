@@ -54,7 +54,10 @@ function mgCheck(){if(!mgOn()||!mkLead)return;const now=Date.now(),thr=(cfg.mgP|
 const MGH={};
 function mgStrong(Z,d){const kinds=new Set(Z.filter(l=>l.k!=='rd').map(l=>l.k)),big=Math.max(4.5e5,((d&&d.vol)||0)*1.2e-3),den=Z.filter(l=>l.k==='den').reduce((a,l)=>a+l.w,0),lq=Math.max(0,...Z.filter(l=>l.k==='lq').map(l=>l.w));
  return kinds.size>=2||den>=big||lq>=Math.max(2.5e5,big*.6)||Z.some(l=>l.k==='hl'&&/вчера/.test(l.t))}
-function mgAlert(s,up,l0,Z){const c=s.replace('USDT',''),d=D[s],dist=(l0.dist*100).toFixed(2),seen=new Set(),U=Z.slice().sort((a,b)=>(b.k!=='rd')-(a.k!=='rd')||b.w-a.w).filter(z=>!seen.has(z.t)&&seen.add(z.t)).slice(0,4),what=U.map(z=>z.t).join(' · ');
+// две плотности рядом — одной фразой: «плотности покупки $659K и $504K», а не «плотность покупки … · плотность покупки …»
+function mgWhat(U){const G=new Map();for(const z of U){const m=z.t.match(/^(плотность \S+|ликвидации \S+) (\$.+)$/),k=m?m[1]:z.t;(G.get(k)||G.set(k,[]).get(k)).push(m?m[2]:'')}
+ return [...G].map(([k,L])=>!L[0]?k:(L.length>1?k.replace('плотность','плотности'):k)+' '+(L.length>1?L.slice(0,-1).join(', ')+' и '+L[L.length-1]:L[0])).join(' · ')}
+function mgAlert(s,up,l0,Z){const c=s.replace('USDT',''),d=D[s],dist=(l0.dist*100).toFixed(2),seen=new Set(),U=Z.slice().sort((a,b)=>(b.k!=='rd')-(a.k!=='rd')||b.w-a.w).filter(z=>!seen.has(z.t)&&seen.add(z.t)).slice(0,4),what=mgWhat(U);
  const txt=`${up?'Подходит снизу':'Подходит сверху'} к ${ghP(l0.p)} (${dist}%): ${what}`;
  try{arch('mg',s,txt,up?1:-1)}catch(e){erq(e)}toast(`🧲 ${c} — ${txt}`,s,15000);if(cfg.mgSnd===true){try{sfx(cfg.sAl);say(c+', подходит к уровню')}catch(e){erq(e)}}
  if(cfg.mgTg===true&&d){try{const cc=tgCard(d,`🧲 <b>Магнит</b> <code>${hx(c)}</code> ${up?'▲ снизу':'▼ сверху'} — ${dist}% до <b>${ghP(l0.p)}</b>\nТам стоит: ${hx(what)}\n<i>У сильного уровня цену часто либо выбивает за него, либо разворачивает — смотрите реакцию</i>`);tgSend(cc.text,0,cc.kb,'mg')}catch(e){erq(e)}}}
