@@ -14,6 +14,22 @@ function erq(e,un){try{if(!e||!e.message)return;const n=e.name||'';if(!un&&n!=='
  const M=erq.m||(erq.m=new Map()),q=erq.q||(erq.q={});q[m]=(q[m]||0)+1;let k;if(q[m]<=20){const w=(/at (?:async )?(?:new )?([\w$.]+) \(/.exec(String(e.stack||''))||/^([\w$.]+)@/m.exec(String(e.stack||''))||[])[1]||'?';k=w+': '+m}else k='… '+m;
  const o=M.get(k)||{n:0,t0:Date.now(),un:0};o.n++;o.t=Date.now();if(un)o.un++;M.set(k,o);if(M.size>60)M.delete(M.keys().next().value)}catch(_){}}
 addEventListener('error',e=>{if(e.error)erq(e.error,1)});addEventListener('unhandledrejection',e=>erq(e.reason,1));
+// ===== ЧАСЫ КОМПЬЮТЕРА могут спешить или отставать, а время сделок приходит с биржи. Когда они спешили на 3 минуты, все сделки выглядели старыми:
+// роботы Hyperliquid пропадали совсем, «Поток» показывал нули. Сверяемся по времени событий Binance и дальше весь скринер считает по часам биржи.
+// Берём самое свежее событие за окно и верим двум окнам подряд: после сна компьютера приходят старые сообщения, это не сбитые часы
+const ckNow=Date.now.bind(Date),CK={t0:0,mx:-Infinity,n:0,prev:null,ok:0};let ckOff=0;try{const o=+localStorage.getItem('ckOff');if(Math.abs(o)>3e3&&Math.abs(o)<1e10)ckOff=o}catch(e){}
+Date.now=()=>ckNow()+ckOff;
+const ckTx=o=>{const s=Math.round(Math.abs(o)/1000),t=s<90?s+' с':s<5400?Math.round(s/60)+' мин':(s/3600).toFixed(1).replace('.0','')+' ч';return (o<0?'спешат на ':'отстают на ')+t};
+function ckSee(E){if(!(E>16e11))return;const d=E-ckNow(),p=performance.now();if(!CK.n)CK.t0=p;CK.n++;if(d>CK.mx)CK.mx=d;if(CK.n<3||p-CK.t0<(CK.ok?6000:1500))return;
+ const m=Math.round(CK.mx),pv=CK.prev;CK.prev=m;CK.n=0;CK.mx=-Infinity;if(Math.abs(m-ckOff)<3e3){CK.ok=1;return}if(pv==null||Math.abs(m-pv)>1500)return;
+ const o=m>-5e3&&m<3e3?0:m,L=$('login'),A=document.activeElement;if(L&&!L.hidden||A&&/^(INPUT|TEXTAREA|SELECT)$/.test(A.tagName))return;   /* человек входит или печатает — поправим в следующем окне */
+ ckSet(o)}
+function ckSet(o){const back=o-ckOff<-6e4;ckOff=o;CK.ok=1;let kept=false;try{o?localStorage.setItem('ckOff',o):localStorage.removeItem('ckOff');kept=(+localStorage.getItem('ckOff')||0)===o&&sessionStorage.getItem('ckR')!==String(o)}catch(e){}
+ // время прыгнуло назад: всё, что уже проверено «в будущем», молчало бы до этого часа. Начинаем с чистого листа, один раз
+ if(back&&kept){try{sessionStorage.setItem('ckR',o);sessionStorage.setItem('ckT','1')}catch(e){}ckGo();return}
+ cdOff=null;FL.skew=0;if(o)toast('Часы компьютера '+ckTx(o)+' — считаю время по бирже')}
+let ckGo=()=>location.reload();
+setTimeout(()=>{try{if(sessionStorage.getItem('ckT')){sessionStorage.removeItem('ckT');if(ckOff)toast('Часы компьютера '+ckTx(ckOff)+' — считаю время по бирже')}}catch(e){}},2500);
 // ===== НАЖАТИЕ НЕ ТЕРЯЕТСЯ. Списки, шапки и панели перерисовываются раз в секунду. Если это случалось, пока кнопка мыши зажата, старая кнопка исчезала и браузер
 // не присылал click вовсе — на вкладках «Поиск роботов» и «Арбитраж» пропадало примерно каждое десятое нажатие.
 // Запоминаем, на что нажали. Если за время нажатия этот элемент заменили таким же новым — отдаём click ему (той же монете и той же кнопке, даже если список успел пересортироваться)
@@ -62,8 +78,10 @@ addEventListener('online',()=>{for(const k in WSB){WSB[k].n=0;WSB[k].u=0}});
  window.WT={on:()=>ok,n:()=>CB.size,native:{setTimeout:nS,setInterval:nI}};if(!w)return;
  // фоновый поток не запустился или упал: всё, что он отсчитывал, переносим на обычные таймеры — иначе скринер замер бы целиком
  let got=0;const run=i=>{const o=CB.get(i);if(!o)return;if(!o.r)CB.delete(i);try{typeof o.f==='function'?o.f.apply(window,o.a):(0,eval)(String(o.f))}catch(er){nS(()=>{throw er},0)}};
- const fail=()=>{if(!ok)return;ok=false;try{w.terminate()}catch(e){}for(const [i,o] of CB)o.nt=o.r?nI(run,o.ms,i):nS(run,o.ms,i)};window.WT.fail=fail;
- w.onerror=fail;w.onmessage=e=>{got=1;if(ok)run(e.data)};w.postMessage({c:'s',i:0,ms:1});nS(()=>{if(!got)fail()},6000);
+ let dead=0;const fail=late=>{if(late!==1){dead=1;try{w.terminate()}catch(e){}}if(!ok)return;ok=false;for(const [i,o] of CB)o.nt=o.r?nI(run,o.ms,i):nS(run,o.ms,i)};window.WT.fail=fail;
+ // на перегруженном компьютере поток стартует дольше 6 секунд: пока ждём, считают обычные таймеры, ответил — повторяющиеся возвращаем ему (он помнит их все)
+ const back=()=>{ok=true;for(const o of CB.values())if(o.r&&o.nt!=null){nCI(o.nt);o.nt=null}};
+ w.onerror=fail;w.onmessage=e=>{got=1;if(dead)return;if(!ok)back();run(e.data)};w.postMessage({c:'s',i:0,ms:1});nS(()=>{if(!got)fail(1)},6000);
  const put=(f,ms,a,r)=>{const i=++id;CB.set(i,{f,a,r,ms:Math.max(r?4:0,+ms||0)});w.postMessage({c:'s',i,ms:Math.max(0,+ms||0),r});return i};
  window.setInterval=function(f,ms,...a){return ok?put(f,Math.max(4,+ms||0),a,true):nI(f,ms,...a)};
  window.setTimeout=function(f,ms,...a){return ok&&(+ms>=100||document.hidden)?put(f,ms,a,false):nS(f,ms,...a)};

@@ -13,7 +13,7 @@ let ghSel='';
 function ghVol(d){if(d.natr>0&&isFinite(d.natr))return d.natr;const H=d.h||[];if(H.length>10){let s=0,n=0;for(let i=1;i<H.length;i++){s+=Math.abs(H[i][1]/H[i-1][1]-1);n++}return Math.max(.15,s/n*100*Math.sqrt(75)*1.3)}return .6}
 const ghT=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 // час и минута, а если сделка не сегодняшняя — ещё и дата: «14:20» позавчерашней сделки читалось как сегодняшнее
-const ghTd=t=>{const d=new Date(t);return (d.toDateString()===new Date().toDateString()?'':d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' ')+ghT(t).slice(0,5)};
+const ghTd=t=>{const d=new Date(t);return (d.toDateString()===new Date(Date.now()).toDateString()?'':d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' ')+ghT(t).slice(0,5)};
 const ghP=v=>+(+v).toPrecision(6);
 // объём по статистике: какие сигналы у призрака реально зарабатывают
 const GHAN=(src,dir)=>(GHK[src]||src)+(dir>0?' · лонг':' · шорт');

@@ -89,7 +89,7 @@ async function tgImg(t,s,kind){const K0=await j(`${F}/fapi/v1/klines?symbol=${s}
  const gl=L.find(x=>x.startsWith('👻'));if(gl)lines.push({ic:'dot',c:/✅/.test(gl)?G:/❌/.test(gl)?Rd:'#e7b84a',t:clean(gl),max:2});
  const data={tag,coin,badge,spark:k.slice(-90).map(x=>x.c),sparkCol:dir<0?Rd:dir>0?G:'#9a9488',sparkFill:dir<0?'rgba(246,70,93,0.2)':dir>0?'rgba(61,220,151,0.2)':'rgba(154,148,136,0.25)',sparkLbl:pc(c15),sparkSub:'· 15м',sparkLblC:cc(c15),price:String(+last.toPrecision(6)),
   tiles:[['1ч',pc(c1h),cc(c1h)],['4ч',pc(c4h),cc(c4h)],['Объём',rv!=null?'×'+rv.toFixed(1):'–'],['Покупки',buy!=null?Math.round(buy)+'%':'–',buy==null?M:buy>=55?G:buy<45?Rd:'#ffffff'],['ОИ 1ч',pc(oi),cc(oi)],['Фандинг',d.fr!=null?pcS(d.fr*100,3):'–',d.fr!=null&&d.fr<0?Rd:M]],
-  lines:lines.slice(0,4),bleed:true,foot:new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · Binance Futures'};
+  lines:lines.slice(0,4),bleed:true,foot:new Date(Date.now()).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+' · Binance Futures'};
  const W=640,c0=document.createElement('canvas');c0.width=W;c0.height=1400;const H=Math.ceil(mkCardDraw(c0.getContext('2d'),W,1400,data)+36);
  const c=document.createElement('canvas');c.width=W*2;c.height=H*2;const g=c.getContext('2d');g.scale(2,2);mkCardDraw(g,W,H,data);return c.toDataURL('image/jpeg',.9)}
 // журнал доставки в Telegram: что отправилось, что нет и почему (последние 60, хранится в этом браузере)

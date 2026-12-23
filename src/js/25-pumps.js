@@ -98,7 +98,7 @@ const PMST={run:['🚀 Разгон','Цена растёт на объёме, �
 // слова не должны спорить с цифрами рядом: «покупают по рынку» стояло и при 37% покупок, «в 0.5 раза больше обычного» — при объёме вдвое меньше обычного
 const pmDs=o=>{const b=o.buy;return o.st!=='run'||b==null||b>=52?PMST[o.st][1]:b<48?'Цена растёт, но по рынку больше продают, чем покупают — рост может не удержаться':'Цена растёт на объёме, покупают и продают почти поровну'};
 const pmRv=v=>v>=1.15?`в ${v.toFixed(1)} раза больше обычного`:v<.87?`меньше обычного (×${v.toFixed(1)})`:'как обычно';
-const pmAt=t=>{const d=new Date(t);return (d.toDateString()===new Date().toDateString()?'':'вчера ')+'в '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})};
+const pmAt=t=>{const d=new Date(t);return (d.toDateString()===new Date(Date.now()).toDateString()?'':'вчера ')+'в '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})};
 function pmWhoTx(w,full){if(!w)return'<span class="mut">–</span>';if(w.kind==='algo'){const a=w.algo;return full?`Алгоритм: одинаковые покупки по ~$${fm(a.usd)} × ${nP(a.n,'раз','раза','раз')}, это ${Math.round(a.share)}% всех покупок${a.tmr?`, ровно каждые ~${a.every<10?a.every.toFixed(1):Math.round(a.every)}с`:''}`:`🤖 алго ${Math.round(a.share)}%`}
  if(w.kind==='whale')return full?`Крупный игрок: самые большие 3% сделок дают ${Math.round(w.big.share)}% покупок (от $${fm(w.big.min)})`:`🐋 кит ${Math.round(w.big.share)}%`;return full?(w.delta<-10?'Крупного покупателя не видно, толпа больше продаёт':'Покупает толпа — крупного участника не видно'):'толпа'}
 const PMAL={},pmSg=v=>(v<0?'−':'+')+Math.abs(v||0).toFixed(1)+'%';   // «Набор» бывает и при небольшом минусе: раньше выходило «+-0.3%»

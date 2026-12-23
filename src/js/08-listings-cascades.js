@@ -52,7 +52,7 @@ async function bakLink(){try{const o=bakObj();let z=await b64z(JSON.stringify(o)
 async function bakHash(){const m=location.hash.match(/^#bak=([A-Za-z0-9_-]+)/);if(!m)return;history.replaceState(null,'',location.pathname);let o;try{o=JSON.parse(await unb64z(m[1]))}catch(e){toast('Не удалось перенести настройки');return}
  if(confirm('Эта ссылка заменит ваши настройки, избранное, уровни и архив алертов.\n\nСоглашайтесь, только если вы сами сейчас нажали «Перенести на новый адрес». Если ссылку вам прислали — нажмите «Отмена».'))bakApply(o)}
 document.addEventListener('click',e=>{const t=e.target;if(t.closest('[data-bakx]')){e.stopPropagation();bakExport()}else if(t.closest('[data-baki]')){e.stopPropagation();let f=$('bakf2');if(!f){f=document.createElement('input');f.type='file';f.id='bakf2';f.accept='.json,application/json';f.hidden=true;document.body.appendChild(f);f.onchange=()=>{bakImport(f.files[0]);f.value=''}}f.click()}else if(t.closest('[data-bakl]')){e.stopPropagation();bakLink()}},true);
-function bakExport(){const o=bakObj();const b=new Blob([JSON.stringify(o)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mamkupi-settings-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Файл настроек сохранён в «Загрузки»')}
+function bakExport(){const o=bakObj();const b=new Blob([JSON.stringify(o)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='mamkupi-settings-'+new Date(Date.now()).toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Файл настроек сохранён в «Загрузки»')}
 function bakImport(f){if(!f)return;const rd=new FileReader();rd.onload=()=>{try{bakApply(JSON.parse(rd.result))}catch(e){toast('Это не файл настроек скринера')}};rd.readAsText(f)}
 // файл мог быть подделан: знаки разметки в текстах заменяем похожими, фон берём, только если это правда картинка, вход и ключи всегда остаются свои
 const bakTxt=v=>typeof v==='string'?v.replace(/</g,'‹').replace(/>/g,'›').replace(/"/g,'”'):Array.isArray(v)?v.map(bakTxt):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).filter(([k])=>k!=='__proto__').map(([k,x])=>[bakTxt(k),bakTxt(x)])):v;
@@ -110,7 +110,7 @@ let tkPoll=0,lastTkP=0,tk24=0;const TKO={};setInterval(async()=>{const n=Date.no
  try{if(n-tk24>=(busy?12e4:6e4)){(await j(F+'/fapi/v1/ticker/24hr')).forEach(x=>{TKO[x.symbol]=+x.openPrice;upd({s:x.symbol,P:x.priceChangePercent,q:x.quoteVolume,n:x.count,c:x.lastPrice})});tk24=Date.now()}
   else (await j(F+'/fapi/v2/ticker/price')).forEach(x=>{const d=D[x.symbol],o=TKO[x.symbol],p=+x.price;if(!d||!(p>0))return;upd({s:x.symbol,P:o>0?(p/o-1)*100:d.ch,q:d.vol,n:d.n,c:p})});lastTkP=Date.now()}catch(e){erq(e)}},1000);
 let sprT=0;setInterval(async()=>{if(!cfg.cols.includes('spr')||document.hidden)return;try{(await j(F+'/fapi/v1/ticker/bookTicker')).forEach(x=>{const d=D[x.symbol];if(!d)return;const b=+x.bidPrice,a=+x.askPrice;if(b>0&&a>0)d.spr=(a-b)/((a+b)/2)*100});dirty=1}catch(e){erq(e)}},3000);
-function stream(){const w=new WebSocket(W+'/ws/!ticker@arr');w.onmessage=e=>{lastTk=Date.now();JSON.parse(e.data).forEach(upd)};w.onclose=e=>setTimeout(stream,wsBack('tk',2000,e))}
+function stream(){const w=new WebSocket(W+'/ws/!ticker@arr');w.onmessage=e=>{const A=JSON.parse(e.data);let E=0;for(const x of A)if(x.E>E)E=x.E;ckSee(E);lastTk=Date.now();A.forEach(upd)};w.onclose=e=>setTimeout(stream,wsBack('tk',2000,e))}
 async function loadInfo(){try{(await j(F+'/fapi/v1/exchangeInfo')).symbols.forEach(x=>{if(['EQUITY','COMMODITY','FOREX'].includes(x.underlyingType)||/tradfi|stock|equity|commodit|metal/i.test((x.underlyingSubType||[]).join(' ')))EQ.add(x.symbol)});dirty=1}catch(e){erq(e)}}
 function corr(K){if(!btcK||K.length<20)return null;const bm=new Map(btcK.map(x=>[x[0],+x[4]])),a=[],b=[];
  for(let i=1;i<K.length;i++){const b0=bm.get(K[i-1][0]),b1=bm.get(K[i][0]);if(b0&&b1){a.push(Math.log(+K[i][4]/+K[i-1][4]));b.push(Math.log(b1/b0))}}
@@ -119,7 +119,7 @@ function corr(K){if(!btcK||K.length<20)return null;const bm=new Map(btcK.map(x=>
 function findDenP(bk,price,mn,mu){const lv=[...((bk&&bk.bids)||[]).map(x=>[+x[0],+x[1],1]),...((bk&&bk.asks)||[]).map(x=>[+x[0],+x[1],-1])].map(x=>({p:x[0],usd:x[0]*x[1],side:x[2],dist:Math.abs(x[0]/price-1)*100}));
  if(!lv.length)return [];const s=lv.map(x=>x.usd).sort((x,y)=>x-y),med=s[Math.floor(s.length/2)]||1;lv.forEach(x=>x.k=x.usd/med);
  return lv.filter(x=>x.usd>=mn&&x.k>=mu).sort((x,y)=>y.usd-x.usd)}
-function findDen(bk,price){const lv=[...bk.bids.map(x=>[+x[0],+x[1],1]),...bk.asks.map(x=>[+x[0],+x[1],-1])].map(x=>({p:x[0],usd:x[0]*x[1],side:x[2],dist:Math.abs(x[0]/price-1)*100}));
+function findDen(bk,price){const lv=[...((bk&&bk.bids)||[]).map(x=>[+x[0],+x[1],1]),...((bk&&bk.asks)||[]).map(x=>[+x[0],+x[1],-1])].map(x=>({p:x[0],usd:x[0]*x[1],side:x[2],dist:Math.abs(x[0]/price-1)*100}));
  if(!lv.length)return [];const s=lv.map(x=>x.usd).sort((x,y)=>x-y),med=s[Math.floor(s.length/2)]||1;
  return lv.filter(x=>x.usd>=cfg.denMin&&x.usd>=cfg.denMult*med).sort((x,y)=>y.usd-x.usd)}
 const DAG=lsGet('dage',{});let dagT=0;
