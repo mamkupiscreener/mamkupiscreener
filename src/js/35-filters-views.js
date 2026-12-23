@@ -14,7 +14,7 @@ $('q').onkeydown=e=>{if(e.key==='Enter'&&vis[0]){pick(vis[0]);e.target.blur()}};
 // окно на весь экран (сделка призрака, обучение, «Что нового», профиль, игра, вход): клавиши — ему. Раньше ← → в окне сделки листали сделки и заодно меняли таймфрейм графика под ним
 const uiOver=()=>['ghm','tour','news','prof','bnn','gamev','login'].some(id=>{const e=$(id);return !!e&&!e.hidden&&e.getClientRects().length>0});
 const kc=e=>(e.shiftKey?'Shift+':'')+e.code;let bindSh=false,shT=null;
-function placeRay(){if(!hov)return toast('Наведите курсор на график');const t=hov.time||tOf(hov.pt);if(t==null)return;const pr=snapM(hov.time,hov.y,hov.raw,magFor('ray'));(cfg.rays[sel]=cfg.rays[sel]||[]).push({t:t+off(),p:pr});save();lines()}
+function placeRay(){if(!hov)return toast('Наведите курсор на график');const t=hov.time||tOf(hov.pt);if(t==null)return;const pr=snapM(hov.time,hov.y,hov.raw,magFor('ray'));drSnap(sel);(cfg.rays[sel]=cfg.rays[sel]||[]).push({t:t+off(),p:pr});save();lines()}
 document.addEventListener('keydown',e=>{
  if(bind){e.preventDefault();if(/^Shift/.test(e.code)){bindSh=true;return}else{bindSh=false;const cb=kc(e);Object.keys(cfg.hk).forEach(k=>{if(k!==bind&&cfg.hk[k]===cb){cfg.hk[k]='';toast('«'+(HKN[k]||k)+'» теперь без клавиши')}});cfg.hk[bind]=cb;toast('Назначено: '+kn(cb));bind=null;save();syncBtns()}cfgUI();return}
  if(/^Shift/.test(e.code)){if(!e.repeat&&cfg.hk.ruler==='Shift'&&cfg.rulM==='hold'&&$('cfg').hidden){clearTimeout(shT);shT=setTimeout(()=>{if(hov)rl={l:hov.l,p:hov.p}},40)}return}
@@ -22,6 +22,7 @@ document.addEventListener('keydown',e=>{
  const escBound=e.key==='Escape'&&!e.shiftKey&&Object.values(cfg.hk).includes('Escape');
  if(e.key==='Escape'&&!(escBound&&$('cfg').hidden&&!tool&&!rl&&document.activeElement!==$('q'))){closeCfg();tool=null;pend=null;try{rulSet(false)}catch(_){erq(_)}syncBtns();$('chart').classList.remove('arm');$('q').blur();$('q').value='';q='';dirty=1;return}
  const a=document.activeElement,typing=a&&(a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable||(a.tagName==='INPUT'&&!/checkbox|color|range/.test(a.type)));
+ if(!typing&&$('cfg').hidden&&!uiOver()&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==='KeyZ'){e.preventDefault();if(!e.repeat)drUndo();return}   // Ctrl+Z — вернуть стёртую линию, уровень или алерт
  if(typing||!$('cfg').hidden||uiOver()||e.ctrlKey||e.metaKey||e.altKey)return;const c=kc(e);
  if(c===cfg.hk.next){e.preventDefault();step(1)}else if(c===cfg.hk.prev){e.preventDefault();step(-1)}
  else if(c===cfg.hk.cfg){e.preventDefault();openCfg()}

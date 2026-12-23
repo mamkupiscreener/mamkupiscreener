@@ -97,7 +97,7 @@ $('ct').onclick=e=>{const t=e.target.closest('button');if(!t||t.disabled)return;
  else if(x.aton){cfg.atOn=cfg.atOn===false;ATC.k=''}else if(x.atal){cfg.atAl=!cfg.atAl}else if(x.atn){cfg.atN=+x.atn;ATC.k=''}else if(x.alon){cfg.alOn=!cfg.alOn;$('balv').classList.toggle('on',cfg.alOn);vSync();alevLoad(sel)}else if(x.almode){cfg.almode=cfg.alMode=x.almode;alevDraw()}else if(x.alrange){cfg.alRange=+x.alrange;alevDraw()}else if(x.allbl){cfg.alLbl=!cfg.alLbl;alevDraw()}else if(x.alday){cfg.alDay=!cfg.alDay;alevDraw()}else if(x.alweek){cfg.alWeek=!cfg.alWeek;alevDraw()}else if(x.alpump){cfg.alPump=cfg.alPump===false;alevDraw()}else if(x.alswing){cfg.alSwing=!cfg.alSwing;alevDraw()}else if(x.alround){cfg.alRound=!cfg.alRound;alevDraw()}
  else if(x.snd)cfg.snd=!cfg.snd;else if(x.tick)cfg.tick=!cfg.tick;else if(x.test){beep(2);return}
  else if(x.hk){bind=bind===x.hk?null:x.hk;bindSh=false;cfgUI();return}
- else if(x.al){if(x.al==='add'){let s=$('as').value.trim().toUpperCase();if(!s.endsWith('USDT'))s+='USDT';const p=+$('ap').value;if(!D[s]||!p)return toast('Укажите существующую монету и цену');addAl(s,p)}else{cfg.al.splice(+x.al,1);lines()}}
+ else if(x.al){if(x.al==='add'){let s=$('as').value.trim().toUpperCase();if(!s.endsWith('USDT'))s+='USDT';const p=+$('ap').value;if(!D[s]||!p)return toast('Укажите существующую монету и цену');addAl(s,p)}else{const a=cfg.al[+x.al];if(a)drSnap(a.s);cfg.al.splice(+x.al,1);lines()}}
  else return;
  save();dirty=1;ord='';hdr();applyTheme();theme();syncBtns();cfgUI()};
 $('ct').oninput=e=>{const t=e.target;
@@ -108,16 +108,16 @@ $('bmo').onclick=()=>{cfg.moi=!cfg.moi;cfg.moiAuto=0;cfg.oiAuto=0;cfg.oi=true;sa
 $('bc').querySelector('.vl').onclick=()=>{cfg.showC=!cfg.showC;save();syncBtns();dirty=1};$('bs').querySelector('.vl').onclick=()=>{cfg.showS=!cfg.showS;save();syncBtns();dirty=1};
 $('tools').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.tx){if(t.dataset.tx==='rot')cfg.tHz=!cfg.tHz;else cfg.tCol=!cfg.tCol;save();tState();return}const k=t.dataset.tl;if(!k)return;
  if(k==='mag'){cfg.mag={off:'weak',weak:'strong',strong:'off'}[cfg.mag];toast('Магнит: '+{off:'выкл',weak:'слабый',strong:'сильный'}[cfg.mag]);theme();save();syncBtns()}
- else if(k==='clr'){delete cfg.lv[sel];delete cfg.rays[sel];delete cfg.tls[sel];tlPend=null;cfg.al=cfg.al.filter(a=>a.s!==sel);rl=null;save();lines()}
+ else if(k==='clr'){const n=(cfg.lv[sel]||[]).length+(cfg.rays[sel]||[]).length+((cfg.tls||{})[sel]||[]).length,m=cfg.al.filter(a=>a.s===sel).length;if(!n&&!m){tlPend=null;rl=null;lines();return toast('На этой монете нет рисунков и алертов')}drSnap(sel);toastUndo(`Стёрто на ${sel.replace('USDT','')}: `+[n?nP(n,'рисунок','рисунка','рисунков'):'',m?nP(m,'алерт','алерта','алертов'):''].filter(Boolean).join(' и '));delete cfg.lv[sel];delete cfg.rays[sel];delete cfg.tls[sel];tlPend=null;cfg.al=cfg.al.filter(a=>a.s!==sel);rl=null;save();lines()}
  else if(k==='fs'){document.fullscreenElement?document.exitFullscreen():$('cw').requestFullscreen&&$('cw').requestFullscreen()}
  else if(k==='ruler'){rulSet(!rulArm);if(rulArm)toast('Линейка: зажмите левую кнопку мыши на графике и тяните. В следующий раз быстрее: зажмите колёсико мыши и тяните')}else setTool(k)};
 $('chart').addEventListener('contextmenu',e=>{e.preventDefault();if(tool){pend=null;setTool(null);return}const rc=$('chart').getBoundingClientRect(),y=e.clientY-rc.top,x=e.clientX-rc.left;let best=null,bd=14;
- {const k=tlHit(x,y);if(k>=0){cfg.tls[sel].splice(k,1);if(!cfg.tls[sel].length)delete cfg.tls[sel];save();toast('Наклонный уровень удалён');return}}
+ {const k=tlHit(x,y);if(k>=0){drSnap(sel);cfg.tls[sel].splice(k,1);if(!cfg.tls[sel].length)delete cfg.tls[sel];save();toastUndo('Наклонный уровень удалён');return}}
  (cfg.lv[sel]||[]).forEach((p,i)=>{const c=cs.priceToCoordinate(p);if(c!=null&&Math.abs(c-y)<bd){bd=Math.abs(c-y);best=['lv',i]}});
  cfg.al.forEach((a,i)=>{if(a.s!==sel)return;const c=cs.priceToCoordinate(a.p);if(c!=null&&Math.abs(c-y)<bd){bd=Math.abs(c-y);best=['al',i]}});
  (cfg.rays[sel]||[]).forEach((r,i)=>{const c=cs.priceToCoordinate(r.p),x0=xOf(r.t-off());if(c!=null&&Math.abs(c-y)<bd&&(x0==null||x>=x0-6)){bd=Math.abs(c-y);best=['ry',i]}});
  if(!best)return;
- if(best[0]==='lv')cfg.lv[sel].splice(best[1],1);else if(best[0]==='ry')cfg.rays[sel].splice(best[1],1);else cfg.al.splice(best[1],1);save();lines()});
+ drSnap(sel);if(best[0]==='lv')cfg.lv[sel].splice(best[1],1);else if(best[0]==='ry')cfg.rays[sel].splice(best[1],1);else cfg.al.splice(best[1],1);save();lines();toastUndo(best[0]==='al'?'Алерт удалён':best[0]==='ry'?'Луч удалён':'Уровень удалён')});
 $('hs').onmousedown=e=>{e.preventDefault();document.body.classList.add('rsz');const mv=ev=>{const rc=$('cw').getBoundingClientRect();cfg.oh=Math.round(Math.max(10,Math.min(85,(rc.bottom-ev.clientY)/rc.height*100)));$('oip').style.height=cfg.oh+'%'},up=()=>{document.body.classList.remove('rsz');removeEventListener('mousemove',mv);removeEventListener('mouseup',up);save();syncR()};addEventListener('mousemove',mv);addEventListener('mouseup',up)};
 $('hs').ondblclick=()=>{cfg.oh=34;layoutOI();save()};
 function tState(){const T=$('tools');T.classList.toggle('hz',!!cfg.tHz);T.classList.toggle('col',!!cfg.tCol);setTimeout(()=>window.tPlace&&tPlace(),320)}
