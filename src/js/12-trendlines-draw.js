@@ -111,18 +111,18 @@ setInterval(()=>{if(!document.hidden)try{cigoPos()}catch(e){erq(e)}},1500);
 function zoomPar(){const v=cfg.zoomSp||1;return {k:[0,.00045,.0008,.0013][v]||.00045,a:[0,.12,.17,.24][v]||.12}}
 function smoothWheel(ch,el,getS){if(!ch||!el)return;el._swCh=ch;if(getS)el._swS=getS;if(el._sw)return;el._sw=1;
  // анимируем шаг между свечами (в логарифме) вокруг точки под курсором — точка не уезжает вбок, а у предела масштаба ничего не двигается
- const A={on:0,a:0,f:0,bs:1,bsT:1,x:-1,fr:0};let raf=0;
+ const A={on:0,a:0,f:0,bs:1,bsT:1,x:-1,fr:0,tm:0};let raf=0;
  // слева догрузилась история — номера свечей сдвинулись, опорную точку зума двигаем вместе с ними. Иначе следующий кадр возвращал график на тысячу свечей назад (5м — 3.5 дня)
- el._swSh=n=>{A.a+=n;el._swNt=0};el._swStop=()=>{A.on=0;H.re=1};
+ el._swSh=n=>{A.a+=n};el._swStop=()=>{A.on=0;H.re=1};
  // кнопка зажата и крутится колесо: перетаскивание библиотеки помнит положение до зума и тянет график обратно, поэтому до отпускания кнопки ведём его сами — свеча под курсором остаётся под курсором
  const H={on:0,dn:0,re:0},hx=e=>{const W=el._swCh.timeScale().width();return (e.clientX-el.getBoundingClientRect().left)/W};
  const hOpt=v=>{try{el._swCh.applyOptions({handleScroll:{pressedMouseMove:v}})}catch(e){erq(e)}},hEnd=()=>{H.dn=0;HE.forEach(t=>removeEventListener(t,hEnd,true));if(!H.on)return;H.on=0;removeEventListener('pointermove',hMove,true);hOpt(true)};
  const hAnch=f=>{const ts=el._swCh.timeScale(),r=ts.getVisibleLogicalRange(),W=ts.width();if(!r||!(W>0))return false;A.a=r.from+f*(r.to-r.from);A.f=f;A.bs=A.bsT=W/Math.max(1e-6,r.to-r.from);H.re=0;return true};
  const HE=['pointerup','pointercancel','blur'],hBeg=()=>{H.on=1;H.re=0;hOpt(false);addEventListener('pointermove',hMove,true)};
- const hMove=e=>{if(!(e.buttons&1))return hEnd();try{const f=hx(e);if(H.re){A.x=e.clientX;hAnch(f);return}A.f=f;A.x=e.clientX;A.fr=0;A.on=1;if(!raf)raf=requestAnimationFrame(step)}catch(er){erq(er)}};
- const lim=(c,W)=>{let mn=.5,mx=80;try{const o=c.options().timeScale;if(o.minBarSpacing>0)mn=o.minBarSpacing;if(o.maxBarSpacing>0)mx=Math.min(mx,o.maxBarSpacing)}catch(e){erq(e)}try{/* data() копирует все свечи (до 30 000) — на каждый щелчок колеса это дорого */const s=el._swS&&el._swS(),nw=performance.now();if(s&&(el._swNs!==s||!(nw-el._swNt<1000))){el._swNs=s;el._swNt=nw;el._swN=s.data().length}const N=s?el._swN:0;if(N>0&&W>0)mn=Math.max(mn,W/(N*1.15+12))}catch(e){erq(e)}return [mn,Math.max(mx,mn)]};
+ const hMove=e=>{if(!(e.buttons&1))return hEnd();try{const f=hx(e);if(H.re){A.x=e.clientX;hAnch(f);return}A.f=f;A.x=e.clientX;A.fr=0;A.on=1;if(!raf){A.tm=performance.now();raf=requestAnimationFrame(step)}}catch(er){erq(er)}};
+ const lim=(c,W)=>{let mn=.5,mx=80;try{const o=c.options().timeScale;if(o.minBarSpacing>0)mn=o.minBarSpacing;if(o.maxBarSpacing>0)mx=Math.min(mx,o.maxBarSpacing)}catch(e){erq(e)}try{/* data() копирует все свечи (до 30 000) — дорого на каждый щелчок колеса, а запоминать число нельзя: сразу после смены монеты предел брался от прошлого графика и масштаб прыгал */const s=el._swS&&el._swS(),b=s&&s.barsInLogicalRange({from:0,to:0}),N=b?b.barsBefore+b.barsAfter+1:0;if(N>0&&W>0)mn=Math.max(mn,W/(N*1.15+12))}catch(e){erq(e)}return [mn,Math.max(mx,mn)]};
  const step=()=>{raf=0;const c=el._swCh;let ts;try{ts=c.timeScale()}catch(e){A.on=0;return}const W=ts.width();if(!A.on||!W){A.on=0;return}
-  const l0=Math.log(A.bs),d=Math.log(A.bsT)-l0,done=Math.abs(d)<.004||++A.fr>90;A.bs=done?A.bsT:Math.exp(l0+d*zoomPar().a);
+  const l0=Math.log(A.bs),d=Math.log(A.bsT)-l0,nw=performance.now(),k=Math.max(1,Math.min(12,(nw-A.tm)/16.7)),done=Math.abs(d)<.004||++A.fr>90;A.tm=nw;/* кадры редкие (слабый или занятый компьютер) — шаг больше, чтобы зум доезжал за то же время, а не тянулся секунды */A.bs=done?A.bsT:Math.exp(l0+d*(1-Math.pow(1-zoomPar().a,k)));
   const from=A.a-A.f*W/A.bs;try{ts.setVisibleLogicalRange({from,to:from+W/A.bs})}catch(e){A.on=0;return}
   if(done){A.on=0;return}raf=requestAnimationFrame(step)};
  el.addEventListener('wheel',e=>{if(whHeld(e)||cfg.zoomSmooth===false)return;if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.shiftKey||!e.deltaY)return;const c=el._swCh;let ts;try{ts=c.timeScale()}catch(er){return}
@@ -132,7 +132,7 @@ function smoothWheel(ch,el,getS){if(!ch||!el)return;el._swCh=ch;if(getS)el._swS=
   if(H.dn&&!H.on){let on=false;try{on=c.options().handleScroll.pressedMouseMove}catch(er){erq(er)}if(on&&hAnch(f))hBeg()}
   if(H.on)A.x=e.clientX;else if(!was||Math.abs(e.clientX-A.x)>4){A.a=r.from+f*(r.to-r.from);A.f=f;A.x=e.clientX;A.bs=curBS}
   A.bsT=Math.max(mn,Math.min(mx,base*Math.exp(-dy*zoomPar().k)));A.fr=0;
-  if(Math.abs(Math.log(A.bsT)-Math.log(A.bs))<.004){A.on=0;return}A.on=1;if(!raf)raf=requestAnimationFrame(step)},{passive:false,capture:true});
+  if(Math.abs(Math.log(A.bsT)-Math.log(A.bs))<.004){A.on=0;return}A.on=1;if(!raf){A.tm=performance.now();raf=requestAnimationFrame(step)}},{passive:false,capture:true});
  el.addEventListener('pointerdown',e=>{A.on=0;const rc=el.getBoundingClientRect();let W=0,h=0;try{const ts=el._swCh.timeScale();W=ts.width();h=ts.height()}catch(er){erq(er)}/* только с поля графика: за шкалы цены и времени тянут масштаб */H.dn=e.button===0&&e.pointerType==='mouse'&&e.clientX-rc.left<W&&e.clientY<rc.bottom-h?1:0;if(H.dn)HE.forEach(t=>addEventListener(t,hEnd,true))})}
 // Окошко с графиком закрыли, а ответ биржи пришёл позже: библиотека пыталась рисовать на удалённом графике и падала («Object is disposed»). После remove() график и его линии молча ничего не делают
 (()=>{const L=window.LightweightCharts;if(!L||L._safe)return;const nop=o=>{for(let q=o;q&&q!==Object.prototype;q=Object.getPrototypeOf(q))for(const k of Object.getOwnPropertyNames(q))if(k!=='constructor'&&typeof o[k]==='function')try{Object.defineProperty(o,k,{value:k==='data'?()=>[]:()=>null,configurable:true,writable:true})}catch(e){erq(e)}};

@@ -19,10 +19,14 @@ const rbMul=(s,p)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,m=kx(s).
 const BYN={'1000SHIBUSDT':'SHIB1000USDT','1000SATSUSDT':'10000SATSUSDT','1000CHEEMSUSDT':'1000000CHEEMSUSDT','1000WHYUSDT':'10000WHYUSDT','1MBABYDOGEUSDT':'1000000BABYDOGEUSDT'},byN=s=>BYN[s]||s;
 // MEXC и Bitget присылают пачку сделок от новых к старым. Без разворота соседние заявки одной стороны склеивались в одну большую, и робот на MEXC получал чужой размер
 const oldFirst=(a,t)=>a.length>1&&+a[0][t]>+a[a.length-1][t]?a.slice().reverse():a;
-function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p);if(!m)return;if(m!==1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());const A=bk&&bk.up&&bk.up.p.get(p);if(A)for(const u of A)if(u.side!==side&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});rbIce(ex,s,side,p,q);
+function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p);if(!m)return;if(m!==1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());const A=bk&&bk.up&&bk.up.p.get(p);if(A)for(const u of A)if(u.side!==side&&Date.now()-u.t<30000){u.fill+=p*q;u.fq+=q;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});c.at=Date.now();rbIce(ex,s,side,p,q,T);
  if(c.cur&&c.cur.side===side&&Math.abs(T-c.cur.T)<=5){c.cur.q+=q;c.cur.pq+=p*q;c.cur.at=Date.now();return}
  if(c.cur)rbOrder(ex,s,c.cur,c);c.cur={side,T,q,pq:p*q,at:Date.now()}}
 setInterval(()=>{const n=Date.now();for(const k in rbTr){const c=rbTr[k];if(c.cur&&n-c.cur.at>120){const [ex,s]=k.split('|');rbOrder(ex,s,c.cur,c);c.cur=null}}},100);
+// Монета выпала из списка самых объёмных — её стакан и сделки больше не приходят, а место занимали до закрытия вкладки (по ~100 КБ на биржу).
+// Самое длинное окно поиска — 15 минут, значит через 16 минут тишины в этих данных нет ничего нужного
+function rbSweep(n){const old=n-16*6e4;for(const k in rbTr)if(!(rbTr[k].at>old))delete rbTr[k];for(const k in rbBk)if(!(rbBk[k].lt>old))delete rbBk[k]}
+setInterval(()=>rbSweep(Date.now()),60000);
 // ПОТОК — покупашка/продавашка, которая бьёт по рынку мелкими заявками РАЗНОГО размера почти без пауз (SKYAI 22.12: заявки по $100–170).
 // По размеру и паузам её не узнать, и каждая заявка мельче rbMin. Узнаём по ленте: 4 минуты подряд почти в каждом 30-секундном отрезке одна сторона забирает от 80% объёма.
 // Уже найденную держим мягче (от 70%). Порог проверен на лентах 10 монет за сутки: 0–19 коротких срабатываний на монету
@@ -51,9 +55,11 @@ function rbClock(ex,s,o,c,q,pr,tol){const R=(c.rg||(c.rg={BUY:[],SELL:[]}))[o.si
  const dd=x=>{let d=Math.abs(sec(x)-s0);return Math.min(d,60-d)},ins=sim.filter(x=>dd(x)<=1.5),mins=new Set(ins.map(x=>Math.floor(x.T/60000)));if(mins.size<4)return;const mm=[...mins],span=Math.max(...mm)-Math.min(...mm)+1;if(mins.size/span<.7)return;const outR=(sim.length-ins.length)/(span*19),inR=mins.size/span;if(inR<4*outR+.3)return;
  const by=new Map();ins.forEach(x=>{const k=Math.floor(x.T/60000);if(!by.has(k))by.set(k,x)});const H=[...by.values()].sort((a,b)=>a.T-b.T),qs=H.map(x=>x.q),av=qs.reduce((a,x)=>a+x,0)/qs.length,ds=H.map(dd),sdv=Math.sqrt(ds.reduce((a,x)=>a+x*x,0)/ds.length);
  rbHit({ex,s,type:'clock',side:o.side,q:av,qmin:Math.min(...qs),qmax:Math.max(...qs),p:pr,usd:av*pr,iv:60,cv:sdv/1.5,n:H.length,sec:Math.round(s0),key:(()=>{for(const y of RB.values())if(y.type==='clock'&&y.ex===ex&&y.s===s&&y.side===o.side&&Math.min(Math.abs(y.sec-s0),60-Math.abs(y.sec-s0))<=2.5&&Math.abs(y.q/av-1)<=.06)return y.key;return 'c'+Math.round(s0)+'|'+(+av.toPrecision(4))})(),hist:H.map(x=>({t:x.T,p:x.p,u:x.q*x.p}))})}
-function rbIce(ex,s,side,p,q){const st=rbBk[ex+'|'+s];if(!st||!st.B)return;const L=side==='BUY'?st.A:st.B;if(!L||!L.length||L[0][0]!==p)return;const mk=side==='BUY'?'SELL':'BUY',key=mk+p,now=Date.now();
- const e=st.ice[key]||(st.ice[key]={x:0,vis:0,t:now,rf:0,lq:null,t0:now});e.x+=q;e.vis=Math.max(e.vis,L[0][1]);e.t=now;
- if(e.vis>0&&e.x>=3*e.vis&&e.rf>=1&&e.x*p>=cfg.rbIce)rbHit({ex,s,type:'ice',side:mk,q:e.x,p,usd:e.x*p,n:Math.round(e.x/e.vis),rf:e.rf,key:p})}
+// Айсберг — заявку бьют много раз, а её подливают. Одна крупная сделка по цене, где в стакане было видно мало, — не айсберг: на живых биржах за 10 минут так выглядели
+// 14 находок из 18, причём с самой высокой уверенностью (на Gate это встречные сделки по $100–150K). Поэтому самый крупный удар не считаем: без него должно остаться от трёх видимых объёмов и от половины порога в $
+function rbIce(ex,s,side,p,q,T){const st=rbBk[ex+'|'+s];if(!st||!st.B)return;const L=side==='BUY'?st.A:st.B;if(!L||!L.length||L[0][0]!==p)return;const mk=side==='BUY'?'SELL':'BUY',key=mk+p,now=Date.now();
+ const e=st.ice[key]||(st.ice[key]={x:0,vis:0,t:now,rf:0,lq:null,t0:now,k:0,mx:0,c:0,T:0});if(!(Math.abs(T-e.T)<=5)){e.k++;e.c=0;e.T=T}e.c+=q;e.mx=Math.max(e.mx,e.c);e.x+=q;e.vis=Math.max(e.vis,L[0][1]);e.t=now;
+ const h=e.x-e.mx;if(e.vis>0&&e.k>=4&&h>=3*e.vis&&h*p>=cfg.rbIce/2&&e.rf>=1&&e.x*p>=cfg.rbIce)rbHit({ex,s,type:'ice',side:mk,q:e.x,p,usd:e.x*p,n:Math.round(e.x/e.vis),nh:h/e.vis,rf:e.rf,key:p})}
 // АПТИК — заявка одного и того же объёма, которая встаёт ровно на тик лучше лучшей цены, когда её перебивают.
 // Отличие от обычного движения цены: противоположная сторона стакана при этом стоит на месте — робот лезет внутрь спреда, а не едет вместе с ценой.
 // Раньше хватало «похожий объём (±3%) у лучшей цены сдвинулся 3 раза, шаг до 3 тиков» — на трендах и круглых объёмах это ловило мусор
@@ -89,7 +95,7 @@ function rbBook(ex,s,B,A){if(!B.length||!A.length)return;{const m=rbMul(s,B[0][0
 const rbMuted=(s,q)=>(cfg.rbMute||[]).some(m=>m.s===s&&Math.abs(q/m.q-1)<=Math.max(.05,(cfg.rbTol||0)/100));
 function rbConf(x){if(x.type==='uptick'){const cl=v=>Math.max(0,Math.min(1,v));const sc=.2*cl((x.n||0)/12)+.15*cl((x.jumps||0)/Math.max(1,x.n||1))+.2*cl(((x.insr||0)-.5)/.4)+.15*cl(((x.t1r||0)-.5)/.4)+.1*cl((x.fill||0)/Math.max(1,(x.usd||1)*3))+.1*cl(Math.abs(x.push||0)/1)+.1*cl(((x.last-x.first)||0)/120000);return Math.round(sc*100)}if(x.flow)return Math.round(100*(.45*Math.max(0,Math.min(1,(x.share-.6)/.35))+.25*x.dom+.3*Math.min(1,(x.last-x.first)/180000)));if(x.sc)return Math.round(Math.min(99,x.sc<14?60+(x.sc-8)*2.5:75+(x.sc-14)*1.4));const cl=v=>Math.max(0,Math.min(1,v)),dur=cl((x.last-x.first)/180000),rnd=q=>{if(!(q>0))return false;const e=Math.pow(10,Math.floor(Math.log10(q)));return Math.abs(q/e-Math.round(q/e))<1e-6};let s;
  if(x.type==='buyer'||x.type==='seller'||x.type==='clock'){const reg=cl(1-(x.cv||0)/.5),sp=x.qmin!=null&&x.q?(x.qmax-x.qmin)/x.q:0,sz=cl(1-sp/(2*(cfg.rbTol||0)/100+.03)),rep=cl((x.n-2)/10);s=.35*reg+.2*sz+.3*rep+.15*dur;if(rnd(x.q))s*=.8}
- else if(x.type==='ice')s=.45*cl((x.n-2)/10)+.25*cl((x.rf||0)/4)+.15*cl(x.usd/(cfg.rbIce*5))+.15*dur;
+ else if(x.type==='ice')s=.45*cl(((x.nh??x.n)-2)/10)+.25*cl((x.rf||0)/4)+.15*cl(x.usd/(cfg.rbIce*5))+.15*dur;
  else if(x.type==='uptick')s=.4*cl((x.n-1)/8)+.3*cl((x.jumps||0)/Math.max(1,x.n))+.2*dur+.1*(rnd(x.q)?0:1);
  else{s=.45*cl((x.n-1)/8)+.25*cl(1-(x.dcv||0)/.6)+.2*dur+.1*(rnd(x.q)?0:1)}
  return Math.round(s*100)}
