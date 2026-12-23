@@ -30,7 +30,7 @@ $('ct').addEventListener('change',e=>{const i=e.target.closest('[data-cmu]');if(
 $('ct').addEventListener('click',e=>{const v=e.target.closest('[data-cfgv]');if(v){cfqClear();closeCfg();try{setView(v.dataset.cfgv)}catch(_){erq(_)}return}const b=e.target.closest('[data-cfgs]');if(!b)return;const r=e.target.closest('[data-cfgi]'),g=b.closest('.cfqg'),first=g&&g.querySelector('[data-cfgi]'),idx=b.dataset.cfgi!=null?+b.dataset.cfgi:first?+first.dataset.cfgi:-1;
  cfqClear();sec=b.dataset.cfgs;cfgUI();const C=$('ct');C.scrollTop=0;if(idx>=0){const el=C.children[idx+1];if(el){el.scrollIntoView({block:'center'});el.classList.add('cfflash');setTimeout(()=>el.classList.remove('cfflash'),1700)}}});
 document.addEventListener('keydown',e=>{if(e.key!=='/'||e.ctrlKey||e.metaKey||e.altKey)return;try{if(bind)return}catch(_){erq(_)}const c=$('cfg');if(!c||c.hidden)return;const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable))return;e.preventDefault();e.stopPropagation();CFQ.firstChild.focus()},true);
-function openCfg(s){if(s){sec=s;cfqClear()}cfgUI();$('cfg').hidden=false;if(!s&&!matchMedia('(pointer:coarse)').matches)setTimeout(()=>{try{CFQ.firstChild.focus({preventScroll:true})}catch(e){erq(e)}},60)}
+function openCfg(s){if(s){sec=s;cfqClear()}cfgUI();$('cfg').hidden=false;if(s){const a=document.querySelector('#nv a.on');if(a)a.scrollIntoView({block:'nearest',inline:'nearest'})}/* открыли раздел ссылкой — он виден и в меню слева */if(!s&&!matchMedia('(pointer:coarse)').matches)setTimeout(()=>{try{CFQ.firstChild.focus({preventScroll:true})}catch(e){erq(e)}},60)}
 const closeCfg=()=>{$('cfg').hidden=true;bind=null};
 $('gear').onclick=()=>openCfg();$('cx').onclick=closeCfg;$('cfg').onmousedown=e=>{if(e.target===$('cfg'))closeCfg()};
 $('nv').onclick=e=>{const a=e.target.closest('[data-s]');if(a){sec=a.dataset.s;cfqClear();cfgUI()}};
@@ -161,8 +161,8 @@ setInterval(()=>{if(!document.hidden&&vis.length)warm(vis.slice(0,30).map(s=>[s,
 let tbLp=0,tbLpX=0,tbLpY=0,tbLpD=0;$('tb').addEventListener('touchstart',e=>{tchAt=Date.now();clearTimeout(tbLp);tbLpD=0;const tr=e.target.closest('tr'),q=e.touches[0];if(!tr||!tr.dataset.s||e.touches.length!==1)return;tbLpX=q.clientX;tbLpY=q.clientY;tbLp=setTimeout(()=>{tbLpD=1;blPut(tr.dataset.s)},750)},{passive:true});
 $('tb').addEventListener('touchmove',e=>{const q=e.touches[0];if(Math.hypot(q.clientX-tbLpX,q.clientY-tbLpY)>8)clearTimeout(tbLp)},{passive:true});
 for(const t of ['touchend','touchcancel'])$('tb').addEventListener(t,e=>{clearTimeout(tbLp);if(tbLpD&&e.cancelable)e.preventDefault();tbLpD=0});
-$('tb').oncontextmenu=e=>{const tr=e.target.closest('tr');if(!tr)return;e.preventDefault();clearTimeout(tbLp);if(tbLpD)return;if(cfg.tt&&!e.shiftKey)return tigerSend(tr.dataset.s);blPut(tr.dataset.s)};
-$('tb').onauxclick=e=>{if(e.button!==1)return;const tr=e.target.closest('tr');if(tr&&cfg.tt)tigerSend(tr.dataset.s)};
+$('tb').oncontextmenu=e=>{const tr=e.target.closest('tr');if(!tr)return;e.preventDefault();clearTimeout(tbLp);if(tbLpD||!tr.dataset.s)return;/* разделитель и пустая строка — не монета */if(cfg.tt&&!e.shiftKey)return tigerSend(tr.dataset.s);blPut(tr.dataset.s)};
+$('tb').onauxclick=e=>{if(e.button!==1)return;const tr=e.target.closest('tr');if(tr&&tr.dataset.s&&cfg.tt)tigerSend(tr.dataset.s)};
 $('lq').onclick=e=>{if(e.target.closest('[data-pclose]')){cfg.lqOn=false;save();lqSync();return}const w=e.target.closest('.lr');if(w)pick(w.dataset.s)};
 $('imp').onclick=e=>{if(e.target.closest('[data-pclose]')){cfg.impOn=false;save();impRender();toast('Панель импульсов скрыта. Вернуть: кнопка «Импульсы»');return}const w=e.target.closest('.lr');if(w)openImp(w.dataset.s)};
 $('bimp').onclick=()=>{if(!cfg.scOn){cfg.scOn=true;cfg.impOn=true;toast('Сканер импульсов включён')}else cfg.impOn=!cfg.impOn;save();impRender()};
