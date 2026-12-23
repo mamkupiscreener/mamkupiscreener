@@ -26,7 +26,7 @@ function sgHour(d,now){if(!(d.hM>0)||!d.k5||!(now-d.hT<3*36e5)||!(now-d.k5T<15*6
  const H=d.h||[];for(let i=H.length-1;i>=0&&H[i][0]>d.k5T;i--){const v=H[i][1];if(v>h)h=v;if(v>0&&v<l)l=v}const r=(h/l-1)*100;return{r,q:r/d.hM}}
 function sgWalk(now){const N={},V={},L=[],IN={},p1=v=>v.toFixed(v<10?1:0);for(const a of ARC){if(now-a.t>2*36e5)break;if(a.k==='imp'||a.k==='pd'||a.k==='ps')N[a.s]=(N[a.s]||0)+1;else if(a.k==='lst')V[a.s]=1}
  for(const d of Object.values(D)){if(!okS(d))continue;const o=sgHour(d,now);if(!o||o.q<(SGW.in[d.s]?SGW.B:SGW.A))continue;IN[d.s]=1;const s=d.s,n=N[s]||0,v=d.vol>0?(d.v1h||0)*24/d.vol:0,c15=pmChD(d,15),pm=PM[s],P=pm&&pm.st&&pm.st!=='watch'&&now-(pm.t||0)<15*6e4?PMST[pm.st]:null,im=n+' '+(n%10===1&&n%100!==11?'импульс':n%10>1&&n%10<5&&(n%100<12||n%100>14)?'импульса':'импульсов')+' за 2 ч';
-  const T=V[s]?['листинг',ARK.lst[1]]:P?[P[0].replace(/^\S+\s/,'').toLowerCase(),P[2]]:n?[im,ARK.imp[1]]:v>=2?['объём ×'+p1(v),'#2ebd85']:['ходит шире','#94a3b8'];
+  const T=V[s]?['листинг',ARK.lst[1]]:P?[P[0].replace(/^\S+\s/,'').toLowerCase(),P[2]]:n?[im,ARK.imp[1]]:v>=2?['объём ×'+p1(v),'#2ebd85']:['размах','#94a3b8'];
   L.push({s,w:d.natr||0,t:now,tm:d.natr>0?'NATR '+(+d.natr).toFixed(2)+'%':'',tag:T[0],c:T[1],big:'×'+p1(o.q),dir:0,st:o.q>=2,ds:[`За час ${p1(o.r)}%, обычно ${p1(d.hM)}%`,c15!=null?sgPc(c15)+' за 15 мин':'',v>=1.5&&!T[0].startsWith('объём')?'объём ×'+p1(v):'',n&&T[0]!==im?im:''].filter(Boolean).join(' · ')})}
  SGW.in=IN;return L.sort((a,b)=>b.w-a.w)}
 function sgCards(){const now=Date.now(),O={run:[],rb:[],wh:[]},S={run:new Set(),rb:new Set(),wh:new Set()},tm=t=>new Date(t).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});

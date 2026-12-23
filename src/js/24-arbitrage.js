@@ -212,5 +212,5 @@ $('abv').addEventListener('click',async e=>{const t=e.target,b=t.closest('button
  save();abRender(1)});
 $('abv').addEventListener('input',e=>{if(e.target.id==='abq'){cfg.abQ=e.target.value;abRender()}});
 if(cfg.abAlP>0)setTimeout(()=>{if(!cfg.abView)abT=setInterval(abTick,20000)},5000);
-if(cfg.abView)setTimeout(()=>abShow(true),1500);
+if(cfg.abView)setTimeout(()=>{if(cfg.abView)abShow(true)},60);
 if(!cfg.abTab){cfg.abTab=1;if(cfg.tabs&&!cfg.tabs.includes('arb'))cfg.tabs.splice(Math.max(0,cfg.tabs.indexOf('robots')+1),0,'arb')}

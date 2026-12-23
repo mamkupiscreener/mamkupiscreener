@@ -506,6 +506,8 @@ CASES = [
     ('Обучение подсвечивает вкладки в левой панели', """(async()=>{const td=cfg.tourDone;tourStart();await new Promise(r=>setTimeout(r,200));const miss=[];for(let i=0;i<TOUR.length;i++){if(!TOUR[i][0]||!/data-v=/.test(TOUR[i][0]))continue;tourGo(i);const w=()=>document.querySelector('#tour .tsp').getBoundingClientRect().width;for(let q=0;q<40&&!w();q++)await new Promise(r=>setTimeout(r,50));
         if(!w())miss.push(TOUR[i][0])}tourEnd();cfg.tourDone=td;save();setView('chart');return !miss.length||('без подсветки: '+miss.join(' '))})()"""),
     ('Ноутбук 1024×700: во вкладках ничего не обрезано за краем', lambda pg: laptop_clip(pg)),
+    ('Планшет стоя и окно в пол-экрана: график во всю ширину, список под ним', lambda pg: tablet_layout(pg)),
+    ('Открылась прежняя вкладка, а нажали другую — остаёмся на нажатой', lambda pg: view_race(pg)),
     ('Невысокий экран: настройки и профиль в левом меню видны без прокрутки', lambda pg: rail_fits(pg)),
     ('Аномальные плотности: из снятых — последняя на сторону, «-0.0%» не бывает', """(()=>{const A0={...AN},n=Date.now(),o=cfg.anOn,e=[];for(const k in AN)delete AN[k];const M=(i,s,side,st,gt)=>{AN['t'+i]={key:'t'+i,s,side,p:1+i/100,u0:1e6,usd:1e6,k:30,t0:n-9e4,seen:n,st,gt,al:{},dist:.5+i/10,pv:2,eat:0,eh:[]}};
         try{cfg.anOn=true;M(1,'SOLUSDT',1,'stand');M(2,'SOLUSDT',1,'removed',n-9e3);M(3,'SOLUSDT',1,'removed',n-2e3);M(4,'SOLUSDT',1,'removed',n-5e3);M(5,'SOLUSDT',-1,'removed',n-7e3);M(6,'ETHUSDT',1,'eaten',n-8e3);M(7,'SOLUSDT',1,'stand');const d=document.createElement('div');d.innerHTML=anHTML();const L=[...d.querySelectorAll('.anc')].map(x=>x.dataset.s.slice(0,3)+x.querySelector('.anst').textContent.trim()+x.querySelector('.mut span').textContent);
@@ -1023,6 +1025,7 @@ CASES = [
     ('Свои условия: на узком экране видно, что выбрано, подпись рядом со своим переключателем', """(async()=>{const o=JSON.stringify(cfg.ca||null),C=$('cfg'),e=[];const st=document.createElement('style');try{cfg.ca=[{n:'Проба',on:1,cd:30,c:[{k:'p5',op:'abs',v:2}]}];openCfg('ca');await new Promise(r=>setTimeout(r,80));const f=document.querySelector('#ct .carf');if(!f)return 'нет правила: '+$('ct').textContent.slice(0,120);const P=[...f.querySelectorAll('.cap')];if(P.length!==4)e.push('пар '+P.length);for(const p of P)if(!p.querySelector('.mut')||!p.querySelector('.sw,.seg'))e.push('без пары: '+p.textContent);if(!/max-width: ?600px/.test([...document.styleSheets].flatMap(s=>{try{return [...s.cssRules]}catch(x){return []}}).filter(r=>r.media&&/carow/.test(r.cssText)).map(r=>r.media.mediaText).join()))e.push('нет правила для телефона');return !e.length||e.join(' | ')}finally{const v=JSON.parse(o);if(v===null)delete cfg.ca;else cfg.ca=v;C.hidden=true}})()"""),
     ('Клавиша Esc закрывает верхнее окно — по одному за нажатие', """(async()=>{const e=[],V=id=>{const x=$(id);return !!x&&!x.hidden&&x.getClientRects().length>0},K=()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true})),w=t=>new Promise(r=>setTimeout(r,t)),o=[cfg.seenV,cfg.view];setView('chart');try{for(const [id,f] of [['prof',()=>pfOpen()],['news',()=>newsShow(true)],['layp',()=>$('blay').click()],['hlp',()=>$('hlb').click()],['cfg',()=>openCfg('main')],['dwed',()=>{setView('dmap');const b=[...document.querySelectorAll('button')].find(b=>b.offsetParent&&/Сканирование/.test(b.textContent));b.click()}]]){f();await w(60);if(!V(id)){e.push(id+' не открылось');continue}K();await w(60);if(V(id))e.push(id+' не закрылось')}
         setView('chart');openCfg('main');pfOpen();await w(60);K();await w(40);if(V('prof')||!V('cfg'))e.push('закрылись оба окна сразу');K();await w(40);if(V('cfg'))e.push('настройки остались');return !e.length||e.join(' | ')}finally{cfg.seenV=o[0];$('cfg').hidden=true;pfClose();setView('chart')}})()"""),
+    ('Сводка под графиком уходит и возвращается сразу, без рывка через секунду', """(async()=>{const o=cfg.sgStrip,e=[],V=()=>!!$('sgst')&&$('sgst').getClientRects().length>0,w=t=>new Promise(r=>setTimeout(r,t));cfg.sgStrip=true;try{setView('chart');sgStrip();await w(30);if(!V())return 'сводки нет на графике';for(const v of ['robots','arb','sig','ghost']){setView(v);await w(30);if(V())e.push(v+': сводка осталась');setView('chart');await w(30);if(!V())e.push(v+': на графике не вернулась')}return !e.length||e.join(' | ')}finally{cfg.sgStrip=o;setView('chart');sgStrip()}})()"""),
     ('Магнит: проверка запускается сама', """(async()=>{const f=mgCheck;let n=0;window.mgCheck=()=>{n++};await new Promise(r=>setTimeout(r,2700));window.mgCheck=f;return n>0||'за 2.7 с ни разу не запустилась'})()"""),
     ('Живые свечи: не теряются при догрузке истории, пропуск докачивается, опоздавшая не роняет график', """(async()=>{setView('chart');const w=ms=>new Promise(r=>setTimeout(r,ms)),W0=window.WebSocket,F0=window.fetch,k0=kw,key=sel+tf,st=TSEC[tf]*1000,e=[];await getK(sel,tf);const c=KC.get(key),keep=c.k.slice();drawK(sel,c.k,true);
         const cd=t=>[t,'100','101','99','100','5',0,'500',9,'2','250','0'];let end=0;if(k0)k0.onclose=null;window.WebSocket=function(){this.send=()=>{};this.close=()=>{};this.readyState=1};
@@ -1156,6 +1159,45 @@ CASES = [
     ('Арбитраж в фоновой вкладке: с оповещением опрашиваем, без него — нет', """(()=>{const o=abPoll,a=cfg.abAlP,l=abBgT;let n=0;window.abPoll=()=>{n++};Object.defineProperty(document,'hidden',{get:()=>true,configurable:true});try{cfg.abAlP=2;abBgT=0;abTick();abTick();const x=n;cfg.abAlP=0;abBgT=0;abTick();return (x===1&&n===1)||JSON.stringify([x,n])}finally{window.abPoll=o;cfg.abAlP=a;abBgT=l;delete document.hidden}})()"""),
     ('Настройки → Telegram открываются', """(()=>{try{sec='tg';cfgUI();return /Журнал доставки/.test(document.body.textContent)||'нет журнала'}catch(e){return e.message}})()"""),
 ]
+
+
+async def tablet_layout(pg):
+    """Планшет стоя и окно в пол-экрана: график во всю ширину, список под ним. Лёжа — рядом, но график не уже списка."""
+    bad = []
+    try:
+        await pg.evaluate("setView('chart')")
+        for w, h, st in ((820, 1180, 1), (834, 1112, 1), (960, 1040, 1), (900, 700, 0), (1280, 720, 0)):
+            await pg.set_viewport_size({'width': w, 'height': h}); await pg.wait_for_timeout(350)
+            r = await pg.evaluate("(()=>{const g=i=>$(i).getBoundingClientRect(),c=g('cw'),s=g('side'),k=g('chart');return [c.width,c.bottom,s.top,s.width,s.bottom,k.height,s.right].map(Math.round)})()")
+            if st and (r[0] < w - 100 or r[2] < r[1] - 1 or r[3] < w - 100 or r[4] > h + 1 or r[5] < 250): bad.append(f'{w}×{h}: {r}')
+            if not st and (r[0] < 400 or r[2] > 60 or r[6] > w + 1): bad.append(f'{w}×{h} лёжа: {r}')
+        for v in ('robots', 'sig', 'grid'):
+            await pg.set_viewport_size({'width': 820, 'height': 1180}); await pg.evaluate("v=>setView(v)", v); await pg.wait_for_timeout(250)
+            if await pg.evaluate("document.documentElement.scrollWidth>innerWidth+1"): bad.append(v + ': шире экрана')
+    finally:
+        await pg.evaluate("setView('chart')"); await pg.set_viewport_size({'width': 1600, 'height': 900}); await pg.wait_for_timeout(300)
+    return '; '.join(bad[:6]) or True
+
+
+async def view_race(pg):
+    """Скринер открылся на вкладке, где его закрыли, а человек сразу нажал другую — он там и остаётся. И сама вкладка открывается сразу."""
+    b = pg.context.browser; bad = []
+    async def one(k, v):
+        c = await b.new_context(viewport={'width': 1300, 'height': 800}); q = await c.new_page(); er = []
+        q.on('pageerror', lambda e: er.append(str(e)[:160]))
+        await q.route('**/*', lambda r: r.continue_() if 'localhost' in r.request.url else r.abort())
+        await q.add_init_script("localStorage.getItem('cfg')||localStorage.setItem('cfg',%s)" % json.dumps(json.dumps({'mvc': 1, 'user': {'id': 1, 'name': 'T'}, 'tourDone': True, 'newsSeen': '9999', 'sgMig': 1, k: True})))
+        await q.goto(f'http://localhost:{PORT}/', wait_until='load'); await q.wait_for_timeout(400)
+        cur = "(document.querySelector('#rail .rit.on[data-rv]:not(.rlogo)')||{dataset:{}}).dataset.rv"
+        a = await q.evaluate(cur + "+(cfg.%s?'':' (выключен)')" % k)
+        if a != v: bad.append(f'{v}: открылось {a}')
+        await q.evaluate("document.querySelector('#rail .rit[data-rv=chart]').click()"); await q.wait_for_timeout(2100)
+        z = await q.evaluate(cur)
+        if z != 'chart': bad.append(f'{v}: вернуло на {z}')
+        if er: bad.append(f'{v}: {er[0]}')
+        await c.close()
+    await asyncio.gather(*[one(k, v) for k, v in (('ghView', 'ghost'), ('dosView', 'dos'), ('ocView', 'chain'), ('abView', 'arb'), ('pmView', 'pump'), ('sgView', 'sig'))])
+    return not bad or ' | '.join(bad)
 
 
 async def rail_fits(pg):

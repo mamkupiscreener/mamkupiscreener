@@ -118,8 +118,8 @@ setInterval(()=>{if(cfg.pmView&&!document.hidden){const st=$('pmst');if(st&&pmLa
 // редизайн «Лента сигналов»: один раз добавляем вкладку «Лента», открываем её и включаем стиль «Лента» (вернуть: Настройки → Стиль интерфейса)
 if(Array.isArray(cfg.tabs)&&cfg.tabs.includes('ruff'))cfg.tabs=cfg.tabs.filter(x=>x!=='ruff');if(cfg.ruView){cfg.ruView=false;cfg.lsMode='ruff'}   // ерши — только в списке справа, отдельной вкладки нет
 if(!cfg.sgMig){cfg.sgMig=1;if(Array.isArray(cfg.cols)&&!cfg.cols.includes('spk'))cfg.cols.unshift('spk');if(cfg.tabs&&!cfg.tabs.includes('sig'))cfg.tabs.unshift('sig');cfg.sgView=!cfg.clean0;try{cfg.skin='feed';cfg.col=Object.assign({},COL0,SK.feed[2]||PRE['Графит и золото']);if(FF[SK.feed[3]])cfg.ff=SK.feed[3]}catch(e){erq(e)}setTimeout(()=>{try{if(cfg.skin==='feed')skinSet('feed')}catch(e){erq(e)}},300);try{save()}catch(e){erq(e)}}
-if(cfg.sgView)setTimeout(()=>setView('sig'),60);
-if(cfg.pmView)setTimeout(()=>pmShow(true),1600);else if(cfg.pmAl||cfg.gtOn!==false)setTimeout(pmLoop,6000);
+if(cfg.sgView)setTimeout(()=>{if(cfg.sgView)setView('sig')},60);
+if(cfg.pmView){setTimeout(()=>{if(cfg.pmView)pmShow(true)},60);setTimeout(()=>{if(cfg.pmView)pmPoll()},1600)}else if(cfg.pmAl||cfg.gtOn!==false)setTimeout(pmLoop,6000);
 if(!cfg.pmTab){cfg.pmTab=1;if(cfg.tabs&&!cfg.tabs.includes('pump'))cfg.tabs.splice(Math.max(0,cfg.tabs.indexOf('arb')+1),0,'pump')}
 
 // ===== сохранение пампов, роботов и крупных сделок между перезагрузками
