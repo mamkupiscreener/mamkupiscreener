@@ -4,32 +4,41 @@ const HM={s:'',bids:new Map(),asks:new Map(),lu:0,pu:null,buf:[],ready:false,col
 const HMLUT=(()=>{const S=[[0,0,0,0,0],[.15,25,35,95,.22],[.4,10,95,190,.42],[.65,30,190,180,.62],[.85,250,205,50,.85],[1,255,255,245,.95]],L=new Uint32Array(256);
  for(let i=0;i<256;i++){const v=i/255;let k=1;while(k<S.length-1&&S[k][0]<v)k++;const a=S[k-1],b=S[k],f=(v-a[0])/(b[0]-a[0]||1),m=j=>a[j]+(b[j]-a[j])*f;L[i]=(Math.round(m(4)*255)<<24|Math.round(m(3))<<16|Math.round(m(2))<<8|Math.round(m(1)))>>>0}L[0]=0;return L})();
 function hmStep(p){const r=p*.0003,e=Math.pow(10,Math.floor(Math.log10(r))),m=r/e;return (m<1.5?1:m<3.5?2:m<7.5?5:10)*e}
-function hmSwitch(s){if(HM.s===s)return;if(HM.s&&HM.cols.length){HMS.set(HM.s,{cols:HM.cols,step:HM.step});while(HMS.size>2)HMS.delete(HMS.keys().next().value)}const o=HMS.get(s);HM.s=s;HM.bids.clear();HM.asks.clear();HM.lu=0;HM.pu=null;HM.buf=[];HM.ready=false;HM.cols=o?o.cols:[];HM.step=o?o.step:0;HM.need=1;HM.sw=Date.now()}
-async function hmSyncBook(){if(HM.syncing||window.bnBan&&bnBan())return;const s=HM.s;HM.syncing=1;HM.sync=Date.now();try{const r=await j(`${F}/fapi/v1/depth?symbol=${s}&limit=1000`);if(s!==HM.s||!r||!Array.isArray(r.bids)){HM.err='стакан не загрузился';return}HM.err='';HM.syncN=(HM.syncN||0)+1;
-  HM.bids.clear();HM.asks.clear();r.bids.forEach(x=>HM.bids.set(+x[0],+x[1]));r.asks.forEach(x=>HM.asks.set(+x[0],+x[1]));HM.lu=+r.lastUpdateId;HM.pu=null;HM.ready=true;const B=HM.buf.filter(e=>e.u>=HM.lu);HM.buf=[];
-  if(B.length&&B[0].U>HM.lu+1){HM.ready=false;HM.err='поток разошёлся со снимком — синхронизирую заново';return}for(const e of B)hmApply(e)}catch(e){HM.err='стакан: '+String(e&&e.message||e).slice(0,60)}finally{HM.syncing=0}}
+function hmSwitch(s){if(HM.s===s)return;if(HM.s&&HM.cols.length){HMS.set(HM.s,{cols:HM.cols,step:HM.step});while(HMS.size>4)HMS.delete(HMS.keys().next().value)}const o=HMS.get(s);HM.s=s;HM.bids.clear();HM.asks.clear();HM.lu=0;HM.pu=null;HM.buf=[];HM.ready=false;HM.cols=o?o.cols:[];HM.step=o?o.step:0;HM.need=1;HM.part=0;HM.le=0;HM.err='';HM.sw=Date.now()}
+async function hmSyncBook(){if(HM.syncing||window.bnBan&&bnBan()||!iceOn()&&window.bnBusy&&bnBusy())return;/* лимит почти выбран — карта пока живёт на одном потоке, он бесплатный */const s=HM.s;HM.syncing=1;HM.sync=Date.now();HM.syS=s;try{const r=await j(`${F}/fapi/v1/depth?symbol=${s}&limit=1000`);if(s!==HM.s)return;if(!r||!Array.isArray(r.bids)){HM.err='стакан не загрузился';return}HM.err='';HM.syncN=(HM.syncN||0)+1;
+  // снимок — не больше 1000 строк (по BTC это всего ±0.1% от цены): внутри его границ верим ему, а дальше оставляем то, что уже собрали из потока
+  const lo=r.bids.length>=1000?Math.min(...r.bids.map(x=>+x[0])):0,hi=r.asks.length>=1000?Math.max(...r.asks.map(x=>+x[0])):1/0;for(const p of [...HM.bids.keys()])if(p>=lo)HM.bids.delete(p);for(const p of [...HM.asks.keys()])if(p<=hi)HM.asks.delete(p);
+  r.bids.forEach(x=>HM.bids.set(+x[0],+x[1]));r.asks.forEach(x=>HM.asks.set(+x[0],+x[1]));HM.lu=+r.lastUpdateId;HM.pu=null;HM.ready=true;const B=HM.buf.filter(e=>e.u>=HM.lu);HM.buf=[];
+  if(B.length&&B[0].U>HM.lu+1){HM.ready=false;HM.buf=B;B.forEach(hmPut);HM.err='поток разошёлся со снимком — синхронизирую заново'}else for(const e of B)hmApply(e);hmSnap()}catch(e){HM.err='стакан: '+String(e&&e.message||e).slice(0,60)}finally{HM.syncing=0}}
 // ===== поток стакана для тепловой карты и айсбергов: Binance отдаёт @depth только через /public (через /market — тишина, поэтому карта была пустой)
-let hmW=null;
-function hmWsSync(){const want=(hmOn()||iceOn())&&sel&&!document.body.classList.contains('nochart')?sel:'';if(hmW&&hmW._s===want&&hmW.readyState<2)return;
- if(hmW){const o=hmW;hmW=null;o.onclose=null;try{o.close()}catch(e){erq(e)}}if(!want||!wsOk('hm'))return;const mk=fb=>{const base=fb?W:W.replace(/\/market$/,'/public');let w;try{w=new WebSocket(base+'/stream?streams='+want.toLowerCase()+'@depth@500ms')}catch(e){return}w._s=want;w._fb=fb;hmW=w;
-  w.onmessage=e=>{w._got=1;HLT.ob=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}m=m&&m.data;if(m&&m.e==='depthUpdate'){try{hmEv(m)}catch(_){erq(_)}}};
+let hmW=null,hmT=0;
+const hmSub=s=>s.toLowerCase()+'@depth@500ms',hmKill=()=>{const o=hmW;hmW=null;if(o){o.onclose=null;try{o.close()}catch(e){erq(e)}}};
+function hmWsSync(){const want=(hmOn()||iceOn())&&sel&&!document.body.classList.contains('nochart')?sel:'';if(want&&HM.s!==want)hmSwitch(want);if(hmW&&hmW._s===want&&hmW.readyState<2)return;
+ // соединение уже открыто — меняем в нём монету: это вдвое быстрее, чем открывать новое
+ if(want&&hmW&&hmW.readyState===1&&hmW._got){const w=hmW;try{w.send(JSON.stringify({method:'UNSUBSCRIBE',params:[hmSub(w._s)],id:1}));w.send(JSON.stringify({method:'SUBSCRIBE',params:[hmSub(want)],id:2}));w._s=want;w._got=0;setTimeout(()=>{if(hmW===w&&w._s===want&&!w._got){hmKill();hmWsSync()}},4000);return}catch(e){erq(e)}}
+ hmKill();if(!want||!wsOk('hm'))return;const mk=fb=>{const base=fb?W:W.replace(/\/market$/,'/public');let w;try{w=new WebSocket(base+'/stream?streams='+hmSub(want))}catch(e){return}w._s=want;w._fb=fb;hmW=w;
+  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}m=m&&m.data;if(m&&m.e==='depthUpdate'&&m.s===w._s){w._got=1;HLT.ob=Date.now();try{hmEv(m)}catch(_){erq(_)}}};
   w.onclose=e=>{if(hmW===w){hmW=null;setTimeout(hmWsSync,wsBack('hm',2000,e))}};
-  setTimeout(()=>{if(hmW===w&&!w._got&&!fb){w.onclose=null;try{w.close()}catch(e){erq(e)}hmW=null;mk(1)}},5000);if(fb)setTimeout(()=>{if(hmW===w&&!w._got){w.onclose=null;try{w.close()}catch(e){erq(e)}hmW=null}},15000)};mk(0)}
+  setTimeout(()=>{if(hmW===w&&w._s===want&&!w._got&&!fb){hmKill();mk(1)}},5000);if(fb)setTimeout(()=>{if(hmW===w&&w._s===want&&!w._got)hmKill()},15000)};mk(0)}
 setInterval(()=>{try{hmWsSync()}catch(e){erq(e)}},1000);
-function hmEv(m){if(!(hmOn()||iceOn())||m.s!==sel)return;if(HM.s!==m.s)hmSwitch(m.s);if(!HM.ready){HM.buf.push(m);if(HM.buf.length>300)HM.buf.shift();if(!HM.syncing&&Date.now()-HM.sync>4000&&Date.now()-(HM.sw||0)>1200)hmSyncBook();return}hmApply(m)}   // стакан грузим, только если монету не пролистывают — каждая загрузка стоит 20 единиц лимита Binance
-function hmApply(m){if(m.u<HM.lu)return;if(HM.pu!=null?m.pu!==HM.pu:m.U>HM.lu+1){HM.ready=false;HM.buf=[m];return}HM.pu=m.u;
+// В каждом событии потока — точный объём каждой изменившейся цены, поэтому карту рисуем сразу из него: за первую секунду набирается 30–80% стакана в ±2% от цены, за 10 секунд — почти весь.
+// Раньше ждали полный снимок, и до первой картинки проходило 3–5 секунд, а пока Binance ограничивал запросы, карты не было совсем
+function hmEv(m){if(!(hmOn()||iceOn())||m.s!==sel)return;if(HM.s!==m.s)hmSwitch(m.s);const now=Date.now(),fr=now-(HM.sw||0);if(HM.le&&now-HM.le>15e3){HM.bids.clear();HM.asks.clear();HM.ready=false;HM.buf=[]}HM.le=now;
+ if(HM.ready)hmApply(m);else{hmPut(m);HM.buf.push(m);if(HM.buf.length>120)HM.buf.shift();if(!HM.syncing&&now-HM.sync>(HM.syS===HM.s?4000:2500)&&fr>800)hmSyncBook()}if(fr<12e3)hmSnap()}   // стакан грузим, только если монету не пролистывают — каждая загрузка стоит 20 единиц лимита Binance
+function hmApply(m){if(m.u<HM.lu)return;if(HM.pu!=null?m.pu!==HM.pu:m.U>HM.lu+1){HM.ready=false;HM.buf=[m]}HM.pu=m.u;hmPut(m)}
+function hmPut(m){HM.part=1;
  for(const x of m.b||[]){const p=+x[0],q=+x[1];if(q>0)HM.bids.set(p,q);else HM.bids.delete(p)}for(const x of m.a||[]){const p=+x[0],q=+x[1];if(q>0)HM.asks.set(p,q);else HM.asks.delete(p)}}
-function hmSnap(){if(!hmOn()||!HM.ready||HM.s!==sel)return;const d=D[sel],p=d&&d.p;if(!p)return;if(!HM.step)HM.step=hmStep(p);const st=HM.step,lo=p*.93,hi=p*1.07,col=new Map(),add=(px,q)=>{if(px<lo||px>hi)return;const b=Math.floor(px/st);col.set(b,(col.get(b)||0)+px*q)};
- HM.bids.forEach((q,px)=>add(px,q));HM.asks.forEach((q,px)=>add(px,q));if(!col.size)return;HM.cols.push({t:Date.now(),k:Int32Array.from(col.keys()),v:Float32Array.from(col.values())});let sh=false;if(HM.cols.length>HMW){HM.cols.shift();sh=true}try{hmAddCol(sh)}catch(e){HM.need=1}hmReq()}
+function hmSnap(){const now=Date.now();if(!hmOn()||!(HM.ready||HM.part)||HM.s!==sel||HM.le&&now-HM.le>1e4)return;/* поток молчит — застывший стакан не дорисовываем */const d=D[sel],p=d&&d.p;if(!p)return;if(!HM.step)HM.step=hmStep(p);const st=HM.step,lo=p*.93,hi=p*1.07,col=new Map(),add=(px,q)=>{if(px<lo||px>hi)return;const b=Math.floor(px/st);col.set(b,(col.get(b)||0)+px*q)};
+ HM.bids.forEach((q,px)=>add(px,q));HM.asks.forEach((q,px)=>add(px,q));if(!col.size)return;const C=HM.cols,L=C[C.length-1],rep=L&&now-L.t<1900,c={t:rep?L.t:now,k:Int32Array.from(col.keys()),v:Float32Array.from(col.values())};let sh=false;if(rep)C[C.length-1]=c;else{C.push(c);if(C.length>HMW){C.shift();sh=true}}if(C.length<30)HM.need=1;try{hmAddCol(sh)}catch(e){HM.need=1}hmReq()}
 setInterval(hmSnap,2000);
 // картинка карты строится один раз на всю историю (строки — ценовые ячейки ±7% от цены, столбцы — снимки), потом дорисовывается по одному столбцу.
 // Прокрутка и зум её не перестраивают: она просто растягивается под шкалы. Полностью перестраивается редко — когда меняется яркость или цена уходит за край
-const HMW=1800;
-function hmCap(){const C=HM.cols,v=[];for(let i=Math.max(0,C.length-300);i<C.length;i++){const c=C[i];for(let j=0;j<c.v.length;j+=3)v.push(c.v[j])}if(!v.length)return 1;v.sort((a,b)=>a-b);return v[Math.floor(v.length*.985)]||v[v.length-1]||1}
+const HMW=1800,HMPL=.6;   // HMPL — насколько стакан «сейчас» слева бледнее истории: при 0.38 его почти не было видно, и казалось, что карта всё ещё грузится
+function hmCap(){const C=HM.cols,v=[];for(let i=Math.max(0,C.length-300);i<C.length;i++){const c=C[i];for(let j=0;j<c.v.length;j+=C.length<30?1:3)v.push(c.v[j])}if(!v.length)return 1;v.sort((a,b)=>a-b);return v[Math.floor(v.length*.985)]||v[v.length-1]||1}
 function hmColPx(c,P,stride,x){const rb0=HM.rb0,rb1=HM.rb1,cap=HM.cap;for(let j=0;j<c.k.length;j++){const b=c.k[j];if(b<rb0||b>rb1)continue;P[(rb1-b)*stride+x]=HMLUT[Math.min(255,Math.round(Math.pow(c.v[j]/cap,.7)*255))]}}
 function hmBuild(){const C=HM.cols,n=C.length;if(!n||!HM.step)return;const p=(D[HM.s]&&D[HM.s].p)||C[n-1].k.length&&C[n-1].k[0]*HM.step;HM.rb0=Math.floor(p*.92/HM.step);HM.rb1=Math.ceil(p*1.08/HM.step);HM.pc=p;
  const rows=HM.rb1-HM.rb0+1,cv=HM.img||(HM.img=document.createElement('canvas'));if(cv.width!==HMW||cv.height!==rows){cv.width=HMW;cv.height=rows}
- const g=cv.getContext('2d');HM.cap=hmCap();HM.capN=n;const im=g.createImageData(HMW,rows),P=new Uint32Array(im.data.buffer);for(let i=0;i<n;i++)hmColPx(C[i],P,HMW,i);g.putImageData(im,0,0);HM.need=0}
+ const g=cv.getContext('2d');{const c=hmCap();if(HM.capS!==HM.s||!(HM.cap>0)||c>HM.cap*1.3||c<HM.cap/1.3)HM.cap=c;HM.capS=HM.s}/* шкала яркости не дёргается от каждой мелочи */HM.capN=n;const im=g.createImageData(HMW,rows),P=new Uint32Array(im.data.buffer);for(let i=0;i<n;i++)hmColPx(C[i],P,HMW,i);g.putImageData(im,0,0);HM.need=0}
 function hmAddCol(shifted){const C=HM.cols,n=C.length;if(!HM.img||HM.need)return hmBuild();const d=D[HM.s],p=d&&d.p;
  if(p&&(p<HM.pc*.95||p>HM.pc*1.05))return hmBuild();if(n-HM.capN>=30){const c=hmCap();HM.capN=n;if(c>HM.cap*1.3||c<HM.cap/1.3)return hmBuild()}
  const cv=HM.img,g=cv.getContext('2d'),rows=cv.height;if(shifted){g.globalCompositeOperation='copy';g.drawImage(cv,-1,0);g.globalCompositeOperation='source-over'}
@@ -42,8 +51,8 @@ function hmDraw(g,W,H){const C=HM.cols;if(!C.length||!HM.step)return;if(!HM.img|
  const o=off(),tf0=TSEC[tf],sp=chart.timeScale().options().barSpacing,xl=chart.timeScale().timeToCoordinate(lastT);if(xl==null)return;const xt=t=>xl+((t/1000-o)-lastT)/tf0*sp-sp/2;
  const x0=xt(C[0].t),x1=xt(C[n-1].t+2000),y0=cs.priceToCoordinate((HM.rb1+1)*st),y1=cs.priceToCoordinate(HM.rb0*st);if([x0,x1,y0,y1].some(v=>v==null)||x1<=x0)return;
  g.save();g.imageSmoothingEnabled=false;
- // левее накопленной истории — текущий стакан, бледнее: где стоят заявки, видно сразу, а не через час (история копится только пока монета открыта)
- if(cfg.hmNow!==false&&x0>0){g.globalAlpha=(cfg.hmA||.9)*.38;g.drawImage(HM.img,n-1,0,1,HM.img.height,0,Math.min(y0,y1),x0,Math.abs(y1-y0))}
+ // левее накопленной истории — текущий стакан, бледнее, а правее последней свечи — он же в полную яркость: где стоят заявки, видно сразу, а не через час (история копится только пока монета открыта)
+ if(cfg.hmNow!==false){const now=(a,b)=>{if(b>a)g.drawImage(HM.img,n-1,0,1,HM.img.height,a,Math.min(y0,y1),b-a,Math.abs(y1-y0))};g.globalAlpha=(cfg.hmA||.9)*HMPL;now(0,Math.min(x0,W));g.globalAlpha=cfg.hmA||.9;now(Math.max(0,x1),W)}
  g.globalAlpha=cfg.hmA||.9;for(const [a,b,ta,tb] of hmSegs(C)){const xa=xt(ta),xb=xt(tb);if(xb>0&&xa<W)g.drawImage(HM.img,a,0,b-a,HM.img.height,xa,Math.min(y0,y1),Math.max(.5,xb-xa),Math.abs(y1-y0))}g.restore()}
 const HMV={zOrder:()=>'bottom',renderer:()=>({draw:t=>{ovPaint();if(!hmOn()||HM.s!==sel||!HM.cols.length)return;try{t.useMediaCoordinateSpace(({context:g,mediaSize:z})=>hmDraw(g,z.width,z.height))}catch(e){erq(e)}}})},HMP={req:null,paneViews:()=>[HMV],updateAllViews(){},attached(o){HMP.req=o.requestUpdate},detached(){HMP.req=null}};
 function hmReq(){try{HMP.req&&HMP.req()}catch(e){erq(e)}}
@@ -54,7 +63,7 @@ function swClr(){try{alRays=[];rbMkL=[];ghRays=[];whRays=[];whLm=[];tlPend=null}
 // уровни, которые для этой монеты уже считали, — сразу вместе со свечами, а не через четверть секунды. Старше 10 минут сверяем со свечами и потом обновляем (alevLoad)
 function swOwn(s){try{const a=ALC[s],t=a&&a.v===ALV?Date.now()-a.t:1/0;if(t<72e5){if(t>6e5)alevLive();alevDraw()}rbChart()}catch(e){erq(e)}}
 async function pick(s){const chg=s!==sel,pNow=Date.now(),pFast=chg&&pNow-pickAt<350;if(chg)pickAt=pNow;if(chg&&cfg.lsMode==='ruff')setTimeout(()=>{try{const U=$('rul');if(U){U.querySelectorAll('tr.cur').forEach(r=>r.classList.remove('cur'));const r=U.querySelector(`tr[data-rus="${s}"]`);if(r)r.classList.add('cur')}}catch(e){erq(e)}},0);if(chg){const C=PF.coins||(PF.coins=[]);if(!C.includes(s)&&C.length<2000){C.push(s);pfSave()}}if(chg){denLines.forEach(l=>{try{cs.removePriceLine(l)}catch(e){erq(e)}});denLines=[];denOv=[];alLines.forEach(l=>{try{cs.removePriceLine(l)}catch(e){erq(e)}});alLines=[];swClr();if($('ttp'))$('ttp').hidden=true}
- const prevS=sel;sel=s;const myTf=tf;kSwitch();
+ const prevS=sel;sel=s;const myTf=tf;kSwitch();try{clearTimeout(hmT);if(pFast)hmT=setTimeout(hmWsSync,360);else hmWsSync()}catch(e){erq(e)}
  const c=KC.get(s+tf);if(c){drawK(s,liveK(s,c.k),true);if(chg&&!pFast)swOwn(s)}else if(chg){try{cs.setData([]);vs.setData([]);bars={};nBars=0;firstT=0}catch(e){erq(e)}}
  if(RW[prevS])RW[prevS].classList.remove('sel');if(RW[s])RW[s].classList.add('sel');pend=null;$('sym').textContent=s.replace('USDT','')+' · '+tf;hdr();
  requestAnimationFrame(()=>{if(sel!==s)return;listShow(s);if(cfg.mgOn){if(cfg.mgMode==='mtf')mgBuild();else mgCh.forEach(mgTitle)}if(chg)btRender()});
