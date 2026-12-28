@@ -2,7 +2,7 @@
 """TradeCam — движок: запись экрана кольцевым буфером, распознавание сделок с экрана, монтаж вертикального видео."""
 import os, sys, json, time, re, shutil, threading, subprocess, glob, math, datetime, base64, io, zipfile, urllib.request
 
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 IS_WIN = os.name == 'nt'
 APPDIR = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'TradeCam')
 os.makedirs(APPDIR, exist_ok=True)
@@ -275,25 +275,16 @@ def dda_map(mons):
 
 _ocr_engine = None
 _buf_kind = [bytes, bytearray, memoryview, list]      # разные сборки winsdk принимают разный тип буфера; подошедший запоминаем первым
-def ocr(img):
-    """Встроенное распознавание текста Windows 10/11 (Windows.Media.Ocr)."""
+def _ocr_raw(im):
+    """Готовую картинку (тёмный текст на белом) — в распознавание Windows 10/11 (Windows.Media.Ocr)."""
     global _ocr_engine
     import asyncio
-    from PIL import Image, ImageOps
     from winsdk.windows.media.ocr import OcrEngine
     from winsdk.windows.graphics.imaging import SoftwareBitmap, BitmapPixelFormat, BitmapAlphaMode
     from winsdk.windows.storage.streams import DataWriter
     if _ocr_engine is None:
         _ocr_engine = OcrEngine.try_create_from_user_profile_languages()
-    # мелкий текст терминала: увеличиваем и делаем контрастнее
-    k = 3 if img.height < 40 else 2
-    while k > 1 and img.width * img.height * k * k > 1500000: k -= 1      # выделили большую область — не раздуваем её ещё сильнее
-    im = img.resize((img.width * k, img.height * k), Image.LANCZOS)
-    g = ImageOps.grayscale(im)
-    if g.resize((1, 1)).getpixel((0, 0)) < 128:      # тёмная тема — инвертируем
-        g = ImageOps.invert(g)
-    im = ImageOps.autocontrast(g).convert('RGBA')
-    w, h = im.size
+    im = im.convert('RGBA'); w, h = im.size
     raw = im.tobytes('raw', 'BGRA'); dw = DataWriter()
     for kind in list(_buf_kind):
         try:
@@ -309,6 +300,114 @@ def ocr(img):
     lp = getattr(_tl, 'loop', None)
     if lp is None: lp = _tl.loop = asyncio.new_event_loop()
     return lp.run_until_complete(run())
+
+def clean(img):
+    """Тёмный текст на белом, без рамок ячейки. None — в поле ничего не написано."""
+    from PIL import Image, ImageOps, ImageDraw
+    g = ImageOps.grayscale(img); lo, hi = g.getextrema()
+    if hi - lo < 40:
+        return None
+    hist = g.histogram(); bg = hist.index(max(hist))
+    if bg < (lo + hi) / 2: g = ImageOps.invert(g)
+    g = ImageOps.autocontrast(g); d = ImageDraw.Draw(g); w, h = g.size
+    for y, v in enumerate(g.resize((1, h), Image.BOX).tobytes()):      # линия через всё поле — рамка, а не текст
+        if v < 60: d.line([(0, y), (w, y)], fill=255)
+    for x, v in enumerate(g.resize((w, 1), Image.BOX).tobytes()):
+        if v < 40: d.line([(x, 0), (x, h)], fill=255)
+    return g
+
+def text_pic(img):
+    """Только сам текст, обрезанный по краям: по нему узнаём, что в поле то же, что и было. None — пусто."""
+    from PIL import ImageOps
+    g = clean(img)
+    if g is None:
+        return None
+    b = ImageOps.invert(g).point(lambda v: 255 if v > 100 else 0).getbbox()
+    return g.crop(b) if b and b[2] - b[0] > 1 else None
+
+def same_pic(a, b):
+    from PIL import ImageChops
+    if a is None or b is None:
+        return a is b
+    return a.size == b.size and sum(ImageChops.difference(a, b).histogram()[90:]) <= 2
+
+def ocr(img):
+    """Обычный текст (название монеты)."""
+    from PIL import Image
+    g = clean(img)
+    if g is None:
+        return ''
+    k = 3 if g.height < 40 else 2
+    while k > 1 and g.width * g.height * k * k > 1500000: k -= 1      # выделили большую область — не раздуваем её ещё сильнее
+    return _ocr_raw(g.resize((g.width * k, g.height * k), Image.LANCZOS))
+
+def plus(c):
+    """Плюс: по углам пусто, а посередине и сверху, и снизу что-то есть. Смотрим по самым бледным точкам — тонкая палочка плюса часто почти не видна,
+    и он превращается в минус, а лонг в шорт."""
+    b = c.point(lambda v: 255 if v < 190 else 0); bb = b.getbbox()
+    if not bb: return False
+    b = b.crop(bb); w, h = b.size
+    if h < c.height * 0.35 or not 0.55 < w / h < 2.4: return False
+    ink = lambda x0, y0, x1, y1: sum(b.crop((int(w * x0), int(h * y0), max(int(w * x0) + 1, int(w * x1)), max(int(h * y0) + 1, int(h * y1)))).histogram()[128:]) / max(1, int(w * (x1 - x0)) * int(h * (y1 - y0)))
+    return all(ink(*q) < .08 for q in ((0, 0, .2, .2), (.8, 0, 1, .2), (0, .8, .2, 1), (.8, .8, 1, 1))) and ink(.35, 0, .65, .28) > .25 and ink(.35, .72, .65, 1) > .25 and ink(0, .35, .28, .65) > .25 and ink(.72, .35, 1, .65) > .25
+
+def shapes(c, cut, spans=None):
+    """Символы по просветам между столбцами: '.' — точка или запятая, '-' — минус, 'x' — всё остальное, ' ' — широкий пробел."""
+    b = c.point(lambda v: 255 if v < cut else 0); w, h = b.size; out = []
+    from PIL import Image
+    cols = [v > 0 for v in b.resize((w, 1), Image.BOX).point(lambda v: 255 if v else 0).tobytes()]; x = 0; end = None
+    while x < w:
+        if not cols[x]: x += 1; continue
+        x1 = x
+        while x1 < w and cols[x1]: x1 += 1
+        bb = b.crop((x, 0, x1, h)).getbbox(); gh, gw = bb[3] - bb[1], x1 - x
+        if gw < h * 0.2 and gh < h * 0.3 and h * 0.25 < (bb[1] + bb[3]) / 2 < h * 0.7: x = x1; continue      # бледный бочок нуля в мелком шрифте — не минус
+        if end is not None and x - end > h * 0.45: out.append(' ')
+        if not out and plus(c.crop((max(0, x - h // 7), 0, min(w, x1 + h // 7), h))): pass      # «+5» — это просто 5
+        elif gh < h * 0.3 and h * 0.25 < (bb[1] + bb[3]) / 2 < h * 0.8 and gw > gh * 1.3: out.append('-')
+        elif gh < h * 0.45 and bb[1] > h * 0.55 and gw < h * 0.4: out.append('.')
+        else:
+            out.append('x')
+            if spans is not None: spans.append((x, x1))
+        end = x; x = x1; end = x1
+    return ''.join(out)
+
+LOOK = str.maketrans({c: d for d, cs in {'0': 'oOøØeQ', '1': 'lI|', '2': 'zZ', '5': 's', '8': 'B', '9': 'g'}.items() for c in cs})
+def ocr_num(img):
+    """Число из поля. Одиночную цифру распознавание Windows не видит совсем, а в мелком тексте теряет запятую и минус. Поэтому показываем ему
+    текст три раза подряд и берём то, на чём сошлось большинство, а точку и минус ставим сами — по форме символов."""
+    from PIL import Image
+    c = text_pic(img)
+    if c is None:
+        return ''
+    if c.width > c.height * 14 or c.height > 60:
+        return ocr(img)      # не одно число, а кусок экрана
+    k = 5 if c.height < 12 else 4 if c.height < 20 else 2
+    c = c.resize((c.width * k, c.height * k), Image.LANCZOS); h = c.height
+    def read(pics, gap):      # [кусочки одного числа] ×3 в строку → то, что повторилось
+        w = sum(q.width for q in pics) + gap * (len(pics) - 1); big = max(12, int(h * 0.7))
+        W = Image.new('L', ((w + big) * 3 + 60, h + 80), 255); x = 30
+        for _ in range(3):
+            for q in pics: W.paste(q, (x, 40)); x += q.width + gap
+            x += big - gap
+        t = _ocr_raw(W); q = ''.join(a for a in t if a.isalnum() or a in '|$%').translate(LOOK)
+        if not q or len(q) % 3: return '', t
+        n = len(q) // 3; return ''.join(max((q[a], q[a + n], q[a + 2 * n]), key=[q[a], q[a + n], q[a + 2 * n]].count) for a in range(n)), t
+    def join(sh, digits):
+        it = iter(digits); return ''.join(next(it) if x == 'x' else x for x in sh)
+    seen = set()
+    for cut in (128, 90, 160):      # одни цифры, без точек и минусов: на них распознавание и спотыкается
+        sp = []; sh = shapes(c, cut, sp)
+        if not sp or len(sp) > 12 or tuple(sp) in seen: continue
+        seen.add(tuple(sp)); d, _ = read([c.crop((max(0, a - 1), 0, min(c.width, b + 1), h)) for a, b in sp], max(2, h // 9))
+        if d and len(d) == len(sp): return join(sh, d)
+    d, t = read([c], 0)      # символы слиплись — показываем как есть
+    for cut in (128, 90, 160, 60, 40):
+        sh = shapes(c, cut)
+        if d and sh.count('x') == len(d): return join(sh, d)
+    parts = t.split(); t = (max(parts, key=parts.count) if len(parts) == 3 else ocr(img) or d).translate(LOOK)
+    m = re.match(r'[-−–+.\s]*(?=\d)', t)      # знак и тут ставим по форме: спутать минус — значит спутать лонг с шортом
+    return ('-' if shapes(c, 128)[:1] == '-' else '') + t[m.end():] if m else t
 
 NUM_RE = re.compile(r"[-−–]?\s?\d[\d\s'’.,]*\d|[-−–]?\d")
 def parse_num(s):
@@ -343,6 +442,84 @@ COIN_RE = re.compile(r'\b([A-Z0-9]{2,15}?)(USDT|USDC|USD|BUSD|PERP)\b')
 def parse_coin(s):
     m = COIN_RE.search((s or '').upper().replace(' ', ''))
     return (m.group(1) + m.group(2)) if m else ''
+
+# ---------------------------------------------------------------- ряд одинаковых стаканов
+FIELDS = ('pos', 'price', 'pnlp', 'pnlu', 'coin')
+def find_grid(img):
+    """Сколько одинаковых стаканов стоит в ряд в выделенной области: ищем шаг, с которым картинка повторяется слева направо. 1 — ряда нет"""
+    from PIL import Image
+    w, h = img.size
+    if w < 200 or h < 100:
+        return 1
+    W = min(w, 1600); im = img.convert('RGB').resize((W, 24), Image.BOX); L = []
+    for ch in im.split():      # полосы по высоте × 3 цвета: у каждой свой узор вдоль ряда
+        b = ch.tobytes()
+        for y in range(3, 21, 3):
+            r = b[y * W:(y + 1) * W]; m = sum(r) / W; v = [x - m for x in r]; e = sum(x * x for x in v)
+            if e > W * 30: L.append((v, e))
+    if not L:
+        return 1
+    def score(p):
+        return sum(sum(a * b for a, b in zip(v, v[p:])) / (e * (W - p) / W) for v, e in L) / len(L)
+    best = {}
+    for n in range(2, 31):
+        p = W / n
+        if w / n < 50: break
+        v = max(score(q) for q in range(round(p * (1 - .25 / n)), round(p * (1 + .25 / n)) + 1))
+        # у настоящего повтора между соседями есть провал; у просто широких пятен похожесть падает плавно
+        if v > 0.3 and min(score(round(p * k)) for k in (.35, .5, .65)) < v - 0.25: best[n] = v
+    top = max(best.values(), default=0)
+    return max(n for n, v in best.items() if v >= top * 0.75) if top > 0.35 else 1
+
+def split(ws):
+    """Стакан из настроек → то, за чем следим. Ряд из N стаканов превращается в N отдельных: поля отмечают один раз в любом из них,
+    в остальных они стоят на том же месте."""
+    n = int(ws.get('grid') or 1)
+    if n < 2 or not ws.get('crop'):
+        return [ws]
+    x, y, w, h = ws['crop']; pw = w / n; out = []
+    for i in range(n):
+        l = round(x + i * pw); v = dict(ws, id='%s#%d' % (ws['id'], i + 1), name='%s №%d' % (ws.get('name', ''), i + 1), up=ws['id'], crop=[l, y, min(round(pw), x + w - l), h])
+        for k in FIELDS:
+            r = ws.get(k)
+            if not r: continue
+            j = min(n - 1, max(0, int((r[0] + r[2] / 2 - x) // pw))); v[k] = [r[0] + round((i - j) * pw), r[1], r[2], r[3]]
+            if r[2] > pw * 1.1: v[k] = None      # поле шире одного стакана — это не поле
+        v['base'], v['base_pic'] = (ws.get('bases') or {}).get(str(i + 1)) or (ws.get('base', ''), ws.get('base_pic', ''))
+        out.append(v)
+    return out
+
+_exe = {}
+OWN = os.path.basename(sys.executable or '').lower()      # окно самой TradeCam
+def exe_at(rect):
+    """Программа, чьё окно сейчас видно в этом месте экрана: 'tiger.exe'. '' — не узнали"""
+    if not IS_WIN:
+        return ''
+    try:
+        import ctypes
+        from ctypes import wintypes as w
+        u = ctypes.WinDLL('user32'); k = ctypes.WinDLL('kernel32')
+        u.WindowFromPoint.restype = u.GetAncestor.restype = w.HWND; u.WindowFromPoint.argtypes = [w.POINT]; u.GetAncestor.argtypes = [w.HWND, w.UINT]; u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+        k.OpenProcess.restype = w.HANDLE; k.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]; k.CloseHandle.argtypes = [w.HANDLE]
+        k.QueryFullProcessImageNameW.argtypes = [w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD)]
+        pid = w.DWORD(); hw = u.WindowFromPoint(w.POINT(int(rect[0] + rect[2] / 2), int(rect[1] + rect[3] / 2)))
+        u.GetWindowThreadProcessId(u.GetAncestor(hw, 2) or hw, ctypes.byref(pid)); t = time.time()      # 2 — главное окно: страница внутри него принадлежит другому процессу
+        c = _exe.get(pid.value)
+        if c and t - c[0] < 30:
+            return c[1]
+        h = k.OpenProcess(0x1000, False, pid.value); name = ''
+        if h:
+            b = ctypes.create_unicode_buffer(1024); n = w.DWORD(1024)
+            if k.QueryFullProcessImageNameW(h, 0, b, ctypes.byref(n)): name = os.path.basename(b.value).lower()
+            k.CloseHandle(h)
+        _exe[pid.value] = (t, name); return name
+    except Exception as e:
+        log('exe_at', e); return ''
+
+def covered(rect):
+    """Закрывает ли окно TradeCam это место экрана (хотя бы частично)."""
+    x, y, w, h = rect
+    return any(exe_at([x + w * i // 8 - 1, y + h * j // 8 - 1, 2, 2]) == OWN for i in (1, 3, 5, 7) for j in (1, 4, 7))
 
 # ---------------------------------------------------------------- запись экрана кольцевым буфером
 # gpu — кадр не покидает видеокарту: снят и сжат там же. dl — снят видеокартой, но идёт через память и процессор. gdi — старый захват Windows
@@ -494,9 +671,51 @@ class MonRec:
 
 # ---------------------------------------------------------------- сделки с экрана
 class WsState:
+    """Что известно про стакан. Сделка — когда в поле позиции не то, что было без сделки."""
     def __init__(self, ws):
-        self.ws = ws; self.open = False; self.cnt_on = 0; self.cnt_off = 0
+        self.ws = ws; self.open = False; self.cnt_on = 0; self.cnt_off = 0; self.key = self.pick_key(ws)
         self.trade = None; self.first = {}; self.t_first = 0; self.t_read = 0; self.imgs = {}
+        self.looked = False; self.p0 = None; self.n0 = None      # что было в поле при запуске: картинка и число
+        self.flat = 0; self.vals = {}; self.noisy = False; self.note = ''; self.base = None
+        if ws.get('base_pic'):
+            try:
+                from PIL import Image
+                self.base = Image.open(io.BytesIO(base64.b64decode(ws['base_pic']))).convert('L')
+            except Exception as e:
+                log('base_pic', e)
+    @staticmethod
+    def pick_key(ws):
+        return json.dumps([ws.get('pos'), ws.get('base'), ws.get('base_pic')])
+
+    def forget(self):      # сделки не было
+        self.open = False; self.trade = None; self.cnt_on = self.cnt_off = 0; self.imgs = {}
+
+    def in_trade(self, pic, num, txt, now):
+        """→ True, если сейчас есть позиция"""
+        base = parse_num(self.ws.get('base') or '')
+        if not self.looked:      # первый взгляд: с чем бы программу ни включили, сделку она начинает считать с этого места
+            self.looked = True; self.p0, self.n0 = pic, num
+            if num: self.note = 'При запуске в поле позиции было «%s» — считаю, что это без сделки' % txt.strip()
+            return False
+        empty = pic is None or num == 0
+        if empty or (self.base is not None and same_pic(pic, self.base)) or (base is not None and num == base) or (not self.n0 and same_pic(pic, self.p0)):
+            self.flat += 1
+            if self.flat == 3:
+                self.vals = {}; self.noisy = False
+                if empty and self.n0: self.p0 = self.n0 = None      # включили посреди сделки, и она закрылась
+                self.note = ''
+            return False
+        self.flat = 0
+        if self.n0 and (same_pic(pic, self.p0) or num == self.n0):
+            return False
+        if num is None:      # что-то написано, но не прочиталось. Включили посреди сделки — значит, она закрылась и это прочерк
+            if not self.n0: return True
+            self.p0, self.n0, self.note = pic, None, ''; return False
+        self.vals[num] = now; self.vals = {k: t for k, t in self.vals.items() if now - t < 60}
+        if len(self.vals) >= 8 or (self.noisy and len(self.vals) >= 3):
+            self.noisy = True; self.note = 'Числа в поле позиции всё время меняются — похоже, туда попала цена, PnL или лента. Выделите только размер позиции'
+            return False
+        self.noisy = False; return True
 
 class Engine:
     def __init__(self):
@@ -514,6 +733,9 @@ class Engine:
             r = rec_region(m, [w['crop'] for w in self.cfg['workspaces'] if w.get('mon') == i and w.get('crop')])
             if r: out[i] = r
         return {i: r for i, r in out.items() if i in only} or out
+
+    def wss(self):
+        return [v for w in self.cfg['workspaces'] for v in split(w)]
 
     def start(self):
         # автозапуск и кнопка могли сработать одновременно и поднять две записи — теперь второй ждёт первого
@@ -537,8 +759,8 @@ class Engine:
             root = os.path.join(APPDIR, 'buffer')
             for i, r in reg.items():
                 self.recs[i] = MonRec(mons[i], r, self.cfg, root, dmap.get(i, 0), chain if i in dmap else gdi); self.recs[i].start()
-            self.state = {w['id']: WsState(w) for w in self.cfg['workspaces']}
-            self.gen += 1; self.running = True; self.status = 'Запись идёт · жду сделку'
+            self.state = {w['id']: WsState(w) for w in self.wss()}
+            self.gen += 1; self.running = True; self.status = self.idle()
             for f in (self._detect_loop, self._cleanup_loop):
                 threading.Thread(target=f, args=(self.gen,), daemon=True).start()
             return True
@@ -558,6 +780,29 @@ class Engine:
         with self.slock:
             self.stop(); return self.start()
 
+    def idle(self):
+        ws = [w for w in self.cfg['workspaces'] if w.get('crop')]; no = [w.get('name', '') for w in ws if not any(v.get('pos') for v in split(w))]
+        if ws and len(no) == len(ws): return 'Запись идёт, но сделки не ловлю: не отмечено «Поле позиции»'
+        return 'Запись идёт · жду сделку' + (' (кроме: %s — нет поля позиции)' % ', '.join(no) if no else '')
+
+    def not_trade(self):
+        """Кнопка «Я не в сделке»: то, что сейчас в поле позиции, запоминаем как «без сделки»."""
+        n = 0
+        for wid, st in list(self.state.items()):
+            if st.open:
+                self.remember_empty(st.ws); st.forget(); n += 1
+                self.ev('%s: это была не сделка — запомнил, как выглядит поле без неё' % st.ws.get('name', ''))
+        self.sync(); self.status = self.idle(); return n
+
+    def remember_empty(self, ws):
+        im = grab(ws['pos']); p = text_pic(im); t = self.field(ws, 'pos', im); s = ''
+        if p is not None:
+            b = io.BytesIO(); p.save(b, 'PNG'); s = base64.b64encode(b.getvalue()).decode()
+        up = next((w for w in self.cfg['workspaces'] if w['id'] == ws.get('up')), None)
+        if up: up.setdefault('bases', {})[ws['id'].split('#')[1]] = [t, s]      # стакан из ряда: у каждого своё «без сделки»
+        else: ws['base'], ws['base_pic'] = t, s
+        save_cfg(self.cfg); return t
+
     def on(self, gen):
         return self.running and self.gen == gen
 
@@ -565,8 +810,10 @@ class Engine:
         """Стаканы изменили в настройках на ходу. Если поменялась область записи, сторож перезапустит её, когда не будет сделки."""
         if self.running:
             old = self.state; new = {}
-            for w in self.cfg['workspaces']:
-                st = old.get(w['id']) or WsState(w); st.ws = w; new[w['id']] = st
+            for w in self.wss():
+                st = old.get(w['id'])
+                if st is None or st.key != WsState.pick_key(w): st = WsState(w)      # поле позиции или «пустое» поменяли — смотрим на него заново
+                st.ws = w; new[w['id']] = st
             self.state = new
 
     def _outdated(self):
@@ -585,7 +832,7 @@ class Engine:
         im = im or grab(ws[k]); raw = (im.size, im.tobytes()); c = self.cache.get((ws['id'], k))
         if c and c[0] == raw:
             return c[1]
-        txt = ocr(im); self.cache[(ws['id'], k)] = (raw, txt); return txt
+        txt = (ocr if k == 'coin' else ocr_num)(im); self.cache[(ws['id'], k)] = (raw, txt); return txt
 
     def read_ws(self, ws, keys=('pos', 'price', 'pnlp', 'pnlu', 'coin'), imgs=None):
         o = {}
@@ -603,9 +850,18 @@ class Engine:
     def _detect_loop(self, gen):
         while self.on(gen):
             t0 = time.time()
+            rows = {}
             for wid, st in list(self.state.items()):
-                if st.ws.get('pos'):
-                    try: self._tick(wid, st, time.time())
+                if st.ws.get('pos'): rows.setdefault(st.ws.get('up') or wid, []).append((wid, st))
+            for g in rows.values():
+                im = None
+                if len(g) > 1:      # ряд стаканов снимаем одной полоской, а не по разу на каждый
+                    r = [st.ws['pos'] for _, st in g]; x, y = min(a[0] for a in r), min(a[1] for a in r)
+                    try: im = grab([x, y, max(a[0] + a[2] for a in r) - x, max(a[1] + a[3] for a in r) - y])
+                    except Exception as e: log('row', repr(e)); continue
+                for wid, st in g:
+                    a = st.ws['pos']
+                    try: self._tick(wid, st, time.time(), im and im.crop((a[0] - x, a[1] - y, a[0] - x + a[2], a[1] - y + a[3])))
                     except Exception as e: log('tick', wid, repr(e))
             time.sleep(max(0.05, 0.3 - (time.time() - t0)))
 
@@ -618,13 +874,20 @@ class Engine:
             if r.get(k) is not None: tr[k] = r[k]
         if not tr.get('coin') and r.get('coin'): tr['coin'] = r['coin']
 
-    def _tick(self, wid, st, now):
+    def _tick(self, wid, st, now, im=None):
         """Один взгляд на стакан. Пока сделки нет, следим только за полем позиции; остальные поля обновляем раз в 5 секунд для вкладки «Запись»."""
-        ws = st.ws; r = self.read_ws(ws, ('pos',)); live = self.live.setdefault(wid, {}); live.pop('err', None); live.update(r)
-        if r.get('err'):
-            return      # экран сейчас не прочитать (заблокирован, окно UAC) — это не выход из сделки
-        pos = r.get('pos'); base = parse_num(ws.get('base') or '') or 0
-        active = pos is not None and abs(pos) > 1e-12 and abs(pos - base) > 1e-12
+        ws = st.ws; live = self.live.setdefault(wid, {}); live.pop('err', None)
+        on = exe_at(ws['pos'])
+        if on and (on == OWN or ws.get('exe') and on != ws['exe']):
+            live['note'] = 'Поле позиции закрыто другим окном — жду, пока снова увижу терминал'; return
+        try:
+            im = im or grab(ws['pos'])
+        except Exception as e:
+            live['err'] = str(e)[:120] or type(e).__name__; return      # экран сейчас не прочитать (заблокирован, окно UAC) — это не выход из сделки
+        r = self.read_ws(ws, ('pos',), {'pos': im}); live.update(r); pos = r.get('pos')
+        active = st.in_trade(text_pic(im), pos, r.get('pos_t', ''), now); live['note'] = st.note
+        if st.noisy and st.open:
+            st.forget(); self.status = self.idle(); self.ev('%s: %s' % (ws.get('name', ''), st.note)); return
         if active: st.cnt_on += 1; st.cnt_off = 0
         else: st.cnt_off += 1; st.cnt_on = 0
         name = ws.get('name', '')
@@ -634,14 +897,15 @@ class Engine:
             elif active:
                 f = st.first; st.open = True; st.imgs = {}; st.t_read = 0
                 st.trade = {'id': '%d' % (now * 1000), 'ws': wid, 'ws_name': name, 't0': st.t_first - 0.3,
-                            'side': -1 if pos < 0 else 1, 'qty': abs(pos), 'qty_max': abs(pos), 'entry': f.get('price'),
+                            'side': 0 if pos is None else -1 if pos < 0 else 1, 'qty': abs(pos or 0), 'qty_max': abs(pos or 0), 'entry': f.get('price'),
                             'coin': f.get('coin') or ws.get('coin_fixed', ''), 'pnlp': None, 'pnlu': None}
                 self.status = 'Сделка идёт · %s' % (st.trade['coin'] or name)
-                self.ev('Вход: %s %s, позиция %s' % (st.trade['coin'] or name, 'лонг' if pos > 0 else 'шорт', pos))
-            elif now - st.t_read >= 5:
+                self.ev('Вход: %s %s, позиция %s' % (st.trade['coin'] or name, 'не прочиталась' if pos is None else 'лонг' if pos > 0 else 'шорт', '' if pos is None else pos))
+            elif now - st.t_read >= 5 and not ws.get('up'):
                 st.t_read = now; live.update(self.read_ws(ws, ('price', 'pnlp', 'pnlu', 'coin')))
         elif active:
-            tr = st.trade; tr['qty_max'] = max(tr['qty_max'], abs(pos))
+            tr = st.trade; tr['qty_max'] = max(tr['qty_max'], abs(pos or 0))
+            if pos and not tr['side']: tr['side'] = -1 if pos < 0 else 1
             # снимок полей — на каждом шаге (дёшево), распознавание — раз в секунду; последний снимок прочитаем на выходе
             keys = [k for k in ('price', 'pnlp', 'pnlu') if ws.get(k)] + (['coin'] if ws.get('coin') and not tr.get('coin') else [])
             st.imgs = {k: grab(ws[k]) for k in keys}
@@ -651,16 +915,16 @@ class Engine:
             st.open = False; tr = st.trade; st.trade = None
             self._upd(tr, self.read_ws(ws, list(st.imgs) or ('price', 'pnlp', 'pnlu'), st.imgs)); st.imgs = {}
             tr['t1'] = now - 0.9; tr['exit'] = tr.get('last_price')
-            self._finish(tr, ws); self.status = 'Запись идёт · жду сделку'
+            self._finish(tr, ws); self.status = self.idle()
 
     def _finish(self, tr, ws):
         dur = tr['t1'] - tr['t0']
         if dur < float(self.cfg.get('min_trade_sec', 1)):
             self.ev('Слишком короткая сделка (%.1f с) — пропускаю' % dur); return
         e, x, s, q = tr.get('entry'), tr.get('exit'), tr['side'], tr['qty_max']
-        if e and x:
+        if e and x and s:
             if tr.get('pnlp') is None: tr['pnlp'] = (x / e - 1) * 100 * s
-            if tr.get('pnlu') is None: tr['pnlu'] = (x - e) * q * s
+            if tr.get('pnlu') is None and q: tr['pnlu'] = (x - e) * q * s
         tr['vol'] = (e or 0) * q
         tr['dur'] = dur; tr['status'] = 'queued'; tr['mon'] = ws.get('mon')
         with self.lock:
@@ -670,8 +934,8 @@ class Engine:
 
     def manual_clip(self, wid, sec=30):
         """Кнопка «Клип последних N секунд» — без распознавания сделки."""
-        ws = next((w for w in self.cfg['workspaces'] if w['id'] == wid), None)
-        if not ws:
+        ws = next((w for w in self.wss() + self.cfg['workspaces'] if w['id'] == wid), None)
+        if not ws or not ws.get('crop'):
             return False
         now = time.time()
         tr = {'id': '%d' % (now * 1000), 'ws': wid, 'ws_name': ws.get('name', ''), 't0': now - sec + self.cfg['pre_sec'], 't1': now - 1 - self.cfg['post_sec'],
@@ -680,9 +944,24 @@ class Engine:
             self.trades.insert(0, tr); save_trades(self.trades)
         self.queue.append(tr['id']); return True
 
+    def _find_rows(self):
+        """Настройки из старых версий: область видео могла накрывать целый ряд стаканов — раньше он считался одним."""
+        for w in self.cfg['workspaces']:
+            if w.get('crop') and 'grid' not in w and not covered(w['crop']):
+                n = find_grid(grab(w['crop']))
+                if n > 1:
+                    w['grid'] = n; save_cfg(self.cfg); self.sync(); self.status = self.idle()
+                    self.ev('%s: в области видео нашёл ряд из %d стаканов — слежу за каждым отдельно' % (w.get('name', ''), n))
+
     def _cleanup_loop(self, gen):
+        tries = 0
         while self.on(gen):
             try:
+                tries += 1
+                try:
+                    if tries <= 24: self._find_rows()
+                except Exception as e:
+                    log('rows', repr(e))      # экран не прочитался — запись от этого страдать не должна
                 keep = float(self.cfg.get('keep_sec', 240))
                 oldest = time.time() - keep
                 for st in list(self.state.values()):
@@ -813,7 +1092,7 @@ def make_panels(tr, W, H, side_w, speed, cfg):
 # ---------------------------------------------------------------- монтаж ролика
 def render_trade(eng, tr):
     cfg = eng.cfg; ff = ffmpeg_path()
-    ws = next((w for w in cfg['workspaces'] if w['id'] == tr['ws']), None)
+    ws = next((w for x in cfg['workspaces'] for w in split(x) + [x] if w['id'] == tr['ws']), None)
     if not ws:
         raise RuntimeError('стакан удалён из настроек')
     rec = eng.recs.get(ws['mon'])

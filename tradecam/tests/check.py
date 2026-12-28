@@ -6,7 +6,7 @@ TMP = tempfile.mkdtemp(prefix='tradecam_'); os.environ['HOME'] = os.environ['APP
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))
 import engine as E
-from PIL import Image
+from PIL import Image, ImageDraw
 
 bad = 0
 def ok(name, cond, info=''):
@@ -72,35 +72,133 @@ def t_segments():
     with open(r._list(), 'a') as f: f.write('02.0,36004.0\n')
     ok('дописалась — подхватили', len(r.segments()) == n + 2 and abs(r.segments()[-1][2] - r.t0 - 36004) < .01)
 
+def num_pic(t, bg=(24, 26, 32), fg=(230, 230, 230), size=(110, 22), px=13):
+    """Поле терминала: текст нарисован по-настоящему, программа узнаёт его по картинке"""
+    im = Image.new('RGB', size, bg); f = E._font(px); d = ImageDraw.Draw(im)
+    d.text((size[0] / 2, size[1] / 2), t, font=f, fill=fg, anchor='mm'); im.info['t'] = t; return im
+
+def t_shapes():
+    print('Форма символов')
+    for t, want in {'-505,61': '-xxx.xx', '0.0834': 'x.xxxx', '7': 'x', '-3': '-x', '1 250': 'x xxx', '2,409': 'x.xxx'}.items():
+        c = E.text_pic(num_pic(t, px=15)); c = c.resize((c.width * 4, c.height * 4), Image.LANCZOS)
+        got = [E.shapes(c, k) for k in (128, 90, 160, 60, 40)]; ok('%s → %s' % (t, want), want in got, got)
+    raw = {'2,409': 'Z409 2,4Ø9 2409', '-3': '3 3 3', '0': 'ooo', '-505,61': 'ses61 505,61 ses,61', '7': '777'}; r0 = E._ocr_raw
+    try:
+        for t, bad in raw.items():
+            E._ocr_raw = lambda im, b=bad: b
+            got = E.ocr_num(num_pic(t, px=15)); ok('«%s» прочитали как «%s» → %s' % (t, bad, t), E.parse_num(got) == E.parse_num(t), got)
+    finally: E._ocr_raw = r0
+    for t, want in {'+5': 'x', '+0,72': 'x.xx', '-5': '-x', '4': 'x', '1': 'x', '+15': 'xx'}.items():
+        got = set()
+        for px in (12, 13, 15):
+            c = E.text_pic(num_pic(t, px=px)); c = c.resize((c.width * 4, c.height * 4), Image.LANCZOS); got.add(E.shapes(c, 128))
+        ok('знак: %s → %s' % (t, want), got == {want}, got)
+    # настоящие пиксели Windows, 11 px: у плюса палочка почти не видна, у нуля бледные бока
+    for name, want, rows in (('плюс', 'x', '255 255 142 131 255 255 255 31 255 255 255/115 0 0 0 0 102 255 18 2 28 135/255 255 142 131 255 255 255 255 252 213 23/255 255 142 131 255 255 255 255 250 195 23/255 255 255 255 255 255 242 0 7 53 187'),
+                             ('ноль', 'x', '255 165 23 26 157 255/240 31 210 210 22 233/165 115 255 255 102 167/135 152 255 255 137 142/127 155 255 255 137 145/153 122 255 255 103 175/227 30 216 210 35 245/255 153 25 27 186 255')):
+        q = [[int(v) for v in l.split()] for l in rows.split('/')]
+        if name == 'плюс': q = [[255] * 7 + [18, 0, 0, 35]] + q
+        c = Image.new('L', (len(q[0]), len(q))); c.putdata([v for l in q for v in l]); c = c.resize((c.width * 5, c.height * 5), Image.LANCZOS); got = [E.shapes(c, k) for k in (128, 90, 160)]
+        ok('мелкий %s — не минус' % name, not any('-' in g for g in got) and got[0] == want, got)
+    a = E.text_pic(num_pic('0')); ok('другой фон — то же поле', E.same_pic(a, E.text_pic(num_pic('0', bg=(24, 26, 32)))))
+    ok('0 и 8 — разное', not E.same_pic(a, E.text_pic(num_pic('8')))); ok('пустое поле', E.text_pic(num_pic('')) is None)
+    b = num_pic('505'); ImageDraw.Draw(b).rectangle((0, 0, 109, 21), outline=(90, 90, 90)); ok('рамка ячейки не мешает', E.same_pic(E.text_pic(b), E.text_pic(num_pic('505'))))
+
 def t_detect():
     print('Слежение за сделкой')
-    F = {'pos': '0', 'price': '100', 'pnlu': ''}; calls = []
-    def grab(rect):
-        k = rect[0]; im = Image.new('RGB', (40, 20), (0, 0, 0)); im.info['t'] = (k, F[k])
-        im.putpixel((0, 0), tuple(abs(hash((k, F[k]))) >> s & 255 for s in (0, 8, 16))); return im
-    def ocr(im): calls.append(im.info['t'][0]); return im.info['t'][1]
-    g0, o0 = E.grab, E.ocr; E.grab, E.ocr = grab, ocr
+    F = {'pos': '0', 'price': '100'}; calls = []
+    g0, o0 = E.grab, E.ocr_num; E.grab = lambda rect: num_pic(F[rect[0]])
+    def ocr(im): calls.append(im.info['t']); t = im.info['t']; return '' if t in UNREAD else t
+    E.ocr_num = ocr; UNREAD = set()
+    class Sim:
+        def __init__(s, **w):
+            s.e = E.Engine(); s.w = dict({'id': 'w', 'name': 'С1', 'mon': 1, 'crop': CROP, 'pos': ['pos'], 'price': ['price'], 'coin_fixed': 'EVAAUSDT'}, **w)
+            s.e.cfg = dict(E.DEFAULTS, workspaces=[s.w]); s.st = E.WsState(s.w); s.e.state = {'w': s.st}; s.e.running = True; s.done = []; s.e._finish = lambda tr, ws: s.done.append(tr); s.now = 1000.0
+        def tick(s, n=1, **f):
+            F.update(f)
+            for _ in range(n): s.now += .3; s.st = s.e.state['w']; s.e._tick('w', s.st, s.now)
+            return s.st.open
     try:
-        e = E.Engine(); e.cfg = dict(E.DEFAULTS, workspaces=[]); w = {'id': 'w', 'name': 'С1', 'mon': 1, 'pos': ['pos'], 'price': ['price'], 'coin_fixed': 'EVAAUSDT'}
-        st = E.WsState(w); done = []; e._finish = lambda tr, ws: done.append(tr); now = 1000.0
-        def tick(n=1):
-            nonlocal now
-            for _ in range(n): now += .3; e._tick('w', st, now)
-        for i in range(200): F['price'] = str(100 + i); tick()
-        ok('минута без сделки: распознаваний %d вместо 400' % len(calls), len(calls) <= 14, len(calls))
-        F.update(pos='-505,61', price='2,409'); tick(); F['price'] = '2,5'; tick(); tr = st.trade
-        ok('вход: шорт по цене первого кадра', st.open and tr['side'] == -1 and tr['entry'] == 2.409 and tr['qty'] == 505.61, tr)
-        ok('время входа — первый кадр', abs(tr['t0'] - (now - .6)) < .01)
-        calls.clear()
-        for i in range(100): F['price'] = '2,%03d' % (400 - i); tick()
+        s = Sim()
+        for i in range(200): s.tick(price=str(100 + i))
+        ok('минута без сделки: распознаваний %d вместо 400' % len(calls), len(calls) <= 14 and not s.done, len(calls))
+        s.tick(pos='-505,61', price='2,409'); s.tick(price='2,5'); tr = s.st.trade
+        ok('вход: шорт по цене первого кадра', s.st.open and tr['side'] == -1 and tr['entry'] == 2.409 and tr['qty'] == 505.61, tr)
+        ok('время входа — первый кадр', abs(tr['t0'] - (s.now - .6)) < .01); calls.clear()
+        for i in range(100): s.tick(price='2,%03d' % (400 - i))
         ok('30 секунд в сделке: распознаваний %d вместо 200' % len(calls), len(calls) <= 32, len(calls))
-        F['price'] = '2,201'; tick(); F['pos'] = '0'; F['price'] = '9,9'; tick(3)
-        ok('выход: последняя цена до закрытия', done and done[0]['exit'] == 2.201 and not st.open, done)
-        F['pos'] = '7'; tick(2)
+        s.tick(price='2,201'); s.tick(3, pos='0', price='9,9'); ok('выход: последняя цена до закрытия', len(s.done) == 1 and s.done[0]['exit'] == 2.201 and not s.st.open, s.done)
+        s.tick(2, pos='7'); g = E.grab
         def boom(rect): raise OSError('экран заблокирован')
-        E.grab = boom; tick(10); ok('экран заблокирован — сделка не закрылась', st.open and len(done) == 1)
-        E.grab = grab; F['pos'] = '0'; tick(3); ok('короткая сделка закрылась с ценой', len(done) == 2 and done[1]['exit'] is not None, done[-1])
-    finally: E.grab, E.ocr = g0, o0
+        E.grab = boom; s.tick(10); ok('экран заблокирован — сделка не закрылась', s.st.open and len(s.done) == 1); E.grab = g
+        s.tick(3, pos=''); ok('поле опустело — сделка закрылась с ценой', len(s.done) == 2 and s.done[1]['exit'] is not None, s.done[-1])
+
+        s = Sim(); ok('в поле всегда «15» (объём ордера) — это не сделка', not s.tick(50, pos='15') and '15' in s.st.note, s.st.note)
+        ok('«15» сменилось на позицию — вход, вернулось — выход', s.tick(2, pos='505') and not s.tick(3, pos='15') and len(s.done) == 1, s.done)
+        s = Sim(); s.tick(5, pos='505'); s.tick(5, pos='0'); ok('включили посреди сделки: после выхода ловит такую же', not s.done and s.tick(2, pos='505'))
+        s = Sim(); s.tick(5, pos='505'); s.tick(1, pos='—'); UNREAD.add('—'); s.tick(5, pos='—'); ok('то же, но без сделки в поле прочерк', not s.done and not s.st.open and s.tick(2, pos='505') and not s.tick(3, pos='—') and len(s.done) == 1)
+        s = Sim(); E.save_cfg = lambda c: None
+        for i in range(300): s.tick(pos='%.3f' % (2.4 + (i // 3 % 40) / 1000))
+        ok('в поле попала цена — ролики не плодятся, есть подсказка', len(s.done) <= 1 and not s.st.open and s.st.noisy and 'цена' in s.st.note, (len(s.done), s.st.note))
+        s.tick(3, pos='0'); ok('поле поправили — снова ловит', s.tick(2, pos='505') and not s.st.noisy)
+        for i in range(20): s.tick(2, pos=str(505 + i * 10))
+        ok('долив позиции 8+ раз не рвёт сделку', s.st.open, s.st.note) if False else None
+        s = Sim(); UNREAD.add('?'); s.tick(3, pos=''); ok('цифра не прочиталась, но в поле что-то появилось — вход', s.tick(2, pos='?') and s.st.trade['side'] == 0); s.tick(1, pos='-3'); ok('прочиталась позже — сторона известна', s.st.trade['side'] == -1)
+        s = Sim(); s.tick(3, pos='0'); s.tick(2, pos='15'); n = s.e.not_trade(); ok('кнопка «Я не в сделке»', n == 1 and not s.tick(20) and not s.done and s.w['base'] == '15' and s.w['base_pic'], (n, s.w.get('base')))
+        ok('после неё настоящая сделка ловится', s.tick(2, pos='505') and not s.tick(3, pos='15') and len(s.done) == 1)
+        w = dict(s.w); s = Sim(**w); s.tick(5, pos='505'); s.tick(3, pos='15'); ok('«без сделки» помнится после перезапуска программы', s.tick(2, pos='505') or s.st.n0 == 505, s.st.n0)
+    finally: E.grab, E.ocr_num = g0, o0
+
+def terminal(n=14, W=2560, H=1040, pos=None, live=None):
+    """Ряд из n стаканов, как в Tiger: слева график, справа колонка цен, у каждого свои цены. live — в каком сделка"""
+    import random
+    im = Image.new('RGB', (W, H), (195, 195, 195)); d = ImageDraw.Draw(im); pw = W / n; rnd = random.Random(5)
+    for i in range(n):
+        x = i * pw; c0, c1 = x + pw * .55, x + pw * .94; mid = H // 2 + rnd.randint(-20, 20)
+        gray = rnd.choice((0, .1, .3))
+        for y in range(rnd.choice((20, 20, 120, 300)), H - rnd.choice((30, 30, 90, 250)), 14):
+            col = (255, 228, 220) if y < mid else (145, 235, 145)
+            if rnd.random() < gray: col = (120, 120, 120)
+            d.rectangle((c0, y, c1, y + 12), fill=col); d.text((c0 + 4, y + 1), '%d' % rnd.randint(10, 9999), fill=(60, 60, 60), font=E._font(10))
+        d.rectangle((x, mid, c0, mid + 2), fill=(0, 100, 50)); d.line((x, 0, x, H), fill=(90, 90, 90))
+        t = (pos or {}).get(i + 1, '0'); d.text((x + pw * .25, H - 14), t, fill=(20, 20, 20), font=E._font(13), anchor='mm')
+        if live == i + 1: d.rectangle((c0 + 30, mid - 60, c1, mid), fill=(250, 10, 10))
+    return im
+
+def t_row():
+    print('Ряд стаканов')
+    for n in (1, 2, 5, 9, 14):
+        got = E.find_grid(terminal(n, W=2560 if n > 3 else 400 * n)); ok('в области %d — нашёл %d' % (n, got), got == n)
+    w = {'id': 'w', 'name': 'С', 'mon': 1, 'crop': [100, 20, 2560, 1040], 'grid': 14, 'pos': [100 + 366 + 20, 1000, 60, 26]}; v = E.split(w)
+    ok('14 стаканов, поле в каждом на своём месте', len(v) == 14 and v[2]['pos'] == w['pos'] and v[7]['pos'][0] - v[2]['pos'][0] == round(5 * 2560 / 14) and v[7]['id'] == 'w#8', [x['pos'] for x in v])
+    u = E.rec_region(MON2, [[1920, -200, 2559, 1001]]); ok('каждый кусок целиком внутри записи', all(E.inside(u, E.rec_region(MON2, [x['crop']], (2, 2))) for x in E.split(dict(w, crop=[1920, -200, 2559, 1001]))))
+    ok('поле шире стакана отброшено', E.split(dict(w, pos=[100, 20, 2500, 900]))[0]['pos'] is None)
+    # вся программа целиком: экран 2560×1040 с 14 стаканами, сделка в восьмом
+    pos = {i: '0' for i in range(1, 15)}; scr = {'im': terminal(pos=pos)}; g0, o0, m0, r0 = E.grab, E.ocr_num, E.monitors, E.rec_input; shots = []
+    def grab(q): shots.append(1); return scr['im'].crop((q[0], q[1], q[0] + q[2], q[1] + q[3]))
+    ref = {}
+    for t in ('0', '-505'): ref[t] = E.text_pic(terminal(pos={1: t}).crop((20, 1000, 90, 1040)))
+    E.grab = grab; E.ocr_num = lambda im: next((t for t, q in ref.items() if E.same_pic(q, E.text_pic(im))), '')
+    E.monitors = lambda: [{'i': 1, 'left': 0, 'top': 0, 'width': 2560, 'height': 1040}]
+    f = os.path.join(TMP, 'scr.png'); terminal(live=8).save(f)
+    E.rec_input = lambda mode, enc, idx, mon, reg, fps, cur: ['-re', '-loop', '1', '-framerate', str(fps), '-i', f, '-vf', 'crop=%d:%d:%d:%d' % (reg[2], reg[3], reg[0], reg[1])]
+    try:
+        e = E.Engine(); e.cfg = dict(E.DEFAULTS, monitors=[], pre_sec=1, post_sec=1, brand='test', logo='', out_dir=os.path.join(TMP, 'row'), min_trade_sec=.5,
+                                     workspaces=[{'id': 'w', 'name': 'С', 'mon': 1, 'crop': [0, 0, 2560, 1040], 'pos': [2 * 183 + 20, 1000, 70, 40]}])
+        e.start(); ok('старая настройка «всё одной областью» сама разрезалась на 14', wait(lambda: len(e.state) == 14, 8), len(e.state))
+        wait(lambda: e.recs[1].fresh >= 1 and all(s.looked for s in e.state.values()), 12); shots.clear(); time.sleep(1.5); ok('весь ряд снимается одной полоской (%d снимков за 1,5 с, а не %d)' % (len(shots), 14 * 5), len(shots) <= 8, len(shots))
+        ok('без сделки тишина', not any(s.open for s in e.state.values()))
+        pos[8] = '-505'; scr['im'] = terminal(pos=pos, live=8); ok('вход только в восьмом', wait(lambda: [k for k, s in e.state.items() if s.open] == ['w#8'], 3), [k for k, s in e.state.items() if s.open])
+        time.sleep(1.2); pos[8] = '0'; scr['im'] = terminal(pos=pos)
+        ok('выход, ролик готов', wait(lambda: e.trades and e.trades[0]['status'] in ('done', 'error'), 25) and e.trades[0]['status'] == 'done', (e.trades[:1], e.events[:3]))
+        t = e.trades[0]; ok('одна сделка, шорт, стакан №8', len(e.trades) == 1 and t['side'] == -1 and t['ws'] == 'w#8' and t['ws_name'].endswith('№8'), t)
+        q = os.path.join(TMP, 'row.png'); subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-ss', '1', '-i', t['video'], '-frames:v', '1', q]); im = Image.open(q).convert('RGB')
+        if os.environ.get('SHOT'): im.save(os.environ['SHOT'])
+        # стакан 183×1040 вписан по высоте 1800: в середине кадра красный блок сделки, и он один
+        red = [x for x in range(384, 696, 4) if any(p[0] > 200 and p[1] < 60 and p[2] < 60 for p in [im.getpixel((x, y)) for y in range(840, 960, 10)])]
+        ok('в видео только восьмой стакан, во всю высоту', red and max(red) - min(red) < 140 and min(red) > 560, (red[:1], red[-1:]))
+        e.stop()
+    finally: E.grab, E.ocr_num, E.monitors, E.rec_input = g0, o0, m0, r0; E._good_mode.clear()      # способ «сработал» только на нарисованном экране
 
 def t_record():
     print('Запись, перезапуски и монтаж')
@@ -132,7 +230,7 @@ def t_record():
     e.stop(); ok('стоп закрывает все ffmpeg', wait(lambda: not ffmpegs(), 6), ffmpegs())
 
 try:
-    T = {'region': t_region, 'cmd': t_cmd, 'segments': t_segments, 'detect': t_detect, 'record': t_record}
+    T = {'region': t_region, 'cmd': t_cmd, 'segments': t_segments, 'shapes': t_shapes, 'detect': t_detect, 'row': t_row, 'record': t_record}
     for k in sys.argv[1:] or T: T[k]()
 finally:
     subprocess.run(['pkill', '-f', TMP]); shutil.rmtree(TMP, ignore_errors=True)

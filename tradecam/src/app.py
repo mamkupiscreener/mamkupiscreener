@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """TradeCam — сам записывает твои сделки в терминале и монтирует вертикальные видео. Интерфейс — HTML (pywebview)."""
-import os, sys, json, time, threading, subprocess, base64, io, mimetypes, urllib.parse, http.server, socketserver, re, glob
+import os, sys, json, time, threading, contextlib, subprocess, base64, io, mimetypes, urllib.parse, http.server, socketserver, re, glob
 
 if '--pick' in sys.argv:
     import pick; pick.main(); sys.exit(0)
@@ -127,18 +127,44 @@ class Api:
         except Exception:
             pass
         time.sleep(0.35)
-        subprocess.run(args, creationflags=E.CREATE_NO_WINDOW)
+        subprocess.run(args, creationflags=E.CREATE_NO_WINDOW); v = None; self._shot = None; self._exe = ''
+        try:
+            with open(outp, encoding='utf-8') as f: v = json.load(f)
+            os.remove(outp)
+            if v:      # пока наше окно свёрнуто: что под выделенным местом на самом деле
+                time.sleep(0.2); self._shot = E.grab(v); self._exe = E.exe_at(v)
+        except Exception as e:
+            E.log('pick', e)
         try:
             self._win.restore()
         except Exception:
             pass
-        v = None
-        try:
-            with open(outp, encoding='utf-8') as f: v = json.load(f)
-            os.remove(outp)
-        except Exception:
-            pass
         return v
+
+    @contextlib.contextmanager
+    def _aside(self, *rects):
+        """Если окно TradeCam закрывает терминал — убираем его на время снимка, иначе прочитаем сами себя."""
+        hid = False
+        try:
+            hid = any(r and E.covered(r) for r in rects)
+            if hid: self._win.minimize(); time.sleep(0.45)
+        except Exception as e:
+            E.log('aside', e)
+        try:
+            yield
+        finally:
+            if hid:
+                try: self._win.restore()
+                except Exception: pass
+
+    def ws_grid(self, wid, n=0):
+        """Сколько стаканов в ряд в области видео. 0 — найти самому. → число"""
+        w = next((x for x in self._eng.cfg['workspaces'] if x['id'] == wid), None)
+        if not w or not w.get('crop'): return 1
+        n = int(n)
+        if not n:
+            with self._aside(w['crop']): n = E.find_grid(E.grab(w['crop']))
+        w['bases'] = {}; self.ws_set(wid, 'grid', max(1, min(30, n))); return w['grid']
 
     def ws_add(self, mon_i):
         c = self._eng.cfg; wid = 'w%d' % int(time.time() * 1000)
@@ -152,7 +178,7 @@ class Api:
         w[key] = val; E.save_cfg(c); self._eng.sync(); return True
 
     HINTS = {'crop': 'Выделите всё, что должно попасть в видео: график, стакан и ленту этой монеты',
-             'pos': 'Выделите поле, где терминал показывает размер ПОЗИЦИИ (пустое или 0, когда сделки нет)',
+             'pos': 'Выделите ТОЛЬКО размер ПОЗИЦИИ — одну цифру внизу стакана, без цены и PnL',
              'price': 'Выделите поле с ТЕКУЩЕЙ ЦЕНОЙ монеты', 'pnlp': 'Выделите поле с PnL в процентах (необязательно)',
              'pnlu': 'Выделите поле с PnL в долларах (необязательно)', 'coin': 'Выделите название монеты, например EVAAUSDT (необязательно)'}
 
@@ -160,7 +186,12 @@ class Api:
         w = next((x for x in self._eng.cfg['workspaces'] if x['id'] == wid), None)
         if not w: return None
         r = self._pick(w['mon'], self.HINTS.get(key, 'Выделите область'))
-        if r: self.ws_set(wid, key, r)
+        if r:
+            if key == 'pos': w['base'] = w['base_pic'] = ''; w['bases'] = {}; w['exe'] = self._exe      # поле другое — старое «пустое» к нему не относится
+            if key == 'crop':
+                w['bases'] = {}; w.pop('grid', None); n = E.find_grid(self._shot) if self._shot else 1
+                if n > 1: w['grid'] = n      # не нашли — может, терминал чем-то прикрыт: поищем ещё раз, когда пойдёт запись
+            self.ws_set(wid, key, r)
         return r
 
     def ws_del(self, wid):
@@ -169,27 +200,34 @@ class Api:
     def ws_test(self, wid):
         w = next((x for x in self._eng.cfg['workspaces'] if x['id'] == wid), None)
         if not w: return None
-        r = {}
-        try:
-            r = self._eng.read_ws(w)
-        except Exception as e:
-            r = {'err': str(e)}
-        if w.get('crop'):
+        r = {}; row = int(w.get('grid') or 1) > 1
+        with self._aside(w.get('crop'), w.get('pos')):
             try:
-                im = E.grab(w['crop']); im.thumbnail((300, 420)); b = io.BytesIO(); im.save(b, 'JPEG', quality=70)
-                r['img'] = 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode()
-            except Exception:
-                pass
+                r = self._eng.read_ws(w)
+                if row: r['row'] = [self._eng.read_ws(v, ('pos',)).get('pos_t', '') for v in E.split(w)]
+            except Exception as e:
+                r = {'err': str(e)}
+            if w.get('crop'):
+                try:
+                    im = E.grab(w['crop']); im.thumbnail((1100, 420) if row else (300, 420)); b = io.BytesIO(); im.save(b, 'JPEG', quality=75)
+                    r['img'] = 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode()
+                except Exception:
+                    pass
         return r
 
     def ws_base(self, wid):
         w = next((x for x in self._eng.cfg['workspaces'] if x['id'] == wid), None)
         if not w or not w.get('pos'): return ''
         try:
-            t = E.ocr(E.grab(w['pos']))
+            with self._aside(w['pos']):
+                for v in E.split(w): t = self._eng.remember_empty(v)
         except Exception as e:
             return 'ошибка: ' + str(e)
-        self.ws_set(wid, 'base', t); return t
+        self._eng.sync(); return t
+
+    def not_trade(self):
+        with self._aside(*[s.ws.get('pos') for s in list(self._eng.state.values()) if s.open]):
+            return self._eng.not_trade()
 
     # --- сделки
     def open_file(self, p):
