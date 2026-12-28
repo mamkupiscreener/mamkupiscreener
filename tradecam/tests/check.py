@@ -109,7 +109,7 @@ def t_detect():
     F = {'pos': '0', 'price': '100'}; calls = []
     g0, o0 = E.grab, E.ocr_num; E.grab = lambda rect: num_pic(F[rect[0]])
     def ocr(im): calls.append(im.info['t']); t = im.info['t']; return '' if t in UNREAD else t
-    E.ocr_num = ocr; UNREAD = set()
+    E.ocr_num = ocr; UNREAD = set(); f0, E.foreign = E.foreign, lambda ws: False
     class Sim:
         def __init__(s, **w):
             s.e = E.Engine(); s.w = dict({'id': 'w', 'name': 'С1', 'mon': 1, 'crop': CROP, 'pos': ['pos'], 'price': ['price'], 'coin_fixed': 'EVAAUSDT'}, **w)
@@ -147,7 +147,7 @@ def t_detect():
         s = Sim(); s.tick(3, pos='0'); s.tick(2, pos='15'); n = s.e.not_trade(); ok('кнопка «Я не в сделке»', n == 1 and not s.tick(20) and not s.done and s.w['base'] == '15' and s.w['base_pic'], (n, s.w.get('base')))
         ok('после неё настоящая сделка ловится', s.tick(2, pos='505') and not s.tick(3, pos='15') and len(s.done) == 1)
         w = dict(s.w); s = Sim(**w); s.tick(5, pos='505'); s.tick(3, pos='15'); ok('«без сделки» помнится после перезапуска программы', s.tick(2, pos='505') or s.st.n0 == 505, s.st.n0)
-    finally: E.grab, E.ocr_num = g0, o0
+    finally: E.grab, E.ocr_num, E.foreign = g0, o0, f0
 
 def terminal(n=14, W=2560, H=1040, pos=None, live=None):
     """Ряд из n стаканов, как в Tiger: слева график, справа колонка цен, у каждого свои цены. live — в каком сделка"""
@@ -164,6 +164,57 @@ def terminal(n=14, W=2560, H=1040, pos=None, live=None):
         t = (pos or {}).get(i + 1, '0'); d.text((x + pw * .25, H - 14), t, fill=(20, 20, 20), font=E._font(13), anchor='mm')
         if live == i + 1: d.rectangle((c0 + 30, mid - 60, c1, mid), fill=(250, 10, 10))
     return im
+
+def ulook(im, box=(.16, .03, .62, .85)):
+    """Положить поверх терминала окно с видео: пёстрая картинка и цифры, как на скрине из жалобы"""
+    import random
+    im = im.copy(); W, H = im.size; x, y, x1, y1 = [int(a * b) for a, b in zip(box, (W, H, W, H))]; r = random.Random(3)
+    v = Image.new('RGB', (40, 22)); v.putdata([(r.randint(0, 255), r.randint(0, 200), r.randint(0, 180)) for _ in range(880)]); im.paste(v.resize((x1 - x, y1 - y), Image.BICUBIC), (x, y)); return im
+
+def t_cover():
+    print('Чужие окна поверх терминала')
+    own, w0, g0, o0, win, sv = E.OWN, E.win_at, E.grab, E.ocr_num, E.IS_WIN, E.save_cfg
+    W, H = 2560, 1040; top = {'exe': 'chrome.exe', 'box': (.16, .03, .62, .85), 'hw': 7}; pos = {i: '0' for i in range(1, 31)}; term = {'n': 16, 'exe': 'tiger.exe'}; numbers = {'v': 100}
+    def inbox(x, y): b = top['box']; return b and b[0] * W <= x < b[2] * W and b[1] * H <= y < b[3] * H
+    def screen(): im = terminal(term['n'], pos=pos); return ulook(im, top['box']) if top['box'] else im
+    scr = {'im': screen()}
+    E.IS_WIN = True; E.OWN = 'pythonw.exe'; E.save_cfg = lambda c: None; E.win_at = lambda x, y: (top['exe'], top['hw']) if inbox(x, y) else (term['exe'], 1)
+    E.grab = lambda q: scr['im'].crop((q[0], q[1], q[0] + q[2], q[1] + q[3]))
+    ref = {t: E.text_pic(terminal(16, pos={1: t}).crop((20, 1000, 70, 1040))) for t in ('0', '-505')}
+    def ocr(im):
+        numbers['v'] += 7; return next((t for t, q in ref.items() if E.same_pic(q, E.text_pic(im))), str(numbers['v'] % 40))      # из видео всегда «читаются» какие-то цифры
+    E.ocr_num = ocr
+    try:
+        e = E.Engine(); w = {'id': 'w', 'name': 'Стакан 3', 'mon': 1, 'crop': [0, 0, W, H], 'pos': [900, 500, 60, 26]}; e.cfg = dict(E.DEFAULTS, workspaces=[w]); e.state = {'w': E.WsState(w)}; e.running = True; fin = []; e._finish = lambda tr, ws: fin.append((ws['id'], tr)); now = [1000.0]
+        def run(sec):
+            for _ in range(int(sec / .3)):
+                now[0] += .3
+                for k, st in list(e.state.items()):
+                    if st.ws.get('pos'): e._tick(k, st, now[0])
+            return [k for k, s in e.state.items() if s.open]
+        for _ in range(30): e._look(); r = run(2)
+        ok('ютуб поверх терминала со старой настройкой: ни сделок, ни роликов', not r and not fin and 'exe' not in w and 'grid' not in w, (r, len(fin), w)); ok('и сказано почему, с названием окна', 'какое окно' in e.idle() and 'chrome.exe' in e.idle(), e.idle())
+        top['box'] = (.9, .9, 1, 1); scr['im'] = screen(); e2 = E.Engine(); w2 = dict(w, id='z'); e2.cfg = dict(E.DEFAULTS, workspaces=[w2]); e2._look(); ok('мелкое окно в углу не мешает узнать терминал и ряд', w2.get('exe') == 'tiger.exe' and w2.get('grid') == 16, (w2, e2.seen))
+        top['box'] = None; scr['im'] = screen(); e._look(); ok('ютуб закрыли: узнал терминал и 16 стаканов', w.get('exe') == 'tiger.exe' and w.get('grid') == 16, {k: w.get(k) for k in ('exe', 'grid')})
+        ok('просит обвести поле заново', not run(3) and 'заново' in e.idle(), e.idle())
+        w['pos'] = [20, 1000, 50, 40]; w.pop('repick'); e.sync(); ok('обвёл — без сделки тихо', not run(3) and 'жду сделку' in e.idle(), e.idle())
+        pos[8] = '-505'; scr['im'] = screen(); ok('сделка в восьмом', run(1) == ['w#8'])
+        top['box'] = (.3, .5, .62, 1); scr['im'] = screen(); ok('посреди сделки открыл ютуб прямо на поле — сделка живёт', run(9) == ['w#8'] and not fin); pos[8] = '0'; top['box'] = None; scr['im'] = screen(); run(2); ok('вышел — один ролик', [f[0] for f in fin] == ['w#8'], fin)
+        top['box'] = (0, 0, 1, 1); scr['im'] = screen(); e._look(); ok('ютуб на весь экран — тишина', not run(30) and len(fin) == 1)
+        top['exe'] = 'pythonw.exe'; e._look(); ok('окно TradeCam на весь экран — тоже', not run(9) and len(fin) == 1); top['exe'] = 'chrome.exe'
+        # терминал в браузере, видео в другом окне того же браузера; и даже если программу окна не отличить — картинка не похожа на поле
+        term['exe'] = w['exe'] = 'chrome.exe'; w['hwnd'] = 1; u0 = E._user32; E._user32 = lambda: type('U', (), {'IsWindow': staticmethod(lambda h: True)}); e.sync()
+        for k in e.state.values(): k.ws.update(exe='chrome.exe', hwnd=1)
+        ok('ютуб в соседнем окне того же браузера — тишина', not run(9) and len(fin) == 1); top['hw'] = 1; ok('та же вкладка: на картинку вместо цифр не ведётся', not run(9) and len(fin) == 1, fin); E._user32 = u0; top['hw'] = 7; term['exe'] = w['exe'] = 'tiger.exe'; e.sync()
+        for k in e.state.values(): k.ws.update(exe='tiger.exe')
+        top['box'] = None; scr['im'] = screen(); run(2)
+        for _ in range(4): e.seen['w']['t'] = 0; e._look()
+        ok('стаканов столько же — ничего не трогает', w['grid'] == 16 and not w.get('repick'), w.get('repick'))
+        term['n'] = 14; scr['im'] = screen()
+        for _ in range(2): e.seen['w']['t'] = 0; e._look()
+        ok('в терминале убрали два стакана — заметил и попросил поле заново', w['grid'] == 14 and 'было 16, стало 14' in w.get('repick', ''), (w['grid'], w.get('repick')))
+        f = {t: E.like_field(num_pic(t)) for t in ('0', '-505,61', '98321.5', '')}; ok('поле терминала узнаёт', all(f.values()) and E.like_field(num_pic('505', bg=(0, 120, 60), size=(44, 18))), f)
+    finally: E.OWN, E.win_at, E.grab, E.ocr_num, E.IS_WIN, E.save_cfg = own, w0, g0, o0, win, sv
 
 def t_row():
     print('Ряд стаканов')
@@ -186,6 +237,8 @@ def t_row():
         e = E.Engine(); e.cfg = dict(E.DEFAULTS, monitors=[], pre_sec=1, post_sec=1, brand='test', logo='', out_dir=os.path.join(TMP, 'row'), min_trade_sec=.5,
                                      workspaces=[{'id': 'w', 'name': 'С', 'mon': 1, 'crop': [0, 0, 2560, 1040], 'pos': [2 * 183 + 20, 1000, 70, 40]}])
         e.start(); ok('старая настройка «всё одной областью» сама разрезалась на 14', wait(lambda: len(e.state) == 14, 8), len(e.state))
+        ok('поле из старой настройки просит обвести заново, а не ловит что попало', 'ряд из 14' in e.status and all('заново' in e.live.get(k, {}).get('note', '') or wait(lambda: 'заново' in e.live.get(k, {}).get('note', ''), 3) for k in e.state), e.status)
+        e.cfg['workspaces'][0].pop('repick'); e.sync(); e.status = e.idle()      # обвели заново
         wait(lambda: e.recs[1].fresh >= 1 and all(s.looked for s in e.state.values()), 12); shots.clear(); time.sleep(1.5); ok('весь ряд снимается одной полоской (%d снимков за 1,5 с, а не %d)' % (len(shots), 14 * 5), len(shots) <= 8, len(shots))
         ok('без сделки тишина', not any(s.open for s in e.state.values()))
         pos[8] = '-505'; scr['im'] = terminal(pos=pos, live=8); ok('вход только в восьмом', wait(lambda: [k for k, s in e.state.items() if s.open] == ['w#8'], 3), [k for k, s in e.state.items() if s.open])
@@ -230,7 +283,7 @@ def t_record():
     e.stop(); ok('стоп закрывает все ffmpeg', wait(lambda: not ffmpegs(), 6), ffmpegs())
 
 try:
-    T = {'region': t_region, 'cmd': t_cmd, 'segments': t_segments, 'shapes': t_shapes, 'detect': t_detect, 'row': t_row, 'record': t_record}
+    T = {'region': t_region, 'cmd': t_cmd, 'segments': t_segments, 'shapes': t_shapes, 'detect': t_detect, 'cover': t_cover, 'row': t_row, 'record': t_record}
     for k in sys.argv[1:] or T: T[k]()
 finally:
     subprocess.run(['pkill', '-f', TMP]); shutil.rmtree(TMP, ignore_errors=True)

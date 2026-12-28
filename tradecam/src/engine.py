@@ -2,7 +2,7 @@
 """TradeCam — движок: запись экрана кольцевым буфером, распознавание сделок с экрана, монтаж вертикального видео."""
 import os, sys, json, time, re, shutil, threading, subprocess, glob, math, datetime, base64, io, zipfile, urllib.request
 
-VERSION = '1.1.1'
+VERSION = '1.1.2'
 IS_WIN = os.name == 'nt'
 APPDIR = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'TradeCam')
 os.makedirs(APPDIR, exist_ok=True)
@@ -445,8 +445,9 @@ def parse_coin(s):
 
 # ---------------------------------------------------------------- ряд одинаковых стаканов
 FIELDS = ('pos', 'price', 'pnlp', 'pnlu', 'coin')
-def find_grid(img):
-    """Сколько одинаковых стаканов стоит в ряд в выделенной области: ищем шаг, с которым картинка повторяется слева направо. 1 — ряда нет"""
+def find_grid(img, old=0):
+    """Сколько одинаковых стаканов стоит в ряд в выделенной области: ищем шаг, с которым картинка повторяется слева направо. 1 — ряда нет.
+    old — сколько их было: пока картинка и к нему подходит, считаем, что ничего не изменилось."""
     from PIL import Image
     w, h = img.size
     if w < 200 or h < 100:
@@ -461,14 +462,16 @@ def find_grid(img):
         return 1
     def score(p):
         return sum(sum(a * b for a, b in zip(v, v[p:])) / (e * (W - p) / W) for v, e in L) / len(L)
-    best = {}
+    best = {}; fit = 0
     for n in range(2, 31):
         p = W / n
         if w / n < 50: break
         v = max(score(q) for q in range(round(p * (1 - .25 / n)), round(p * (1 + .25 / n)) + 1))
+        if n == old: fit = v
         # у настоящего повтора между соседями есть провал; у просто широких пятен похожесть падает плавно
         if v > 0.3 and min(score(round(p * k)) for k in (.35, .5, .65)) < v - 0.25: best[n] = v
     top = max(best.values(), default=0)
+    if old > 1 and top > 0.35 and fit >= top * 0.5: return old
     return max(n for n, v in best.items() if v >= top * 0.75) if top > 0.35 else 1
 
 def split(ws):
@@ -491,35 +494,76 @@ def split(ws):
 
 _exe = {}
 OWN = os.path.basename(sys.executable or '').lower()      # окно самой TradeCam
-def exe_at(rect):
-    """Программа, чьё окно сейчас видно в этом месте экрана: 'tiger.exe'. '' — не узнали"""
+WEB = {'chrome.exe', 'msedge.exe', 'firefox.exe', 'browser.exe', 'opera.exe', 'brave.exe', 'vivaldi.exe', 'arc.exe', 'chromium.exe'}
+# в этих окнах терминала почти наверняка нет: сама программа такое окно терминалом не назначит, только если поле обвели в нём руками
+NOT_TERM = WEB | {'explorer.exe', 'applicationframehost.exe', 'windowsterminal.exe', 'cmd.exe', 'telegram.exe', 'ayugram.exe', 'discord.exe', 'whatsapp.exe', 'vlc.exe', 'mpc-hc64.exe', 'mpc-be64.exe',
+                  'potplayermini64.exe', 'obs64.exe', 'spotify.exe', 'steamwebhelper.exe', 'notepad.exe', 'taskmgr.exe', 'claude.exe'}
+_u32 = None
+def _user32():
+    global _u32
+    if _u32: return _u32
+    import ctypes
+    from ctypes import wintypes as w
+    u = ctypes.WinDLL('user32')
+    u.WindowFromPoint.restype = u.GetAncestor.restype = w.HWND; u.WindowFromPoint.argtypes = [w.POINT]; u.GetAncestor.argtypes = [w.HWND, w.UINT]
+    u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]; u.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]; u.IsWindow.argtypes = [w.HWND]
+    _u32 = u; return u
+
+def win_at(x, y):
+    """Чьё окно сейчас видно в этой точке экрана → ('tiger.exe', номер окна). ('', 0) — это не Windows"""
     if not IS_WIN:
-        return ''
+        return '', 0
     try:
         import ctypes
         from ctypes import wintypes as w
-        u = ctypes.WinDLL('user32'); k = ctypes.WinDLL('kernel32')
-        u.WindowFromPoint.restype = u.GetAncestor.restype = w.HWND; u.WindowFromPoint.argtypes = [w.POINT]; u.GetAncestor.argtypes = [w.HWND, w.UINT]; u.GetWindowThreadProcessId.argtypes = [w.HWND, ctypes.POINTER(w.DWORD)]
+        u = _user32(); k = ctypes.WinDLL('kernel32')
         k.OpenProcess.restype = w.HANDLE; k.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]; k.CloseHandle.argtypes = [w.HANDLE]
         k.QueryFullProcessImageNameW.argtypes = [w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD)]
-        pid = w.DWORD(); hw = u.WindowFromPoint(w.POINT(int(rect[0] + rect[2] / 2), int(rect[1] + rect[3] / 2)))
-        u.GetWindowThreadProcessId(u.GetAncestor(hw, 2) or hw, ctypes.byref(pid)); t = time.time()      # 2 — главное окно: страница внутри него принадлежит другому процессу
-        c = _exe.get(pid.value)
+        hw = u.WindowFromPoint(w.POINT(int(x), int(y))); hw = u.GetAncestor(hw, 2) or hw; t = time.time()      # 2 — главное окно: страница внутри него принадлежит другому процессу
+        pid = w.DWORD(); u.GetWindowThreadProcessId(hw, ctypes.byref(pid)); c = _exe.get(pid.value)
         if c and t - c[0] < 30:
-            return c[1]
-        h = k.OpenProcess(0x1000, False, pid.value); name = ''
+            return c[1], hw or 0
+        h = k.OpenProcess(0x1000, False, pid.value); name = ''; b = ctypes.create_unicode_buffer(1024)
         if h:
-            b = ctypes.create_unicode_buffer(1024); n = w.DWORD(1024)
+            n = w.DWORD(1024)
             if k.QueryFullProcessImageNameW(h, 0, b, ctypes.byref(n)): name = os.path.basename(b.value).lower()
             k.CloseHandle(h)
-        _exe[pid.value] = (t, name); return name
+        if not name:      # имя программы не дали — отличаем её хотя бы по виду окна
+            u.GetClassNameW(hw, b, 1024); name = '?' + b.value.lower()
+        _exe[pid.value] = (t, name); return name, hw or 0
     except Exception as e:
-        log('exe_at', e); return ''
+        log('win_at', e); return '', 0
+
+def exe_at(rect):
+    return win_at(rect[0] + rect[2] / 2, rect[1] + rect[3] / 2)[0]
+
+def owners(rect):
+    """Чьи окна видны в этом месте → [(программа, какую долю занимает)], с самой большой."""
+    from collections import Counter
+    x, y, w, h = rect; c = Counter(win_at(x + w * (i + .5) / 16, y + h * (j + .5) / 9)[0] for i in range(16) for j in range(9))
+    return [(n, k / 144) for n, k in c.most_common()]
 
 def covered(rect):
     """Закрывает ли окно TradeCam это место экрана (хотя бы частично)."""
     x, y, w, h = rect
-    return any(exe_at([x + w * i // 8 - 1, y + h * j // 8 - 1, 2, 2]) == OWN for i in (1, 3, 5, 7) for j in (1, 4, 7))
+    return any(win_at(x + w * i / 8, y + h * j / 8)[0] == OWN for i in (1, 3, 5, 7) for j in (1, 4, 7))
+
+def foreign(ws):
+    """Над полем позиции сейчас не терминал, а другое окно?"""
+    p = ws['pos']; on, hw = win_at(p[0] + p[2] / 2, p[1] + p[3] / 2)
+    if not on: return False
+    if on == OWN or on != ws.get('exe'): return True
+    # терминал открыт в браузере: ютуб в соседнем окне того же браузера — тоже чужое окно
+    return bool(on in WEB and ws.get('hwnd') and hw != ws['hwnd'] and _user32().IsWindow(ws['hwnd']))
+
+def like_field(im):
+    """Похоже ли на поле терминала: ровный фон и на нём текст. Кусок видео или фотографии — нет."""
+    from PIL import Image
+    from collections import Counter
+    im = im.convert('RGB')
+    if im.width * im.height > 6000: im = im.resize((min(im.width, 120), min(im.height, 50)), Image.NEAREST)
+    b = im.tobytes(); px = list(zip(b[::3], b[1::3], b[2::3])); q = Counter(px).most_common(1)[0][0]
+    return sum(abs(p[0] - q[0]) < 4 and abs(p[1] - q[1]) < 4 and abs(p[2] - q[2]) < 4 for p in px) >= len(px) * .3      # у терминала фон одного цвета точь-в-точь, у видео он всегда плывёт
 
 # ---------------------------------------------------------------- запись экрана кольцевым буфером
 # gpu — кадр не покидает видеокарту: снят и сжат там же. dl — снят видеокартой, но идёт через память и процессор. gdi — старый захват Windows
@@ -719,6 +763,7 @@ class WsState:
 
 class Engine:
     def __init__(self):
+        self.seen = {}      # что уже разглядели в областях видео
         self.cfg = load_cfg(); self.trades = load_trades(); self.recs = {}; self.state = {}
         self.running = False; self.status = 'Остановлено'; self.lock = threading.Lock()
         self.queue = []; self.rendering = None; self.events = []; self.live = {}
@@ -783,6 +828,8 @@ class Engine:
     def idle(self):
         ws = [w for w in self.cfg['workspaces'] if w.get('crop')]; no = [w.get('name', '') for w in ws if not any(v.get('pos') for v in split(w))]
         if ws and len(no) == len(ws): return 'Запись идёт, но сделки не ловлю: не отмечено «Поле позиции»'
+        h = [(w.get('name', ''), self.hold(w)) for w in ws if w.get('pos')]; h = [x for x in h if x[1]]
+        if h: return 'Сделки не ловлю (%s): %s' % h[0]
         return 'Запись идёт · жду сделку' + (' (кроме: %s — нет поля позиции)' % ', '.join(no) if no else '')
 
     def not_trade(self):
@@ -877,13 +924,17 @@ class Engine:
     def _tick(self, wid, st, now, im=None):
         """Один взгляд на стакан. Пока сделки нет, следим только за полем позиции; остальные поля обновляем раз в 5 секунд для вкладки «Запись»."""
         ws = st.ws; live = self.live.setdefault(wid, {}); live.pop('err', None)
-        on = exe_at(ws['pos'])
-        if on and (on == OWN or ws.get('exe') and on != ws['exe']):
-            live['note'] = 'Поле позиции закрыто другим окном — жду, пока снова увижу терминал'; return
+        if not st.open:
+            h = self.hold(ws)
+            if h: live['note'] = 'Сделки не ловлю: ' + h; st.cnt_on = 0; return
+        if foreign(ws):
+            live['note'] = 'Поле позиции закрыто другим окном — жду, пока снова увижу терминал'; st.cnt_on = 0; return
         try:
             im = im or grab(ws['pos'])
         except Exception as e:
             live['err'] = str(e)[:120] or type(e).__name__; return      # экран сейчас не прочитать (заблокирован, окно UAC) — это не выход из сделки
+        if not like_field(im):
+            live['note'] = 'В поле позиции сейчас картинка, а не цифры — это не похоже на терминал'; st.cnt_on = 0; return
         r = self.read_ws(ws, ('pos',), {'pos': im}); live.update(r); pos = r.get('pos')
         active = st.in_trade(text_pic(im), pos, r.get('pos_t', ''), now); live['note'] = st.note
         if st.noisy and st.open:
@@ -944,22 +995,55 @@ class Engine:
             self.trades.insert(0, tr); save_trades(self.trades)
         self.queue.append(tr['id']); return True
 
-    def _find_rows(self):
-        """Настройки из старых версий: область видео могла накрывать целый ряд стаканов — раньше он считался одним."""
+    def hold(self, ws):
+        """Почему сделки этого стакана пока нельзя ловить. '' — можно. Лучше промолчать, чем снять ролик про ютуб."""
+        c = ws.get('crop')
+        if ws.get('repick'):
+            return ws['repick']
+        if IS_WIN and not ws.get('exe'):
+            o = self.seen.get(ws.get('up') or ws['id'], {}).get('over')
+            return 'не знаю, какое окно — терминал' + (' (в области видео сейчас: %s)' % ', '.join(o) if o else '') + '. Откройте его так, чтобы сверху ничего не лежало, или обведите «Поле позиции» заново'
+        if c and 'grid' not in ws and c[2] > c[3] * 1.2:
+            o = self.seen.get(ws.get('up') or ws['id'], {}).get('over')
+            return 'не могу посчитать стаканы' + (', терминал закрывает %s' % ', '.join(o) if o else '') + '. Уберите окна, которые лежат сверху, или задайте число сами в «Стаканах» кнопками − и +'
+        return ''
+
+    def _look(self):
+        """Разбираемся, что на экране: какая программа — терминал и сколько в области видео стаканов. Только когда терминал виден целиком."""
         for w in self.cfg['workspaces']:
-            if w.get('crop') and 'grid' not in w and not covered(w['crop']):
-                n = find_grid(grab(w['crop']))
-                if n > 1:
-                    w['grid'] = n; save_cfg(self.cfg); self.sync(); self.status = self.idle()
-                    self.ev('%s: в области видео нашёл ряд из %d стаканов — слежу за каждым отдельно' % (w.get('name', ''), n))
+            c, p, wid = w.get('crop'), w.get('pos'), w['id']
+            if not c: continue
+            o = owners(c); top, part = o[0]; m = self.seen.setdefault(wid, {'miss': 0, 'diff': None, 't': time.time()}); term = w.get('exe') or ''
+            m['over'] = [{OWN: 'TradeCam', 'explorer.exe': 'рабочий стол или панель задач'}.get(n, n) for n, _ in o if n != term][:3] if len(o) > 1 or top == OWN or (term and top != term) else []
+            if self.status.startswith('Сделки не ловлю'): self.status = self.idle()
+            if part < .85 or top == OWN: continue      # мелочь поверх (подсказка, уголок чата) не мешает
+            if p and not w.get('exe') and top:      # настройка из старой версии: программу тогда не запоминали
+                e = top if inside(c, p) else exe_at(p)
+                if e in NOT_TERM or e == OWN: continue
+                w['exe'] = e; save_cfg(self.cfg); self.sync(); self.status = self.idle(); self.ev('%s: терминал — это %s, на другие окна не смотрю' % (w.get('name', ''), e))
+            if top and top != (w.get('exe') or top): continue
+            if top in NOT_TERM and not w.get('exe'): continue
+            if any(s.open for s in list(self.state.values()) if s.ws.get('up', s.ws['id']) == wid): continue
+            t = time.time(); old = w.get('grid')
+            if old is None:
+                n = find_grid(grab(c)); m['miss'] += n < 2 and part == 1      # «ряда нет» решаем, только когда ничего не загораживает
+                if n > 1 or m['miss'] >= 3: self.set_grid(w, n, bool(p) and n > 1)
+            elif w.get('auto') and old > 1 and (t - m['t'] >= 60 or m['diff']):      # в терминале могли добавить или убрать стаканы
+                m['t'] = t; n = find_grid(grab(c), old); same = n > 1 and n == m['diff']; m['diff'] = n if n > 1 and n != old else None
+                if same and n != old: self.set_grid(w, n, bool(p)); m['diff'] = None
+
+    def set_grid(self, w, n, repick):
+        old = w.get('grid'); w['grid'] = n; w['auto'] = 1; w['bases'] = {}
+        if repick:      # поле отмечали при другом виде терминала: оно могло уехать на график или в соседний стакан
+            w['repick'] = ('стаканов было %d, стало %d' % (old, n) if old and old > 1 else 'в области видео ряд из %d стаканов' % n) + '. Обведите «Поле позиции» заново в любом из них'
+        save_cfg(self.cfg); self.sync(); self.status = self.idle()
+        if n > 1: self.ev('%s: вижу ряд из %d стаканов, слежу за каждым отдельно' % (w.get('name', ''), n))
 
     def _cleanup_loop(self, gen):
-        tries = 0
         while self.on(gen):
             try:
-                tries += 1
                 try:
-                    if tries <= 24: self._find_rows()
+                    self._look()
                 except Exception as e:
                     log('rows', repr(e))      # экран не прочитался — запись от этого страдать не должна
                 keep = float(self.cfg.get('keep_sec', 240))
@@ -1043,7 +1127,7 @@ def make_panels(tr, W, H, side_w, speed, cfg):
         if sub:
             d.text((x + w / 2, y + h - 30), sub, font=_font(26, True), fill=col, anchor='mm')
     m = 14; cw = side_w - 2 * m; y = 150; h = 150; gap = 22
-    L = [('ENTRY', fmt_price(tr.get('entry'))), ('EXIT', fmt_price(tr.get('exit'))), ('TIME', fmt_dur(tr.get('dur', 0))),
+    L = [(k, fmt_price(tr[v])) for k, v in (('ENTRY', 'entry'), ('EXIT', 'exit')) if tr.get(v) is not None] + [('TIME', fmt_dur(tr.get('dur', 0))),
          ('UTC', datetime.datetime.utcfromtimestamp(tr['t0']).strftime('%H:%M:%S'))]
     if tr.get('vol'):
         L.append(('VOLUME', '$%s' % (('%.1fK' % (tr['vol'] / 1e3)) if tr['vol'] >= 1e3 else '%.0f' % tr['vol'])))

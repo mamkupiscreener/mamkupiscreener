@@ -73,7 +73,8 @@ class Api:
                 'queue': len(e.queue), 'rendering': e.rendering, 'ffmpeg': bool(E.ffmpeg_path()), 'dl': self._dl, 'port': self._port,
                 'recs': [{'i': i, 'alive': r.alive(), 'err': r.err, 'segs': len(r.segments()), 'mode': r.mode, 'how': E.MODES[r.mode], 'enc': r.enc,
                           'w': r.reg[2], 'h': r.reg[3], 'mw': r.mon['width'], 'mh': r.mon['height']} for i, r in recs],
-                'encoder': recs[0][1].enc if recs else '', 'now': now}
+                'encoder': recs[0][1].enc if recs else '', 'now': now,
+                'ws': [[w['id'], w.get('grid') or 1, w.get('repick') or ''] for w in e.cfg['workspaces']]}      # программа сама меняет это на ходу — интерфейс должен увидеть
 
     def trades(self):
         out = []
@@ -127,12 +128,12 @@ class Api:
         except Exception:
             pass
         time.sleep(0.35)
-        subprocess.run(args, creationflags=E.CREATE_NO_WINDOW); v = None; self._shot = None; self._exe = ''
+        subprocess.run(args, creationflags=E.CREATE_NO_WINDOW); v = None; self._shot = None; self._exe = ('', 0); self._full = False
         try:
             with open(outp, encoding='utf-8') as f: v = json.load(f)
             os.remove(outp)
             if v:      # пока наше окно свёрнуто: что под выделенным местом на самом деле
-                time.sleep(0.2); self._shot = E.grab(v); self._exe = E.exe_at(v)
+                time.sleep(0.2); self._shot = E.grab(v); self._exe = E.win_at(v[0] + v[2] / 2, v[1] + v[3] / 2); self._full = E.owners(v)[0][1] >= .85
         except Exception as e:
             E.log('pick', e)
         try:
@@ -161,7 +162,7 @@ class Api:
         """Сколько стаканов в ряд в области видео. 0 — найти самому. → число"""
         w = next((x for x in self._eng.cfg['workspaces'] if x['id'] == wid), None)
         if not w or not w.get('crop'): return 1
-        n = int(n)
+        n = int(n); w['auto'] = int(not n)      # поправили руками — сами больше не пересчитываем
         if not n:
             with self._aside(w['crop']): n = E.find_grid(E.grab(w['crop']))
         w['bases'] = {}; self.ws_set(wid, 'grid', max(1, min(30, n))); return w['grid']
@@ -187,10 +188,10 @@ class Api:
         if not w: return None
         r = self._pick(w['mon'], self.HINTS.get(key, 'Выделите область'))
         if r:
-            if key == 'pos': w['base'] = w['base_pic'] = ''; w['bases'] = {}; w['exe'] = self._exe      # поле другое — старое «пустое» к нему не относится
+            if key == 'pos': w['base'] = w['base_pic'] = ''; w['bases'] = {}; w['exe'], w['hwnd'] = self._exe if self._exe[0] not in ('explorer.exe', E.OWN) else ('', 0); w.pop('repick', None)      # поле другое — старое «пустое» к нему не относится
             if key == 'crop':
-                w['bases'] = {}; w.pop('grid', None); n = E.find_grid(self._shot) if self._shot else 1
-                if n > 1: w['grid'] = n      # не нашли — может, терминал чем-то прикрыт: поищем ещё раз, когда пойдёт запись
+                w['bases'] = {}; w.pop('grid', None); w.pop('repick', None); self._eng.seen.pop(wid, None); n = E.find_grid(self._shot) if self._shot and self._full else 1
+                if n > 1: w['grid'] = n; w['auto'] = 1      # не нашли — может, терминал чем-то прикрыт: поищем ещё раз, когда пойдёт запись
             self.ws_set(wid, key, r)
         return r
 
@@ -204,7 +205,7 @@ class Api:
         with self._aside(w.get('crop'), w.get('pos')):
             try:
                 r = self._eng.read_ws(w)
-                if row: r['row'] = [self._eng.read_ws(v, ('pos',)).get('pos_t', '') for v in E.split(w)]
+                if row: r['row'] = ['закрыто другим окном' if v.get('pos') and v.get('exe') and E.foreign(v) else self._eng.read_ws(v, ('pos',)).get('pos_t', '') for v in E.split(w)]
             except Exception as e:
                 r = {'err': str(e)}
             if w.get('crop'):
