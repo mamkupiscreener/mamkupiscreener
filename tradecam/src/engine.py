@@ -2,7 +2,7 @@
 """TradeCam — движок: запись экрана кольцевым буфером, распознавание сделок с экрана, монтаж вертикального видео."""
 import os, sys, json, time, re, shutil, threading, subprocess, glob, math, datetime, base64, io, zipfile, urllib.request
 
-VERSION = '1.0.5'
+VERSION = '1.1.0'
 IS_WIN = os.name == 'nt'
 APPDIR = os.path.join(os.environ.get('APPDATA', os.path.expanduser('~')), 'TradeCam')
 os.makedirs(APPDIR, exist_ok=True)
@@ -10,6 +10,7 @@ CFG_PATH = os.path.join(APPDIR, 'settings.json')
 TRADES_PATH = os.path.join(APPDIR, 'trades.json')
 BASE = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, 'frozen', False) else __file__))
 CREATE_NO_WINDOW = 0x08000000 if IS_WIN else 0
+LOW_PRIO = CREATE_NO_WINDOW | (0x00004000 if IS_WIN else 0)      # BELOW_NORMAL: терминал всегда важнее записи и монтажа
 
 def log(*a):
     try:
@@ -66,6 +67,61 @@ def save_trades(t):
         json.dump(t, f, ensure_ascii=False, indent=1)
     os.replace(tmp, TRADES_PATH)
 
+# ---------------------------------------------------------------- процессы ffmpeg: умирают вместе с программой
+_job = None
+def _job_add(p):
+    """Кладёт процесс в «job» Windows: закрылась или упала программа — система сама закроет её ffmpeg.
+    Раньше после обновления или вылета ffmpeg оставался и продолжал писать экран впустую."""
+    global _job
+    if not IS_WIN:
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes as w
+        k = ctypes.WinDLL('kernel32', use_last_error=True)
+        k.CreateJobObjectW.restype = w.HANDLE; k.CreateJobObjectW.argtypes = [ctypes.c_void_p, w.LPCWSTR]
+        k.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+        k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+        if _job is None:
+            class Basic(ctypes.Structure):
+                _fields_ = [('t1', ctypes.c_int64), ('t2', ctypes.c_int64), ('LimitFlags', w.DWORD), ('mn', ctypes.c_size_t), ('mx', ctypes.c_size_t),
+                            ('n', w.DWORD), ('aff', ctypes.c_size_t), ('prio', w.DWORD), ('sched', w.DWORD)]
+            class Ext(ctypes.Structure):
+                _fields_ = [('b', Basic), ('io', ctypes.c_uint64 * 6), ('m', ctypes.c_size_t * 4)]
+            j = k.CreateJobObjectW(None, None); e = Ext(); e.b.LimitFlags = 0x2000      # KILL_ON_JOB_CLOSE
+            if not j or not k.SetInformationJobObject(j, 9, ctypes.byref(e), ctypes.sizeof(e)):
+                raise OSError(ctypes.get_last_error())
+            _job = j
+        if not k.AssignProcessToJobObject(_job, int(p._handle)):
+            raise OSError(ctypes.get_last_error())
+    except Exception as e:
+        log('job', e)
+
+def popen(cmd, **kw):
+    p = subprocess.Popen(cmd, creationflags=LOW_PRIO, **kw); _job_add(p); return p
+
+def run_low(cmd, timeout):
+    p = popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p.kill(); p.communicate(); raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+def kill_orphans():
+    """Закрывает ffmpeg, оставшиеся от прошлых запусков. Узнаём их по папке буфера TradeCam в командной строке — чужие не трогаем."""
+    if not IS_WIN:
+        return 0
+    ps = ("Get-CimInstance Win32_Process -Filter 'Name=''ffmpeg.exe''' | Where-Object { $_.CommandLine -like '*\\TradeCam\\buffer\\buf_*' } | "
+          "ForEach-Object { Stop-Process -Id $_.ProcessId -Force; $_.ProcessId }")
+    try:
+        r = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', ps], capture_output=True, timeout=25, creationflags=CREATE_NO_WINDOW)
+        n = len(r.stdout.split())
+        if n: log('orphans killed', r.stdout.split())
+        return n
+    except Exception as e:
+        log('orphans', e); return 0
+
 # ---------------------------------------------------------------- ffmpeg
 def ffmpeg_path():
     for p in [os.path.join(BASE, 'ffmpeg', 'ffmpeg.exe'), os.path.join(os.path.dirname(BASE), 'ffmpeg', 'ffmpeg.exe'),
@@ -106,33 +162,37 @@ def download_ffmpeg(progress=None):
     return ffmpeg_path()
 
 _enc_cache = None
-def pick_encoder(cfg):
-    """Аппаратный кодек, если есть (NVIDIA / Intel / AMD), иначе libx264."""
+def hw_encoders(cfg):
+    """Какие видеокарты умеют кодировать: проверяем по кадру на NVIDIA / AMD / Intel. Выбран кодек вручную — только он."""
     global _enc_cache
-    if cfg.get('encoder', 'auto') != 'auto':
-        return cfg['encoder']
-    if _enc_cache:
-        return _enc_cache
-    ff = ffmpeg_path()
-    for enc in ['h264_nvenc', 'h264_qsv', 'h264_amf']:
-        try:
-            r = subprocess.run([ff, '-hide_banner', '-f', 'lavfi', '-i', 'color=c=black:s=256x256:d=0.2', '-c:v', enc, '-f', 'null', '-'],
-                               capture_output=True, timeout=20, creationflags=CREATE_NO_WINDOW)
-            if r.returncode == 0:
-                _enc_cache = enc; return enc
-        except Exception:
-            pass
-    _enc_cache = 'libx264'
+    e = cfg.get('encoder', 'auto')
+    if e != 'auto':
+        return [] if e == 'libx264' else [e]
+    if _enc_cache is None:
+        ff = ffmpeg_path(); ok = []
+        for enc in ['h264_nvenc', 'h264_amf', 'h264_qsv']:
+            try:
+                r = subprocess.run([ff, '-hide_banner', '-f', 'lavfi', '-i', 'color=c=black:s=320x240:d=0.2', '-c:v', enc, '-f', 'null', '-'],
+                                   capture_output=True, timeout=20, creationflags=CREATE_NO_WINDOW)
+                if r.returncode == 0: ok.append(enc)
+            except Exception:
+                pass
+        _enc_cache = ok; log('encoders', ok)
     return _enc_cache
+
+def pick_encoder(cfg):
+    """Аппаратный кодек, если есть, иначе libx264."""
+    return (hw_encoders(cfg) or ['libx264'])[0]
 
 def enc_args(enc, fast=True, q=23):
     if enc == 'h264_nvenc':
-        return ['-c:v', 'h264_nvenc', '-preset', 'p2' if fast else 'p5', '-rc', 'vbr', '-cq', str(q), '-b:v', '0']
+        return ['-c:v', 'h264_nvenc', '-preset', 'p1' if fast else 'p4', '-rc', 'vbr', '-cq', str(q), '-b:v', '0', '-bf', '0']
     if enc == 'h264_qsv':
         return ['-c:v', 'h264_qsv', '-global_quality', str(q)]
     if enc == 'h264_amf':
         return ['-c:v', 'h264_amf', '-quality', 'speed' if fast else 'quality', '-rc', 'cqp', '-qp_i', str(q), '-qp_p', str(q)]
-    return ['-c:v', 'libx264', '-preset', 'ultrafast' if fast else 'veryfast', '-crf', str(q)]
+    # процессор: не больше половины ядер, чтобы терминал не тормозил
+    return ['-c:v', 'libx264', '-preset', 'ultrafast' if fast else 'veryfast', '-crf', str(q), '-threads', str(max(2, (os.cpu_count() or 4) // 2))]
 
 # ---------------------------------------------------------------- мониторы, снимки, распознавание текста
 def set_dpi_aware():
@@ -214,6 +274,7 @@ def dda_map(mons):
     return res, err
 
 _ocr_engine = None
+_buf_kind = [bytes, bytearray, memoryview, list]      # разные сборки winsdk принимают разный тип буфера; подошедший запоминаем первым
 def ocr(img):
     """Встроенное распознавание текста Windows 10/11 (Windows.Media.Ocr)."""
     global _ocr_engine
@@ -226,23 +287,28 @@ def ocr(img):
         _ocr_engine = OcrEngine.try_create_from_user_profile_languages()
     # мелкий текст терминала: увеличиваем и делаем контрастнее
     k = 3 if img.height < 40 else 2
+    while k > 1 and img.width * img.height * k * k > 1500000: k -= 1      # выделили большую область — не раздуваем её ещё сильнее
     im = img.resize((img.width * k, img.height * k), Image.LANCZOS)
     g = ImageOps.grayscale(im)
-    if sum(g.resize((1, 1)).getdata()) < 128:      # тёмная тема — инвертируем
+    if g.resize((1, 1)).getpixel((0, 0)) < 128:      # тёмная тема — инвертируем
         g = ImageOps.invert(g)
     im = ImageOps.autocontrast(g).convert('RGBA')
     w, h = im.size
     raw = im.tobytes('raw', 'BGRA'); dw = DataWriter()
-    for v in (raw, bytearray(raw), memoryview(raw), list(raw)):   # разные сборки winsdk принимают разный тип буфера
+    for kind in list(_buf_kind):
         try:
-            dw.write_bytes(v); break
+            dw.write_bytes(raw if kind is bytes else kind(raw))
+            if _buf_kind[0] is not kind: _buf_kind.remove(kind); _buf_kind.insert(0, kind)
+            break
         except TypeError:
             continue
     bmp = SoftwareBitmap.create_copy_from_buffer(dw.detach_buffer(), BitmapPixelFormat.BGRA8, w, h, BitmapAlphaMode.PREMULTIPLIED)
     async def run():
         r = await _ocr_engine.recognize_async(bmp)
         return ' '.join(l.text for l in r.lines)
-    return asyncio.run(run())
+    lp = getattr(_tl, 'loop', None)
+    if lp is None: lp = _tl.loop = asyncio.new_event_loop()
+    return lp.run_until_complete(run())
 
 NUM_RE = re.compile(r"[-−–]?\s?\d[\d\s'’.,]*\d|[-−–]?\d")
 def parse_num(s):
@@ -279,183 +345,313 @@ def parse_coin(s):
     return (m.group(1) + m.group(2)) if m else ''
 
 # ---------------------------------------------------------------- запись экрана кольцевым буфером
+# gpu — кадр не покидает видеокарту: снят и сжат там же. dl — снят видеокартой, но идёт через память и процессор. gdi — старый захват Windows
+MODES = {'gpu': 'видеокарта напрямую', 'dl': 'видеокарта + процессор', 'gdi': 'обычный захват'}
+
+def rec_region(mon, crops, least=(320, 240)):
+    """Что писать с монитора: прямоугольник вокруг областей видео всех его стаканов, а не весь экран.
+    → [x, y, w, h] от угла монитора, чётные; None — писать нечего"""
+    W, H = int(mon['width']) // 2 * 2, int(mon['height']) // 2 * 2
+    bx = []
+    for c in crops:
+        x0, y0 = max(0, int(c[0] - mon['left'])), max(0, int(c[1] - mon['top']))
+        x1, y1 = min(W, int(c[0] - mon['left'] + c[2])), min(H, int(c[1] - mon['top'] + c[3]))
+        if x1 - x0 > 1 and y1 - y0 > 1: bx.append((x0, y0, x1, y1))
+    if not bx:
+        return None
+    def span(a, b, full, least):      # чётные края и не меньше least: совсем маленькие кадры видеокарты не сжимают
+        a = a // 2 * 2; b = min(full, (b + 1) // 2 * 2); n = min(full, max(b - a, least))
+        return min(a, full - n), n
+    x, w = span(min(b[0] for b in bx), max(b[2] for b in bx), W, least[0])
+    y, h = span(min(b[1] for b in bx), max(b[3] for b in bx), H, least[1])
+    return [x, y, w, h]
+
+def inside(reg, need):
+    return need[0] >= reg[0] and need[1] >= reg[1] and need[0] + need[2] <= reg[0] + reg[2] and need[1] + need[3] <= reg[1] + reg[3]
+
+def rec_chain(cfg, encs):
+    """Способы записи от самого лёгкого к самому надёжному. Не завёлся один — берём следующий."""
+    top = encs[0] if encs else 'libx264'; out = []
+    if cfg.get('grab') == 'ddagrab':
+        out += [('gpu', e) for e in encs] + [('dl', top), ('dl', 'libx264')]
+    out += [('gdi', top), ('gdi', 'libx264')]
+    return list(dict.fromkeys(out))
+
+def rec_input(mode, enc, idx, mon, reg, fps, cursor):
+    x, y, w, h = reg
+    if mode == 'gdi':
+        return ['-f', 'gdigrab', '-framerate', str(fps), '-draw_mouse', '1' if cursor else '0', '-offset_x', str(mon['left'] + x), '-offset_y', str(mon['top'] + y),
+                '-video_size', '%dx%d' % (w, h), '-i', 'desktop']
+    src = 'ddagrab=output_idx=%d:framerate=%d:video_size=%dx%d:offset_x=%d:offset_y=%d' % (idx, fps, w, h, x, y)
+    if mode == 'dl': src += ',hwdownload,format=bgra'
+    elif enc == 'h264_qsv': src += ',hwmap=derive_device=qsv,vpp_qsv=format=nv12'
+    return ['-f', 'lavfi', '-i', src]
+
+_good_mode = {}      # монитор → способ, который уже сработал: после перезапуска начинаем с него
+
 class MonRec:
     """Один процесс ffmpeg на монитор: пишет куски по 2 секунды, мы помним их время."""
     SEG = 2
-    def __init__(self, mon, cfg, root):
-        self.mon, self.cfg = mon, cfg
+    def __init__(self, mon, reg, cfg, root, idx=None, chain=None):
+        self.mon, self.reg, self.cfg = mon, reg, cfg
         self.dir = os.path.join(root, 'buf_%d' % mon['i']); os.makedirs(self.dir, exist_ok=True)
         for f in glob.glob(os.path.join(self.dir, '*')):
             try: os.remove(f)
             except Exception: pass
-        self.p = None; self.t0 = 0; self.err = ''; self.dda_bad = False; self.mode = ''; self.dda_idx = mon['i'] - 1
+        self.idx = mon['i'] - 1 if idx is None else idx
+        self.chain = chain or rec_chain(cfg, hw_encoders(cfg))
+        g = _good_mode.get(mon['i']); self.k = self.chain.index(g) if g in self.chain else 0
+        self.lock = threading.RLock(); self.segs = []; self.run = 0; self.pos = 0; self.fresh = 0
+        self.p = None; self.t0 = 0; self.seen = 0; self.err = ''; self.stopping = False; self.fails = 0; self.next_try = 0; self.told = None
+    mode = property(lambda s: s.chain[s.k][0])
+    enc = property(lambda s: s.chain[s.k][1])
+    def _list(self):
+        return os.path.join(self.dir, 'list_%d.csv' % self.run)
     def start(self):
-        ff = ffmpeg_path(); m = self.mon; fps = int(self.cfg.get('fps', 30))
-        enc = pick_encoder(self.cfg)
-        self.mode = 'gdigrab' if (self.dda_bad or self.cfg.get('grab') != 'ddagrab') else 'ddagrab'
-        if self.mode == 'ddagrab':
-            inp = ['-f', 'lavfi', '-i', 'ddagrab=output_idx=%d:framerate=%d,hwdownload,format=bgra' % (self.dda_idx, fps)]
-        else:
-            inp = ['-f', 'gdigrab', '-framerate', str(fps), '-draw_mouse', '1' if self.cfg.get('gdi_cursor') else '0', '-offset_x', str(m['left']), '-offset_y', str(m['top']),
-                   '-video_size', '%dx%d' % (m['width'], m['height']), '-i', 'desktop']
-        cmd = [ff, '-hide_banner', '-loglevel', 'error', '-y'] + inp + ['-pix_fmt', 'yuv420p'] + enc_args(enc, True, 23) + \
-              ['-g', str(fps), '-f', 'segment', '-segment_time', str(self.SEG), '-segment_format', 'mpegts', '-reset_timestamps', '1',
-               '-segment_list', os.path.join(self.dir, 'list.csv'), '-segment_list_type', 'csv', '-segment_list_flags', '+live',
-               os.path.join(self.dir, 's%06d.ts')]
-        log('rec start', VERSION, self.mode, m, ' '.join(cmd))
-        self.t0 = time.time()
-        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=CREATE_NO_WINDOW)
-        threading.Thread(target=self._err, args=(self.p, self.t0), daemon=True).start()
-    def _err(self, p, t0):
+        with self.lock:
+            if self.stopping: return
+            self.segments()      # дочитываем список прошлого запуска, пока не перешли на новый
+            self.run += 1; self.pos = 0; self.fresh = 0; fps = int(self.cfg.get('fps', 30))
+            cmd = [ffmpeg_path(), '-hide_banner', '-loglevel', 'error', '-y'] + rec_input(self.mode, self.enc, self.idx, self.mon, self.reg, fps, self.cfg.get('gdi_cursor')) + \
+                  ([] if self.mode == 'gpu' else ['-pix_fmt', 'yuv420p']) + enc_args(self.enc, True, 23) + \
+                  ['-g', str(fps), '-f', 'segment', '-segment_time', str(self.SEG), '-segment_format', 'mpegts', '-reset_timestamps', '1',
+                   '-segment_list', self._list(), '-segment_list_type', 'csv', '-segment_list_flags', '+live',
+                   os.path.join(self.dir, 's%d_%%06d.ts' % self.run)]
+            log('rec start', VERSION, self.mode, self.enc, self.mon, self.reg, ' '.join(cmd))
+            self.t0 = self.seen = time.time()
+            self.p = popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            threading.Thread(target=self._watch, args=(self.p,), daemon=True).start()
+    def _watch(self, p):
         try:
             for line in p.stderr:
                 self.err = line.decode('utf-8', 'ignore').strip()[:300]; log('ffmpeg', self.mon['i'], self.err)
         except Exception:
             pass
-        try: p.wait(2)
-        except Exception: pass
-        # GPU-захват не завёлся (старая Windows / ffmpeg / видеокарта) — сразу переходим на обычный, без курсора
-        if self.mode == 'ddagrab' and p is self.p and p.poll() is not None and p.returncode != 0 and time.time() - t0 < 8 and not self.stopping:
-            log('ddagrab failed, fallback to gdigrab', self.err); self.dda_bad = True; self.start()
+        p.wait()
+        with self.lock:
+            if self.stopping or p is not self.p: return
+            self.segments()
+            if self.fresh:      # писал и остановился (экран заблокирован, сменилось разрешение) — способ рабочий, перезапустит сторож
+                self.fails = 0; self.next_try = time.time() + 2; return
+            if _good_mode.get(self.mon['i']) != self.chain[self.k] and self.k < len(self.chain) - 1:
+                log('mode failed', self.mode, self.enc, self.err); self.k += 1; self.start(); return
+            # ни один способ не завёлся (или рабочий временно не может) — пробуем всё реже, а не по кругу каждые 5 секунд
+            self.fails += 1; self.next_try = time.time() + min(60, 5 * self.fails)
+            if self.fails >= 5: _good_mode.pop(self.mon['i'], None)
+            if self.mon['i'] not in _good_mode: self.k = 0
+    def check(self):
+        """Сторож: зависший ffmpeg закрываем, остановившийся запускаем снова. → текст события или None"""
+        with self.lock:
+            if self.stopping: return None
+            self.segments(); now = time.time()
+            if self.alive():
+                if now - self.seen > 20:
+                    self.err = 'нет новых кадров'; log('stalled', self.mode); self.p.kill()
+                    return None
+                if self.fresh: self.err = ''
+                if self.fresh and self.told != self.chain[self.k]:
+                    self.told = _good_mode[self.mon['i']] = self.chain[self.k]
+                    return 'Монитор %d пишется: %s, %s, %d×%d' % (self.mon['i'], MODES[self.mode], self.enc, self.reg[2], self.reg[3])
+            elif self.p is not None and self.next_try and now >= self.next_try:
+                self.next_try = 0; self.start()
+                return 'Запись монитора %d остановилась: %s — перезапускаю' % (self.mon['i'], self.err or 'без ошибки')
+            return None
     def alive(self):
         return self.p is not None and self.p.poll() is None
-    stopping = False
     def stop(self):
-        self.stopping = True
-        if self.p and self.p.poll() is None:
+        with self.lock:
+            self.stopping = True; p = self.p
+        if p and p.poll() is None:
             try:
-                self.p.stdin.write(b'q'); self.p.stdin.flush(); self.p.wait(5)
+                p.stdin.write(b'q'); p.stdin.flush(); p.wait(5)
             except Exception:
-                self.p.kill()
+                p.kill()
     def segments(self):
-        """[(файл, начало_эпоха, конец_эпоха)] по списку, который пишет ffmpeg."""
-        out = []
-        try:
-            with open(os.path.join(self.dir, 'list.csv'), encoding='utf-8') as f:
-                for line in f:
-                    p = line.strip().split(',')
-                    if len(p) >= 3:
-                        fn = os.path.join(self.dir, p[0])
-                        if os.path.exists(fn):
-                            out.append((fn, self.t0 + float(p[1]), self.t0 + float(p[2])))
-        except Exception:
-            pass
-        return out
+        """[(файл, начало_эпоха, конец_эпоха)]. Список ffmpeg только растёт, поэтому дочитываем лишь новые строки:
+        раньше он читался целиком с проверкой каждого файла, и чем дольше шла запись, тем сильнее грузился процессор."""
+        with self.lock:
+            try:
+                with open(self._list(), 'rb') as f:
+                    f.seek(self.pos); new = f.read()
+                new = new[:new.rfind(b'\n') + 1]; self.pos += len(new)
+                for line in new.decode('utf-8', 'ignore').splitlines():
+                    q = line.strip().split(',')
+                    if len(q) >= 3:
+                        self.segs.append((os.path.join(self.dir, q[0]), self.t0 + float(q[1]), self.t0 + float(q[2])))
+                        self.fresh += 1; self.seen = time.time()
+            except OSError:
+                pass
+            return list(self.segs)
     def cleanup(self, keep_from):
-        for fn, a, b in self.segments():
-            if b < keep_from:
-                try: os.remove(fn)
-                except Exception: pass
+        with self.lock:
+            keep = []
+            for s in self.segments():
+                if s[2] >= keep_from: keep.append(s); continue
+                try: os.remove(s[0])
+                except FileNotFoundError: pass
+                except OSError: keep.append(s)      # файл занят монтажом — удалим в следующий раз
+            self.segs = keep
 
 # ---------------------------------------------------------------- сделки с экрана
 class WsState:
     def __init__(self, ws):
         self.ws = ws; self.open = False; self.cnt_on = 0; self.cnt_off = 0
-        self.trade = None; self.last = {}
+        self.trade = None; self.first = {}; self.t_first = 0; self.t_read = 0; self.imgs = {}
 
 class Engine:
     def __init__(self):
         self.cfg = load_cfg(); self.trades = load_trades(); self.recs = {}; self.state = {}
         self.running = False; self.status = 'Остановлено'; self.lock = threading.Lock()
         self.queue = []; self.rendering = None; self.events = []; self.live = {}
+        self.slock = threading.RLock(); self.gen = 0; self.cache = {}; self.cleaned = False
         threading.Thread(target=self._render_loop, daemon=True).start()
 
     # --- запуск/остановка
+    def regions(self, mons):
+        """{монитор: область} — только мониторы, где у стакана отмечена область видео"""
+        out = {}; only = self.cfg.get('monitors') or []
+        for i, m in mons.items():
+            r = rec_region(m, [w['crop'] for w in self.cfg['workspaces'] if w.get('mon') == i and w.get('crop')])
+            if r: out[i] = r
+        return {i: r for i, r in out.items() if i in only} or out
+
     def start(self):
-        if self.running:
+        # автозапуск и кнопка могли сработать одновременно и поднять две записи — теперь второй ждёт первого
+        with self.slock:
+            if self.running:
+                return True
+            if not ffmpeg_path():
+                self.status = 'Нужен ffmpeg — нажмите «Скачать ffmpeg» в настройках'; return False
+            mons = {m['i']: m for m in monitors()}; reg = self.regions(mons)
+            if not reg:
+                self.status = 'Добавьте стакан и отметьте «Область видео»'; return False
+            self.status = 'Запускаюсь…'
+            if not self.cleaned:
+                self.cleaned = True; n = kill_orphans()
+                if n: self.ev('Закрыл %d зависших ffmpeg от прошлых запусков — они грузили компьютер' % n)
+            chain = rec_chain(self.cfg, hw_encoders(self.cfg)); gdi = [c for c in chain if c[0] == 'gdi']
+            dmap, derr = {i: 0 for i in mons}, ''
+            if chain[0][0] != 'gdi' and len(mons) > 1:
+                self.status = 'Проверяю GPU-захват…'; dmap, derr = dda_map(list(mons.values()))
+                if derr: self.ev('GPU-захват не работает (%s) — пишу обычным способом. Пришлите tradecam.log' % derr[:150])
+            root = os.path.join(APPDIR, 'buffer')
+            for i, r in reg.items():
+                self.recs[i] = MonRec(mons[i], r, self.cfg, root, dmap.get(i, 0), chain if i in dmap else gdi); self.recs[i].start()
+            self.state = {w['id']: WsState(w) for w in self.cfg['workspaces']}
+            self.gen += 1; self.running = True; self.status = 'Запись идёт · жду сделку'
+            for f in (self._detect_loop, self._cleanup_loop):
+                threading.Thread(target=f, args=(self.gen,), daemon=True).start()
             return True
-        if not ffmpeg_path():
-            self.status = 'Нужен ffmpeg — нажмите «Скачать ffmpeg» в настройках'; return False
-        mons = {m['i']: m for m in monitors()}
-        sel = [i for i in self.cfg.get('monitors') or [] if i in mons] or sorted({w.get('mon') for w in self.cfg['workspaces'] if w.get('mon') in mons})
-        if not sel:
-            self.status = 'Выберите мониторы и добавьте хотя бы один стакан'; return False
-        root = os.path.join(APPDIR, 'buffer')
-        dmap, derr = ({}, '')
-        if self.cfg.get('grab') == 'ddagrab':
-            self.status = 'Проверяю GPU-захват…'
-            dmap, derr = dda_map(list(mons.values()))
-            if derr: self.ev('GPU-захват не работает (%s) — пишу обычным способом, курсор может мигать. Пришлите tradecam.log' % derr[:150])
-        for i in sel:
-            r = MonRec(mons[i], self.cfg, root)
-            if self.cfg.get('grab') == 'ddagrab':
-                if i in dmap: r.dda_idx = dmap[i]
-                elif derr or dmap: r.dda_bad = True     # монитор не нашёлся среди выходов видеокарты
-            r.start(); self.recs[i] = r
-        def note():
-            time.sleep(10)
-            bad = [r.mon['i'] for r in self.recs.values() if r.dda_bad]
-            if bad and self.running: self.ev('GPU-захват не поддерживается на мониторе %s — пишу обычным способом (без курсора)' % ', '.join(map(str, bad)))
-        threading.Thread(target=note, daemon=True).start()
-        self.state = {w['id']: WsState(w) for w in self.cfg['workspaces']}
-        self.running = True; self.status = 'Запись идёт · жду сделку'
-        threading.Thread(target=self._detect_loop, daemon=True).start()
-        threading.Thread(target=self._cleanup_loop, daemon=True).start()
-        return True
 
     def stop(self):
-        self.running = False
-        for r in self.recs.values():
-            r.stop()
-        self.recs = {}; self.status = 'Остановлено'
+        self.running = False; self.gen += 1      # старые циклы узнают по номеру, что они уже не нужны
+        got = self.slock.acquire(timeout=30)
+        try:
+            self.running = False
+            for r in self.recs.values():
+                r.stop()
+            self.recs = {}; self.status = 'Остановлено'
+        finally:
+            if got: self.slock.release()
 
     def restart(self):
-        self.stop(); time.sleep(0.5); return self.start()
+        with self.slock:
+            self.stop(); return self.start()
+
+    def on(self, gen):
+        return self.running and self.gen == gen
+
+    def sync(self):
+        """Стаканы изменили в настройках на ходу. Если поменялась область записи, сторож перезапустит её, когда не будет сделки."""
+        if self.running:
+            old = self.state; new = {}
+            for w in self.cfg['workspaces']:
+                st = old.get(w['id']) or WsState(w); st.ws = w; new[w['id']] = st
+            self.state = new
+
+    def _outdated(self):
+        mons = {m['i']: m for m in monitors()}; need = self.regions(mons)
+        if not need and any(w.get('crop') for w in self.cfg['workspaces']):
+            return False      # монитор погас или отключён — ждём, пока вернётся
+        geo = lambda m: [m[k] for k in ('left', 'top', 'width', 'height')]
+        return set(need) != set(self.recs) or any(geo(self.recs[i].mon) != geo(mons[i]) or not inside(self.recs[i].reg, r) for i, r in need.items())
 
     def ev(self, t):
         self.events.insert(0, {'t': time.time(), 'x': t}); self.events = self.events[:80]; log(t)
 
     # --- чтение полей стакана
-    def read_ws(self, ws):
+    def field(self, ws, k, im=None):
+        """Текст поля. Картинка не изменилась — ответ прошлый, без распознавания: это самая тяжёлая часть слежения за сделкой."""
+        im = im or grab(ws[k]); raw = (im.size, im.tobytes()); c = self.cache.get((ws['id'], k))
+        if c and c[0] == raw:
+            return c[1]
+        txt = ocr(im); self.cache[(ws['id'], k)] = (raw, txt); return txt
+
+    def read_ws(self, ws, keys=('pos', 'price', 'pnlp', 'pnlu', 'coin'), imgs=None):
         o = {}
-        for k in ('pos', 'price', 'pnlp', 'pnlu', 'coin'):
-            r = ws.get(k)
-            if not r:
+        for k in keys:
+            if not ws.get(k):
                 continue
             try:
-                txt = ocr(grab(r))
+                txt = self.field(ws, k, (imgs or {}).get(k))
             except Exception as e:
-                txt = ''; o['err'] = str(e)[:120]
+                txt = ''; o['err'] = str(e)[:120] or type(e).__name__
             o[k + '_t'] = txt
             o[k] = parse_coin(txt) if k == 'coin' else parse_num(txt)
         return o
 
-    def _detect_loop(self):
-        while self.running:
+    def _detect_loop(self, gen):
+        while self.on(gen):
             t0 = time.time()
             for wid, st in list(self.state.items()):
-                ws = st.ws
-                if not ws.get('pos'):
-                    continue
-                r = self.read_ws(ws); self.live[wid] = r
-                pos = r.get('pos'); base = parse_num(ws.get('base') or '') or 0
-                active = pos is not None and abs(pos) > 1e-12 and abs(pos - base) > 1e-12
-                if active:
-                    st.cnt_on += 1; st.cnt_off = 0
-                else:
-                    st.cnt_off += 1; st.cnt_on = 0
-                if not st.open and st.cnt_on >= 2:
-                    st.open = True
-                    st.trade = {'id': '%d' % (time.time() * 1000), 'ws': wid, 'ws_name': ws.get('name', ''), 't0': time.time() - 0.6,
-                                'side': -1 if pos < 0 else 1, 'qty': abs(pos), 'qty_max': abs(pos), 'entry': r.get('price'),
-                                'coin': r.get('coin') or ws.get('coin_fixed', ''), 'pnlp': None, 'pnlu': None}
-                    self.status = 'Сделка идёт · %s' % (st.trade['coin'] or ws.get('name', ''))
-                    self.ev('Вход: %s %s, позиция %s' % (st.trade['coin'] or ws.get('name', ''), 'лонг' if pos > 0 else 'шорт', pos))
-                elif st.open and active:
-                    tr = st.trade; tr['qty_max'] = max(tr['qty_max'], abs(pos))
-                    if r.get('price') is not None:
-                        tr['last_price'] = r['price']
-                        if tr.get('entry') is None: tr['entry'] = r['price']
-                    if r.get('pnlp') is not None: tr['pnlp'] = r['pnlp']
-                    if r.get('pnlu') is not None: tr['pnlu'] = r['pnlu']
-                    if not tr.get('coin') and r.get('coin'): tr['coin'] = r['coin']
-                elif st.open and st.cnt_off >= 3:
-                    st.open = False; tr = st.trade; st.trade = None
-                    tr['t1'] = time.time() - 0.9
-                    tr['exit'] = tr.get('last_price') or r.get('price')
-                    self._finish(tr, ws)
-                    self.status = 'Запись идёт · жду сделку'
+                if st.ws.get('pos'):
+                    try: self._tick(wid, st, time.time())
+                    except Exception as e: log('tick', wid, repr(e))
             time.sleep(max(0.05, 0.3 - (time.time() - t0)))
+
+    @staticmethod
+    def _upd(tr, r):
+        if r.get('price') is not None:
+            tr['last_price'] = r['price']
+            if tr.get('entry') is None: tr['entry'] = r['price']
+        for k in ('pnlp', 'pnlu'):
+            if r.get(k) is not None: tr[k] = r[k]
+        if not tr.get('coin') and r.get('coin'): tr['coin'] = r['coin']
+
+    def _tick(self, wid, st, now):
+        """Один взгляд на стакан. Пока сделки нет, следим только за полем позиции; остальные поля обновляем раз в 5 секунд для вкладки «Запись»."""
+        ws = st.ws; r = self.read_ws(ws, ('pos',)); live = self.live.setdefault(wid, {}); live.pop('err', None); live.update(r)
+        if r.get('err'):
+            return      # экран сейчас не прочитать (заблокирован, окно UAC) — это не выход из сделки
+        pos = r.get('pos'); base = parse_num(ws.get('base') or '') or 0
+        active = pos is not None and abs(pos) > 1e-12 and abs(pos - base) > 1e-12
+        if active: st.cnt_on += 1; st.cnt_off = 0
+        else: st.cnt_off += 1; st.cnt_on = 0
+        name = ws.get('name', '')
+        if not st.open:
+            if active and st.cnt_on == 1:
+                st.t_first = now; st.first = self.read_ws(ws, ('price', 'coin')); live.update(st.first)      # цена входа — с первого же кадра
+            elif active:
+                f = st.first; st.open = True; st.imgs = {}; st.t_read = 0
+                st.trade = {'id': '%d' % (now * 1000), 'ws': wid, 'ws_name': name, 't0': st.t_first - 0.3,
+                            'side': -1 if pos < 0 else 1, 'qty': abs(pos), 'qty_max': abs(pos), 'entry': f.get('price'),
+                            'coin': f.get('coin') or ws.get('coin_fixed', ''), 'pnlp': None, 'pnlu': None}
+                self.status = 'Сделка идёт · %s' % (st.trade['coin'] or name)
+                self.ev('Вход: %s %s, позиция %s' % (st.trade['coin'] or name, 'лонг' if pos > 0 else 'шорт', pos))
+            elif now - st.t_read >= 5:
+                st.t_read = now; live.update(self.read_ws(ws, ('price', 'pnlp', 'pnlu', 'coin')))
+        elif active:
+            tr = st.trade; tr['qty_max'] = max(tr['qty_max'], abs(pos))
+            # снимок полей — на каждом шаге (дёшево), распознавание — раз в секунду; последний снимок прочитаем на выходе
+            keys = [k for k in ('price', 'pnlp', 'pnlu') if ws.get(k)] + (['coin'] if ws.get('coin') and not tr.get('coin') else [])
+            st.imgs = {k: grab(ws[k]) for k in keys}
+            if now - st.t_read >= 1:
+                st.t_read = now; o = self.read_ws(ws, keys, st.imgs); live.update(o); self._upd(tr, o)
+        elif st.cnt_off >= 3:
+            st.open = False; tr = st.trade; st.trade = None
+            self._upd(tr, self.read_ws(ws, list(st.imgs) or ('price', 'pnlp', 'pnlu'), st.imgs)); st.imgs = {}
+            tr['t1'] = now - 0.9; tr['exit'] = tr.get('last_price')
+            self._finish(tr, ws); self.status = 'Запись идёт · жду сделку'
 
     def _finish(self, tr, ws):
         dur = tr['t1'] - tr['t0']
@@ -484,21 +680,27 @@ class Engine:
             self.trades.insert(0, tr); save_trades(self.trades)
         self.queue.append(tr['id']); return True
 
-    def _cleanup_loop(self):
-        while self.running:
-            keep = float(self.cfg.get('keep_sec', 240))
-            oldest = time.time() - keep
-            for st in self.state.values():
-                if st.open and st.trade:
-                    oldest = min(oldest, st.trade['t0'] - self.cfg['pre_sec'] - 5)
-            for tid in self.queue + ([self.rendering] if self.rendering else []):
-                tr = self.get(tid)
-                if tr: oldest = min(oldest, tr['t0'] - self.cfg['pre_sec'] - 5)
-            oldest = max(oldest, time.time() - 3600)   # не держим больше часа
-            for r in list(self.recs.values()):
-                r.cleanup(oldest)
-                if not r.alive() and self.running:
-                    self.ev('Запись монитора %d остановилась: %s — перезапускаю' % (r.mon['i'], r.err)); r.stopping = False; r.start()
+    def _cleanup_loop(self, gen):
+        while self.on(gen):
+            try:
+                keep = float(self.cfg.get('keep_sec', 240))
+                oldest = time.time() - keep
+                for st in list(self.state.values()):
+                    if st.open and st.trade:
+                        oldest = min(oldest, st.trade['t0'] - self.cfg['pre_sec'] - 5)
+                busy = list(self.queue) + ([self.rendering] if self.rendering else [])
+                for tid in busy:
+                    tr = self.get(tid)
+                    if tr: oldest = min(oldest, tr['t0'] - self.cfg['pre_sec'] - 5)
+                oldest = max(oldest, time.time() - 3600)   # не держим больше часа
+                for r in list(self.recs.values()):
+                    t = r.check()
+                    if t: self.ev(t)
+                    r.cleanup(oldest)
+                if not busy and not any(s.open for s in list(self.state.values())) and self._outdated() and self.on(gen):
+                    self.ev('Области стаканов изменились — перезапускаю запись'); self.restart(); return
+            except Exception as e:
+                log('cleanup', repr(e))
             time.sleep(5)
 
     def get(self, tid):
@@ -637,9 +839,10 @@ def render_trade(eng, tr):
     else:
         speed = float(sp)
     W, H, SW = 1080, 1920, 196
-    mon = rec.mon; x, y, w, h = ws['crop']
-    cx, cy = int(x - mon['left']) // 2 * 2, int(y - mon['top']) // 2 * 2
-    cw, ch = int(w) // 2 * 2, int(h) // 2 * 2
+    need = rec_region(rec.mon, [ws['crop']], (2, 2))
+    if not need or not inside(rec.reg, need):
+        raise RuntimeError('область видео изменилась — в буфере её ещё нет')
+    cx, cy, cw, ch = need[0] - rec.reg[0], need[1] - rec.reg[1], need[2], need[3]      # отсчёт от угла записанной области, а не экрана
     panels = make_panels(tr, W, H, SW, speed, cfg)
     ppath = os.path.join(APPDIR, 'panels_%s.png' % tr['id']); panels.save(ppath)
     day = datetime.datetime.fromtimestamp(tr['t0']).strftime('%Y-%m-%d')
@@ -649,18 +852,20 @@ def render_trade(eng, tr):
                               ('%+.2f' % tr['pnlp']).replace('.', ',') if tr.get('pnlp') is not None else '')
     out = os.path.join(outd, re.sub(r'[^\w.,+\-]', '_', nm).strip('_'))
     fw, fh = W - 2 * SW, H - 120
-    flt = ('[0:v]crop=%d:%d:%d:%d,setpts=(PTS-STARTPTS)/%s,fps=30,split=2[c][b];' % (cw, ch, cx, cy, speed) +
-           '[b]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,boxblur=28:2,eq=brightness=-0.18:saturation=1.3[bg];' % (W, H, W, H) +
+    flt = ('[0:v]crop=%d:%d:%d:%d,setpts=(PTS-STARTPTS)/%s,fps=%d,split=2[c][b];' % (cw, ch, cx, cy, speed, int(cfg.get('fps', 30))) +
+           # фон всё равно размыт: считаем его в 4 раза меньшим и растягиваем
+           '[b]scale=%d:%d:force_original_aspect_ratio=increase:flags=fast_bilinear,crop=%d:%d,boxblur=7:2,eq=brightness=-0.18:saturation=1.3,scale=%d:%d:flags=bilinear[bg];' % (W // 4, H // 4, W // 4, H // 4, W, H) +
            '[c]scale=%d:%d:force_original_aspect_ratio=decrease,pad=ceil(iw/2)*2:ceil(ih/2)*2[fg];' % (fw, fh) +
            '[bg][fg]overlay=(W-w)/2:(H-h)/2[v1];[v1][1:v]overlay=0:0,format=yuv420p[out]')
     enc = pick_encoder(cfg)
-    cmd = [ff, '-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lst, '-loop', '1', '-i', ppath,
-           '-filter_complex', flt, '-map', '[out]', '-t', '%.3f' % (length / speed)] + enc_args(enc, False, 21) + ['-movflags', '+faststart', '-an', out]
+    # картинка с плашками одна на весь ролик: раньше из-за -loop она распаковывалась заново на каждый кадр
+    cmd = [ff, '-hide_banner', '-loglevel', 'error', '-y', '-threads', '2', '-f', 'concat', '-safe', '0', '-i', lst, '-i', ppath,
+           '-filter_complex_threads', '2', '-filter_complex', flt, '-map', '[out]', '-t', '%.3f' % (length / speed)] + enc_args(enc, False, 21) + ['-movflags', '+faststart', '-an', out]
     log('render', ' '.join(cmd))
-    r = subprocess.run(cmd, capture_output=True, creationflags=CREATE_NO_WINDOW, timeout=900)
+    r = run_low(cmd, 900)
     if r.returncode != 0 and enc != 'libx264':
         cmd = [c for c in cmd]; i = cmd.index('-c:v'); cmd[i:i + len(enc_args(enc, False, 21))] = enc_args('libx264', False, 21)
-        r = subprocess.run(cmd, capture_output=True, creationflags=CREATE_NO_WINDOW, timeout=1800)
+        r = run_low(cmd, 1800)
     for p in (lst, ppath):
         try: os.remove(p)
         except Exception: pass
@@ -668,6 +873,5 @@ def render_trade(eng, tr):
         raise RuntimeError(r.stderr.decode('utf-8', 'ignore')[-400:])
     # кадр-превью
     th = out[:-4] + '.jpg'
-    subprocess.run([ff, '-hide_banner', '-loglevel', 'error', '-y', '-ss', '%.2f' % min(1.5, length / speed / 2), '-i', out, '-frames:v', '1', '-vf', 'scale=270:-2', th],
-                   capture_output=True, creationflags=CREATE_NO_WINDOW, timeout=60)
+    run_low([ff, '-hide_banner', '-loglevel', 'error', '-y', '-ss', '%.2f' % min(1.5, length / speed / 2), '-i', out, '-frames:v', '1', '-vf', 'scale=270:-2', th], 60)
     tr['video'] = out; tr['thumb'] = th if os.path.exists(th) else ''; tr['speed'] = speed; tr['vlen'] = length / speed

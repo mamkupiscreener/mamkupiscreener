@@ -54,26 +54,33 @@ def _du(p):
 
 class Api:
     def __init__(self):
-        self._eng = E.Engine(); self._win = None; self._port = 0; self._dl = None
+        self._eng = E.Engine(); self._win = None; self._port = 0; self._dl = None; self._ex = {}
+
+    def _exists(self, p):
+        """Есть ли файл видео. Интерфейс спрашивает раз в секунду про все сделки сразу — диск проверяем не чаще раза в 10 секунд."""
+        t, v = self._ex.get(p, (0, False)); now = time.time()
+        if now - t > 10: v = os.path.exists(p); self._ex[p] = (now, v)
+        return v
 
     # --- состояние
     def state(self):
         e = self._eng; now = time.time()
         live = {}
-        for wid, r in e.live.items():
-            live[wid] = {k: v for k, v in r.items()}
-        st = {wid: {'open': s.open, 'trade': s.trade} for wid, s in e.state.items()}
+        for wid, r in list(e.live.items()):
+            live[wid] = dict(r)
+        st = {wid: {'open': s.open, 'trade': s.trade} for wid, s in list(e.state.items())}; recs = list(e.recs.items())
         return {'running': e.running, 'status': e.status, 'events': e.events[:40], 'live': live, 'ws_state': st,
                 'queue': len(e.queue), 'rendering': e.rendering, 'ffmpeg': bool(E.ffmpeg_path()), 'dl': self._dl, 'port': self._port,
-                'recs': [{'i': i, 'alive': r.alive(), 'err': r.err, 'segs': len(r.segments())} for i, r in e.recs.items()],
-                'encoder': E._enc_cache or '', 'now': now}
+                'recs': [{'i': i, 'alive': r.alive(), 'err': r.err, 'segs': len(r.segments()), 'mode': r.mode, 'how': E.MODES[r.mode], 'enc': r.enc,
+                          'w': r.reg[2], 'h': r.reg[3], 'mw': r.mon['width'], 'mh': r.mon['height']} for i, r in recs],
+                'encoder': recs[0][1].enc if recs else '', 'now': now}
 
     def trades(self):
         out = []
-        for t in self._eng.trades:
+        for t in list(self._eng.trades):
             o = {k: v for k, v in t.items() if k not in ('err',)}
             o['err'] = t.get('err', '')[:200] if t.get('err') else ''
-            o['exists'] = bool(t.get('video') and os.path.exists(t['video']))
+            o['exists'] = bool(t.get('video') and self._exists(t['video']))
             out.append(o)
         return out
 
@@ -83,7 +90,7 @@ class Api:
     def set_cfg(self, part):
         c = self._eng.cfg; restart = any(k in part for k in ('monitors', 'fps', 'grab', 'encoder', 'gdi_cursor'))
         c.update(part); E.save_cfg(c)
-        if 'encoder' in part: E._enc_cache = None
+        if 'encoder' in part or 'grab' in part: E._enc_cache = None; E._good_mode.clear()
         if restart and self._eng.running: self._eng.restart()
         return True
 
@@ -137,14 +144,12 @@ class Api:
         c = self._eng.cfg; wid = 'w%d' % int(time.time() * 1000)
         c['workspaces'].append({'id': wid, 'name': 'Стакан %d' % (len(c['workspaces']) + 1), 'mon': int(mon_i)})
         if int(mon_i) not in c['monitors']: c['monitors'].append(int(mon_i))
-        E.save_cfg(c); return wid
+        E.save_cfg(c); self._eng.sync(); return wid
 
     def ws_set(self, wid, key, val):
         c = self._eng.cfg; w = next((x for x in c['workspaces'] if x['id'] == wid), None)
         if not w: return False
-        w[key] = val; E.save_cfg(c)
-        if self._eng.running and wid in self._eng.state: self._eng.state[wid].ws = w
-        return True
+        w[key] = val; E.save_cfg(c); self._eng.sync(); return True
 
     HINTS = {'crop': 'Выделите всё, что должно попасть в видео: график, стакан и ленту этой монеты',
              'pos': 'Выделите поле, где терминал показывает размер ПОЗИЦИИ (пустое или 0, когда сделки нет)',
@@ -159,7 +164,7 @@ class Api:
         return r
 
     def ws_del(self, wid):
-        c = self._eng.cfg; c['workspaces'] = [x for x in c['workspaces'] if x['id'] != wid]; E.save_cfg(c); return True
+        c = self._eng.cfg; c['workspaces'] = [x for x in c['workspaces'] if x['id'] != wid]; E.save_cfg(c); self._eng.sync(); return True
 
     def ws_test(self, wid):
         w = next((x for x in self._eng.cfg['workspaces'] if x['id'] == wid), None)
@@ -204,6 +209,7 @@ class Api:
         if files:
             for k in ('video', 'thumb'):
                 try:
+                    self._ex.pop(t.get(k), None)
                     if t.get(k) and os.path.exists(t[k]): os.remove(t[k])
                 except Exception:
                     pass
@@ -221,7 +227,7 @@ class Api:
     def rerender(self, tid):
         t = self._eng.get(tid)
         if not t: return False
-        t['status'] = 'queued'; self._eng.queue.append(tid); return True
+        self._ex.pop(t.get('video'), None); t['status'] = 'queued'; self._eng.queue.append(tid); return True
 
     def pick_logo(self):
         import webview
@@ -331,8 +337,36 @@ class Api:
                 self._dl = {'err': str(e)}
         threading.Thread(target=run, daemon=True).start(); return True
 
+TITLE = 'TradeCam · mamkupiscreener'
+_mutex = None
+def already_running():
+    """Вторая копия писала бы тот же экран второй раз. Если программа уже открыта — показываем её окно."""
+    global _mutex
+    if os.name != 'nt':
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes as w
+        k = ctypes.WinDLL('kernel32', use_last_error=True); u = ctypes.WinDLL('user32')
+        k.CreateMutexW.restype = w.HANDLE; k.CreateMutexW.argtypes = [ctypes.c_void_p, w.BOOL, w.LPCWSTR]
+        u.FindWindowW.restype = w.HWND; u.FindWindowW.argtypes = [w.LPCWSTR, w.LPCWSTR]
+        u.ShowWindow.argtypes = [w.HWND, ctypes.c_int]; u.SetForegroundWindow.argtypes = [w.HWND]
+        ctypes.set_last_error(0); _mutex = k.CreateMutexW(None, False, 'Local\\TradeCam_mamkupiscreener')
+        if ctypes.get_last_error() != 183:      # ERROR_ALREADY_EXISTS
+            return False
+        for _ in range(16):      # первая копия могла ещё не успеть показать окно
+            h = u.FindWindowW(None, TITLE)
+            if h:
+                u.ShowWindow(h, 9); u.SetForegroundWindow(h); return True
+            time.sleep(0.25)
+        return False      # окна нет — первая копия зависла: лучше открыться, чем молча не запуститься
+    except Exception as e:
+        E.log('mutex', e); return False
+
 def main():
     global api
+    if already_running():
+        return
     import webview
     api = Api()
     srv = TS(('127.0.0.1', 0), Media); api._port = srv.server_address[1]
@@ -340,11 +374,17 @@ def main():
     ui = os.path.join(E.BASE, 'ui', 'index.html')
     if not os.path.exists(ui) and hasattr(sys, '_MEIPASS'):
         ui = os.path.join(sys._MEIPASS, 'ui', 'index.html')
-    api._win = webview.create_window('TradeCam · mamkupiscreener', ui, js_api=api, width=1440, height=900, min_size=(1100, 700), background_color='#0d0c0a')
+    api._win = webview.create_window(TITLE, ui, js_api=api, width=1440, height=900, min_size=(1100, 700), background_color='#0d0c0a')
     try:
         with open(os.path.join(E.APPDIR, 'app.pid'), 'w') as f: f.write(str(os.getpid()))
     except Exception:
         pass
+    # окно свёрнуто — интерфейс замирает: не опрашивает программу и не крутит видео
+    def hide(v):
+        try: api._win.evaluate_js('window.setHidden&&setHidden(%s)' % v)
+        except Exception as e: E.log('hide', e)
+    api._win.events.minimized += lambda: hide('true')
+    api._win.events.restored += lambda: hide('false')
     c = api._eng.cfg
     if not getattr(sys, 'frozen', False) and os.path.exists(os.path.join(E.BASE, 'start.bat')):
         c.setdefault('src_dirs', [])
