@@ -15,8 +15,10 @@ $('q').onkeydown=e=>{if(e.key==='Enter'&&vis[0]){pick(vis[0]);e.target.blur()}};
 const uiOver=()=>['ghm','tour','news','prof','bnn','gamev','login'].some(id=>{const e=$(id);return !!e&&!e.hidden&&e.getClientRects().length>0});
 // Esc закрывает верхнее открытое окно — по одному за нажатие (раньше закрывались только настройки)
 function escTop(){const V=e=>!!e&&!e.hidden&&e.getClientRects().length>0;if(V($('login')))return false;
- for(const [id,f] of [['gamev',()=>gameClose()],['bnn',e=>{e.hidden=true}],['hlp',e=>{e.hidden=true}],['news',e=>e.querySelector('[data-nwx]').click()],['prof',()=>pfClose()],['cfg',null],['dwed',e=>{e.hidden=true}],['layp',e=>{e.hidden=true;$('blay').classList.remove('on')}],['vmenu',e=>{e.hidden=true}]]){const e=$(id);if(V(e)){if(!f)return false;f(e);return true}}return false}
+ for(const [id,f] of [['gamev',()=>gameClose()],['bnn',e=>{e.hidden=true}],['hlp',e=>{e.hidden=true}],['news',e=>e.querySelector('[data-nwx]').click()],['prof',()=>pfClose()],['cfg',null],['feedp',()=>feedToggle(false)],['dwed',e=>{e.hidden=true}],['layp',e=>{e.hidden=true;$('blay').classList.remove('on')}],['vmenu',e=>{e.hidden=true}]]){const e=$(id);if(V(e)){if(!f)return false;f(e);return true}}return false}
 const kc=e=>(e.shiftKey?'Shift+':'')+e.code;let bindSh=false,shT=null;
+// сетка и карта плотностей открываются на месте графика: если сверху Лента, Ончейн или другой раздел, сначала закрываем его, иначе клавиша включала их невидимо
+const hkFree=()=>{if(['ruView','sgView','rdView','ocView','dosView','ghView','pmView','abView'].some(k=>cfg[k]))setView('chart')};
 function placeRay(){if(!hov)return toast('Наведите курсор на график');const t=hov.time||tOf(hov.pt);if(t==null)return;const pr=snapM(hov.time,hov.y,hov.raw,magFor('ray'));drSnap(sel);(cfg.rays[sel]=cfg.rays[sel]||[]).push({t:t+off(),p:pr});save();lines()}
 document.addEventListener('keydown',e=>{
  if(bind){e.preventDefault();if(/^Shift/.test(e.code)){bindSh=true;return}else{bindSh=false;const cb=kc(e);Object.keys(cfg.hk).forEach(k=>{if(k!==bind&&cfg.hk[k]===cb){cfg.hk[k]='';toast('«'+(HKN[k]||k)+'» теперь без клавиши')}});cfg.hk[bind]=cb;toast('Назначено: '+kn(cb));bind=null;save();syncBtns()}cfgUI();return}
@@ -38,15 +40,15 @@ document.addEventListener('keydown',e=>{
  else if(c===cfg.hk.mag){e.preventDefault();$('tools').querySelector('[data-tl="mag"]').click()}
  else if(c===cfg.hk.full){e.preventDefault();$('tools').querySelector('[data-tl="fs"]').click()}
  else if(c===cfg.hk.ruler){e.preventDefault();if(!e.repeat){if(hov)rl={l:hov.l,p:hov.p};else toast('Наведите курсор на график')}}
- else if(!e.shiftKey&&/^(Digit|Numpad)[1-8]$/.test(e.code)){tf=TFS[+e.code.slice(-1)-1];tfBtns();pick(sel);if(cfg.mgOn&&cfg.mgMode!=='mtf')mgBuild()}
- else if(c===cfg.hk.grid){e.preventDefault();mgToggle('coins')}
- else if(c===cfg.hk.mtfk){e.preventDefault();mgToggle('mtf')}
- else if(c===cfg.hk.dmk){e.preventDefault();dmToggle()}
+ else if(c===cfg.hk.grid){e.preventDefault();hkFree();mgToggle('coins')}
+ else if(c===cfg.hk.mtfk){e.preventDefault();hkFree();mgToggle('mtf')}
+ else if(c===cfg.hk.dmk){e.preventDefault();hkFree();dmToggle()}
  else if(c===cfg.hk.srch){e.preventDefault();const Q=$('q');Q.focus();Q.select()}
  else if((c===cfg.hk.tfn||c===cfg.hk.tfp)&&!cfg.sgView){const B=[...document.querySelectorAll('#tf [data-t]')].filter(b=>b.offsetParent),i=B.findIndex(b=>b.classList.contains('on')),n=B[i+(c===cfg.hk.tfn?1:-1)];if(n){e.preventDefault();n.click()}}   // ← → — таймфрейм, как в других скринерах
  else if(c===cfg.hk.sigk){e.preventDefault();if(cfg.sgView){const s=SG.sel;setView('chart');if(s)pick(s)}else{SG.sel=sel;SG.us=1;setView('sig')}}
  else if(c===cfg.hk.favk){e.preventDefault();const s=hkSym();if(s){const on=!fav.includes(s);fav=on?[...fav,s]:fav.filter(x=>x!==s);save();dirty=1;try{SG.h1=SG.h2='';if(cfg.sgView)sgRender()}catch(_){erq(_)}toast((on?'★ В избранном: ':'Убрана из избранного: ')+s.replace('USDT',''))}}
  else if(c===cfg.hk.ttk){e.preventDefault();const s=hkSym();if(s)tigerSend(s,true)}
+ else if(!e.shiftKey&&/^(Digit|Numpad)[1-8]$/.test(e.code)){tf=TFS[+e.code.slice(-1)-1];tfBtns();pick(sel);if(cfg.mgOn&&cfg.mgMode!=='mtf')mgBuild()}
  else if(cfg.typeSearch&&e.key.length===1&&/[\p{L}\p{N}]/u.test(e.key))$('q').focus()});
 addEventListener('pointerdown',()=>{try{ac&&ac.resume()}catch(e){erq(e)}});
 let orl=null,oHov=null;

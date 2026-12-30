@@ -30,12 +30,12 @@ function tOf(p){if(p.time)return p.time;const a=chart.timeScale().timeToCoordina
 const RUKB={'Й':'Q','Ц':'W','У':'E','К':'R','Е':'T','Н':'Y','Г':'U','Ш':'I','Щ':'O','З':'P','Ф':'A','Ы':'S','В':'D','А':'F','П':'G','Р':'H','О':'J','Л':'K','Д':'L','Я':'Z','Ч':'X','С':'C','М':'V','И':'B','Т':'N','Ь':'M'};
 const qNorm=s=>String(s||'').toUpperCase().replace(/[А-ЯЁ]/g,c=>RUKB[c]||'').replace(/[^A-Z0-9]/g,'');
 function chMode(){return cfg.chMode||(cfg.absSort===false?'plain':'split')}
-function rows(){const u=qNorm(q),HVL=cfg.hideHv&&!u?hvList():null;
- let a=Object.values(D).filter(d=>!d.dead&&(u?d.s.replace('USDT','').includes(u):(fav.includes(d.s)||(d.vol>=(isEq(d.s)?cfg.mvs:cfg.mvc)*1e6&&!cfg.bl.includes(d.s)&&(isEq(d.s)?cfg.showS:cfg.showC)&&!(HVL&&HVL.has(d.s))))));
+function rows(){const u=qNorm(q).replace(/USDTP$/,'USDT'),HVL=cfg.hideHv&&!u?hvList():null;
+ let a=Object.values(D).filter(d=>!d.dead&&(u?d.s.replace('USDT','').includes(u)||d.s.startsWith(u)/* вставили тикер целиком: ETHUSDT */:(fav.includes(d.s)||(d.vol>=(isEq(d.s)?cfg.mvs:cfg.mvc)*1e6&&!cfg.bl.includes(d.s)&&(isEq(d.s)?cfg.showS:cfg.showC)&&!(HVL&&HVL.has(d.s))))));
  const chm=chMode(),sv=d=>{const v=d[sk];if(v==null||!isFinite(v))return -1e9;return chm==='abs'&&/^ch/.test(sk)?Math.abs(v):v};
  /* «рост сверху, падение снизу» (просьба 21.12): сначала выросшие — от самого сильного роста, ниже упавшие — от самого сильного падения. Повторный клик — наоборот */
  if(chm==='split'&&/^ch/.test(sk)){const gv=d=>{const v=d[sk];return v==null||!isFinite(v)?null:v},up=sd<0;a.sort((x,y)=>{const p=gv(x),q2=gv(y);if(p==null||q2==null)return (p==null)-(q2==null);const gx=(p>=0)===up?0:1,gy=(q2>=0)===up?0:1;if(gx!==gy)return gx-gy;return (p>=0?q2-p:p-q2)})}
- else a.sort((x,y)=>sk==='s'?x.s.localeCompare(y.s)*-sd:(sv(x)-sv(y))*sd);
+ else a.sort((x,y)=>{if(sk==='s')return x.s.localeCompare(y.s)*-sd;const p=sv(x),q2=sv(y);return p===-1e9||q2===-1e9?(p===-1e9)-(q2===-1e9):(p-q2)*sd});   // нет данных — в конце при любом порядке
  a=[...a.filter(d=>fav.includes(d.s)),...a.filter(d=>!fav.includes(d.s))];if(u){const pr=d=>{const c=d.s.replace('USDT','');return c===u?0:c.startsWith(u)?1:kx(c).b.startsWith(u)?2:3};a.sort((x,y)=>pr(x)-pr(y))}return a}
 $('list').addEventListener('scroll',e=>{const L=e.currentTarget;L.style.setProperty('--sl',L.scrollLeft+'px');dirty=1},{passive:true});
 let swMin=300,swMT=0;

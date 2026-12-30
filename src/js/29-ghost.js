@@ -3,7 +3,7 @@ let GH=lsGet('ghost',{pos:[],hist:[]});for(const k of ['pos','hist'])GH[k]=GH[k]
 // запись в память браузера с защитой от переполнения (лимит ~5 МБ на сайт): если не влезло — урезаем старое и пробуем снова, а не теряем всё молча
 // shrink(i) урезает и возвращает false, когда резать больше нечего: после каждой урезки пробуем записать ещё раз, в том числе после последней
 function lsPut(key,obj,shrink){for(let i=0;i<20;i++){try{localStorage.setItem(key,JSON.stringify(obj));return true}catch(e){if(!shrink||!shrink(i))break}}
- if(!lsPut.w){lsPut.w=1;try{toast('⚠ Память браузера переполнена — часть старой истории призраков не сохранилась. Освободить: ⚙ → Перенос настроек.')}catch(e){erq(e)}}return false}
+ if(!lsPut.w){lsPut.w=1;try{toast('⚠ Память браузера переполнена — часть старой истории призраков не сохранилась. Освободить: «Архив» → «Очистить» или уберите фон графика в «Оформлении».')}catch(e){erq(e)}}return false}
 const ghSave=()=>{GH.hist=GH.hist.slice(0,3000);if(GH.ah)for(let i=200;i<GH.ah.length;i++)delete GH.ah[i].ev;for(let i=300;i<GH.hist.length;i++)delete GH.hist[i].ev;
  lsPut('ghost',GH,i=>{const n=[2000,1200,700,400,200,100,50][i];if(!n)return false;GH.hist=GH.hist.slice(0,n);if(GH.ah)GH.ah=GH.ah.slice(0,Math.min(GH.ah.length,n));for(let j=n>150?100:20;j<GH.hist.length;j++)delete GH.hist[j].ev;if(n<150&&GH.ah)for(let j=20;j<GH.ah.length;j++)delete GH.ah[j].ev;return true})};
 const GHK={imp:'Импульсы',rb:'Роботы',pm:'Пампы',dos:'Досье'};

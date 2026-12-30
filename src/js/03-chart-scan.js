@@ -89,7 +89,15 @@ async function alGap(from){const now=Date.now(),[tfq,iv]=gapTf(now-from),t0=Math
   cfg.al=cfg.al.filter(a=>{if(a.s!==s)return true;const k=K.find(k=>+k[3]<=a.p&&+k[2]>=a.p);if(!k)return true;const t=new Date(+k[0]);alHit(a,D[s],` в ${t.toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})}${now-t>72e6?' '+t.toLocaleDateString('ru',{day:'numeric',month:'long'}):''}, пока скринер не работал`);hit=1;return false});if(hit){save();lines()}}}
 // скринер открыт в двух окнах — алерт сработает в обоих, а в Telegram уйдёт один раз
 function alFirst(k){try{const n=Date.now(),m=JSON.parse(localStorage.getItem('alx')||'{}');if(n-m[k]<6e4)return false;for(const x in m)if(n-m[x]>6e4)delete m[x];m[k]=n;localStorage.setItem('alx',JSON.stringify(m))}catch(e){erq(e)}return true}
-addEventListener('storage',e=>{if(e.key!=='cfg'||!e.newValue)return;try{const L=JSON.parse(e.newValue).al;if(Array.isArray(L)&&JSON.stringify(L)!==JSON.stringify(cfg.al)){cfg.al=L;lines()}}catch(er){erq(er)}});   // поставили или сняли алерт в одном окне — видно и в другом
+// скринер открыт в двух окнах: что поменяли в одном (алерт, звезда, линия, любая настройка), подхватывает и другое.
+// Раньше второе окно держало старую копию и при первом же сохранении — даже просто при закрытии — стирало сделанное в первом. Вкладка и размеры панелей у каждого окна свои
+let wsyT=0,wsyN=0;
+addEventListener('storage',e=>{if(!e.newValue||!['cfg','fav','arc'].includes(e.key))return;try{const R=JSON.parse(e.newValue);
+ if(e.key==='arc'){if(Array.isArray(R))ARC=syHist(ARC,R,x=>x.t+'|'+x.k+'|'+x.s,x=>x.k+'|'+x.s+'|'+x.dir,cfg.arcC||0,3000,'t');return}
+ if(e.key==='fav'){if(Array.isArray(R)){fav=R.filter(x=>typeof x==='string');dirty=1}return}
+ let L=R.al;if(Array.isArray(L)&&JSON.stringify(L)!==JSON.stringify(cfg.al)){cfg.al=L;lines()}
+ const O=JSON.parse(e.oldValue||'{}'),N=cfgFit(JSON.parse(e.newValue)),J=JSON.stringify;for(const k of new Set([...Object.keys(O),...Object.keys(N)])){if(k==='al'||SYDEV.test(k)&&k!=='dw'&&k!=='syncOff'||J(O[k])===J(N[k])||J(cfg[k])===J(N[k]))continue;if(k in N)cfg[k]=N[k];else if(k in R||k in CFGT||!R.cv)continue;else delete cfg[k];/* cv есть в любых целых настройках: пустые или обрезанные ничего здесь не стирают */if(k==='arcC')ARC=ARC.filter(x=>x.t>=cfg.arcC);if(k==='ghC')for(const g of [GH,...Object.values(GTS)])for(const q of ['hist','pos','ah','ap'])if(g[q])g[q]=g[q].filter(x=>x.t>=cfg.ghC);if(!SYQUIET.test(k))wsyN|=/^(oi|ex$|ost$|ofs$|moi|col$|tz$)/.test(k)?3:1}
+ if(wsyN&&!wsyT)wsyT=setTimeout(()=>{const o=wsyN&2;wsyT=wsyN=0;try{syShow(o)}catch(er){erq(er)}},300)}catch(er){erq(er)}});
 // ===== ОТМЕНА: перед каждой правкой рисунков и ценовых алертов монеты запоминаем, как было. Корзина стирала всё разом — без вопроса и без возврата
 const DRU=[],ALF=new Set();   // ALF — уже сработавшие алерты: отмена их не воскрешает
 function drSnap(s){DRU.push({s,d:JSON.stringify([cfg.lv[s]||[],cfg.rays[s]||[],(cfg.tls||{})[s]||[],cfg.al.filter(a=>a.s===s)])});if(DRU.length>40)DRU.shift()}

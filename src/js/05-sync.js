@@ -60,9 +60,11 @@ function syPut(M){for(const k of M.ch)if(M.cfg[k]===undefined)delete cfg[k];else
  save();ghSave();gtSave();dosSave();pfSave();lsPut('arc',ARC,i=>{const n=[1500,700,300,100][i];if(!n)return false;ARC.length=Math.min(ARC.length,n);return true});lsPut('ruR',RST.L);lsPut('gtEvo',GTE)}
 const SYQUIET=/^(rsF|rdF|sgF|pmF|pmTab|dosF|ocTab0?|gmTab0|dgTab|abTab|abMode|abQ|abMore|ghTab|ghJv|ghPer|gtPer|ghjS|ghjD|ruStO|mgMode|lsMode|easy|seenV|cv|clean0|ui2|tourDone|ghArbCl1|sgMig|wmMig|whChM|astOn|user|botName|botId)$/;   // мелочи вроде открытой подвкладки сливаем молча
 const syWhat=(M,fv)=>{const n={al:'алерты',rays:'линии',tls:'линии',lv:'уровни',bl:'чёрный список',fsets:'фильтры',ca:'свои условия',coinMute:'монеты без алертов'},s=new Set(M.ch.filter(k=>!SYMAX.includes(k)&&!SYQUIET.test(k)).map(k=>n[k]||'настройки'));if(fv)s.add('избранное');return [...s]};
+// настройки поменялись не здесь (другое устройство или другое окно) — показать их, не перезагружая страницу
+function syShow(oi=1){try{volUI();if(oi)oiBuild(1);lines()}catch(e){erq(e)}dirty=1;ord='';hh='';try{hdr();applyTheme();theme();syncBtns();vSync();easyApply()}catch(e){erq(e)}if(!$('cfg').hidden)cfgUI(1)}
 // сервер новее: другое устройство сохранило своё. Сливаем прямо на ходу, без перезагрузки
 async function syJoin(){const r=await syPost('/sync/get');if(!r.ok||!r.data)throw new Error(r.error||'нет снимка');const R=syRead(JSON.parse(await syUnzip(r.data)));if(gapBusy)return false;const f0=syS(fav),M=syMrg(syHere(),R,syBGet(),{pos:0});syPut(M);syMark(+r.t,R);const w=syWhat(M,syS(fav)!==f0);
- if(w.length){try{volUI();oiBuild(1);lines()}catch(e){erq(e)}dirty=1;ord='';hh='';try{hdr();applyTheme();theme();syncBtns();vSync();easyApply()}catch(e){erq(e)}if(!$('cfg').hidden)cfgUI(1);toast('☁ С другого устройства: '+w.join(', '))}return true}
+ if(w.length){syShow();toast('☁ С другого устройства: '+w.join(', '))}return true}
 async function syPush(force){if(!force&&!syT&&cfg.auth&&!cfg.syncOff)return syPull();   // в этом браузере ещё ничего не загружали — сначала смотрим, нет ли настроек на сервере, чтобы не затереть их чистыми
  if(!WORKER_URL||!cfg.auth||cfg.syncOff||syBusy||typeof CompressionStream==='undefined')return;syBusy=1;syT=Math.max(syT,+(localStorage.getItem('syncT')||0));
  try{for(let n=0;n<3;n++){let s=sySnap(),z=await syZip(s);if(z.length>1.8e6){z=await syZip(sySnap(1500));if(z.length>1.8e6)z=await syZip(sySnap(500))}

@@ -16,10 +16,10 @@ function hlRows(){const n=Date.now(),R=[],ago=t=>{const s=Math.round((n-t)/1000)
  row('Киты Hyperliquid',!ocOn()?'off':age(HLT.wh,9e4,6e5),!ocOn()?'ончейн выключен':HLT.wh?'проверка '+ago(HLT.wh):'ещё не опрашивались');
  row('Заводы и выводы с бирж',!ocOn()?'off':ocErr.cex?'warn':age(HLT.cx,18e4,9e5),!ocOn()?'ончейн выключен':ocErr.cex?ocErr.cex:HLT.cx?'проверка '+ago(HLT.cx):'ещё не опрашивались');
  {const ok=TGL.find(x=>x.ok),bad=TGL.find(x=>!x.ok&&/ошиб|error|HTTP|сеть|Failed|fetch|Telegram|timeout|не удалось/i.test(x.why||''));const on=cfg.tgOn||cfg.auth;row('Telegram',!on?'off':bad&&(!ok||bad.t>ok.t)?'bad':ok?'ok':'warn',!on?'отправка выключена':bad&&(!ok||bad.t>ok.t)?'не дошло: '+(bad.why||'ошибка'):ok?'последнее сообщение '+ago(ok.t):'ещё ничего не отправлял')}
- row('Сервер 24/7',!WORKER_URL||cfg.lstOn===false?'off':age(HLT.srv,18e4,6e5),!WORKER_URL?'не настроен':cfg.lstOn===false?'проверяется через листинги — они выключены':HLT.srv?'ответил '+ago(HLT.srv):'не отвечает');
+ row('Сервер 24/7',!WORKER_URL||cfg.lstOn===false||!mkLead?'off':age(HLT.srv,18e4,6e5),!WORKER_URL?'не настроен':!mkLead?'проверяет другое окно скринера':cfg.lstOn===false?'проверяется через листинги — они выключены':HLT.srv?'ответил '+ago(HLT.srv):'не отвечает');
  {const L=erqTx(),un=[...(erq.m||new Map()).values()].some(o=>o.un&&n-o.t<6e5);row('Ошибки в коде',un?'warn':L.length?'off':'ok',L.length?`видов: ${L.length} — список ниже, его можно скопировать и прислать разработчику`:'нет')}
  row('Часы компьютера',ckOff||CK.ok?'ok':'wait',ckOff?ckTx(ckOff)+' — скринер считает время по бирже':CK.ok?'идут верно':'сверю по ценам Binance');
- row('Эта вкладка',mkLead?'ok':'warn',mkLead?'шлёт алерты и звук':'открыта ещё одна вкладка скринера — алерты шлёт она');
+ row('Эта вкладка',mkLead?'ok':'warn',mkLead?'шлёт алерты и звук':'скринер открыт ещё в одном окне — фоновый поиск (ерши, магнит, фандинг, листинги, свои условия) идёт там');
  return R}
 function hlWorst(R){const o={bad:3,warn:2,ok:1,off:0,wait:0};let w='ok';for(const r of R)if(o[r[1]]>o[w])w=r[1];return w}
 {const B=document.createElement('button');B.id='hlb';B.type='button';B.innerHTML='<i></i>';const P=document.createElement('div');P.id='hlp';P.hidden=true;
