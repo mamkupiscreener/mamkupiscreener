@@ -21,9 +21,10 @@ function secAdd(s,p,q,T,a,sell){if(!(p>0))return;a=+a||0;const dl=sell?-p*q:p*q;
  if(L&&a>0&&L[7]>0&&a>L[7]+1&&s===sel&&/s$/.test(tf))secMiss(s);
  if(L&&L[0]===t){if(p>L[2])L[2]=p;if(p<L[3])L[3]=p;L[4]=p;L[5]+=q;if(a)L[7]=a;L[8]=(L[8]||0)+dl}else if(!L||t>L[0])b.push([t,p,p,p,p,q,a,a,dl]);else{const i=b.findIndex(x=>x[0]===t);if(i>=0){const x=b[i];x[2]=Math.max(x[2],p);x[3]=Math.min(x[3],p);x[5]+=q;x[8]=(x[8]||0)+dl}}
  if(b.length>15000)b.splice(0,b.length-14400);SECD.add(s);if(s===sel&&/s$/.test(tf)){secPend=s;if(!secRaf)secRaf=requestAnimationFrame(secFlush)}}
-let secRaf=0;function secFlush(){secRaf=0;const s=secPend;if(s!==sel||!/s$/.test(tf)||!firstT)return;const b=SEC.get(s);if(!b||!b.length)return;const st=TSEC[tf],o=off(),L=b[b.length-1],t0=Math.floor(L[0]/st)*st;let O,H=-Infinity,Lo=Infinity,C,V=0,Q=0;
- for(let i=b.length-1;i>=0&&b[i][0]>=t0;i--){const x=b[i];O=x[1];if(x[2]>H)H=x[2];if(x[3]<Lo)Lo=x[3];V+=x[5];Q+=x[8]||0}C=L[4];const t=t0-o;if(t<lastT)return;if(t>lastT){prevT=lastT;lastT=t}bars[t]=[O,H,Lo,C];
- try{cs.update({time:t,open:O,high:H,low:Lo,close:C});vs.update({time:t,value:V,color:vc(C,O)});vwLive({t:t0*1000,h:H,l:Lo,c:C,v:V},t);cvdLive({Q:Q/2,q:0},t)}catch(e){erq(e)}}
+let secRaf=0;function secFlush(){secRaf=0;const s=secPend;if(s!==sel||!/s$/.test(tf)||!firstT||DK!==s+tf)return;const b=SEC.get(s);if(!b||!b.length)return;const o=off(),t0=lastT+o;let i=b.length-1;while(i>0&&b[i-1][0]>=t0)i--;
+ // рисуем всё, что накопилось после последней свечи: тихие секунды и секунды, пока вкладка была в фоне, раньше выпадали с живого графика
+ try{for(const x of secRows(s,tf,b.slice(i))){const t=x[0]/1000-o;if(t<lastT)continue;if(t>lastT){prevT=lastT;lastT=t;nBars++}bars[t]=[x[1],x[2],x[3],x[4]];
+  cs.update({time:t,open:x[1],high:x[2],low:x[3],close:x[4]});vs.update({time:t,value:x[5],color:vc(x[4],x[1])});vwLive({t:x[0],h:x[2],l:x[3],c:x[4],v:x[5]},t);cvdLive({Q:(x[6]||0)/2,q:0},t)}}catch(e){erq(e)}}
 // свечи, по которым считать слои графика: у секундных они не в общем кэше, а в записи сделок
 const kNow=s=>/s$/.test(tf)?secRows(s,tf):(KC.get(s+tf)||{}).k;
 function secAgg(b,st,H){const out=[];let cur=null,pr=null;for(const x of b){const t=Math.floor(x[0]/st)*st;if(H&&pr&&secHole(pr,x))H.add(t*1000);pr=x;if(!cur||cur[0]!==t*1000){cur=[t*1000,x[1],x[2],x[3],x[4],x[5],x[8]||0];out.push(cur)}else{if(x[2]>cur[2])cur[2]=x[2];if(x[3]<cur[3])cur[3]=x[3];cur[4]=x[4];cur[5]+=x[5];cur[6]+=x[8]||0}}return out}
@@ -35,7 +36,7 @@ async function secK(s,t,miss){let b=await secLoad(s);const now=Date.now()/1000,n
    b=secJoin([...tmp.values()].sort((x,y)=>x[0]-y[0]),SEC.get(s)||[]);SEC.set(s,b);SECD.add(s)}catch(e){erq(e)}}
  return secRows(s,t)}
 // строки секундного графика из записи: тихие секунды заполняем ценой закрытия, чтобы график шёл ровно. Пропуск, когда скринер сделок не видел, ровной линией не рисуем: цена в это время ходила
-function secRows(s,t){const b=SEC.get(s)||[],now=Date.now()/1000,st=TSEC[t]||1,H=new Set(),ag=secAgg(b,st,H);if(!ag.length){const p=D[s]&&D[s].p;return p?[[Math.floor(now/st)*st*1000,p,p,p,p,0]]:[]}const out=[];for(let i=0;i<ag.length;i++){out.push(ag[i]);const nx=ag[i+1];if(nx&&!H.has(nx[0])){let tt=ag[i][0]+st*1000;let g=0;while(tt<nx[0]&&g<600){const c=ag[i][4];out.push([tt,c,c,c,c,0]);tt+=st*1000;g++}}}return out}
+function secRows(s,t,part){const b=part||SEC.get(s)||[],now=Date.now()/1000,st=TSEC[t]||1,H=new Set(),ag=secAgg(b,st,H);if(!ag.length){const p=D[s]&&D[s].p;return p?[[Math.floor(now/st)*st*1000,p,p,p,p,0]]:[]}const out=[];for(let i=0;i<ag.length;i++){out.push(ag[i]);const nx=ag[i+1];if(nx&&!H.has(nx[0])){let tt=ag[i][0]+st*1000;let g=0;while(tt<nx[0]&&g<600){const c=ag[i][4];out.push([tt,c,c,c,c,0]);tt+=st*1000;g++}}}return out}
 // сбор истории по избранным монетам, пока скринер открыт
 let secW=null,secWK='',secRL=[],secRT=0;const SECQ=[];
 // монеты из списка ершей (первые 12): сделки пишутся заранее, поэтому 5-секундный график открывается сразу с историей
@@ -50,14 +51,14 @@ const WQ=[];let wBusy=0;
 function warm(list,front,maxAge){list.forEach(([s,t])=>{if(!s||/s$/.test(t))return;const c=KC.get(s+t);if(c&&Date.now()-c.at<(maxAge||60000))return;if(WQ.some(x=>x[0]===s&&x[1]===t))return;front?WQ.unshift([s,t]):WQ.push([s,t])});if(WQ.length>80)WQ.length=80;wRun()}
 async function wRun(){if(wBusy)return;wBusy=1;while(WQ.length){if(document.hidden||(window.bnBan&&bnBan())||(window.bnBusy&&bnBusy())||!mkLead)break;const [s,t]=WQ.shift();try{await getK(s,t)}catch(e){erq(e)}await new Promise(r=>setTimeout(r,90))}wBusy=0}
 const kEnd={};let kMoreBusy=0;
-async function kMore(){const s=sel,t=tf,key=s+t,c=KC.get(key);if(/s$/.test(t))return;if(kMoreBusy||!c||!c.k.length||kEnd[key]||c.k.length>=30000)return;kMoreBusy=1;
+async function kMore(){const s=sel,t=tf,key=s+t;let c=KC.get(key);if(/s$/.test(t))return;if(kMoreBusy||!c||!c.k.length||kEnd[key]||c.k.length>=30000)return;kMoreBusy=1;
  try{const first=c.k[0][0],r=await fetch(`${F}/fapi/v1/klines?symbol=${s}&interval=${t}&endTime=${first-1}&limit=1000`);if(!r.ok)throw 0;const raw=await r.json();
-  if(s!==sel||t!==tf){kMoreBusy=0;return}if(!raw.length){kEnd[key]=1;kMoreBusy=0;return}const add=raw.map(x=>[+x[0],+x[1],+x[2],+x[3],+x[4],+x[5],x[10]!=null?2*(+x[10])-(+x[7]):NaN]).filter(x=>x[0]<first);if(!add.length){kEnd[key]=1;kMoreBusy=0;return}
+  if(s!==sel||t!==tf){kMoreBusy=0;return}c=KC.get(key)||c;/* пока качали историю, свечи могли обновиться: дописываем к новым, а не к выброшенным */if(!raw.length){kEnd[key]=1;kMoreBusy=0;return}const add=raw.map(x=>[+x[0],+x[1],+x[2],+x[3],+x[4],+x[5],x[10]!=null?2*(+x[10])-(+x[7]):NaN]).filter(x=>x[0]<c.k[0][0]);if(!add.length){kEnd[key]=1;kMoreBusy=0;return}
   const ts=chart.timeScale(),lr=ts.getVisibleLogicalRange();c.k=add.concat(c.k);drawK(s,c.k,false);if(lr)ts.setVisibleLogicalRange({from:lr.from+add.length,to:lr.to+add.length});if(raw.length<1000)kEnd[key]=1}catch(e){erq(e)}
  setTimeout(()=>{kMoreBusy=0},300)}
 function liveK(s,k){const d=D[s];if(!d||!d.p||!k.length)return k;const L=k[k.length-1];if(Date.now()-L[0]>TSEC[tf]*1000)return k;const p=d.p;return k.slice(0,-1).concat([[L[0],L[1],Math.max(L[2],p),Math.min(L[3],p),p,L[5]].concat(L.slice(6))])}
-let zoomW=0;
-function drawK(s,k,reset){if(reset&&firstT){try{const r=chart.timeScale().getVisibleLogicalRange();if(r)zoomW=Math.max(20,Math.min(1500,r.to-r.from))}catch(e){erq(e)}}if(!k||!k.length)return;const p=dp(D[s]?D[s].p:+k[k.length-1][4]),o=off();bars={};
+let zoomW=0,DK='';   // DK — для какой монеты и таймфрейма нарисован график: живые свечи других на него не попадают
+function drawK(s,k,reset){if(reset&&firstT){try{const r=chart.timeScale().getVisibleLogicalRange();if(r)zoomW=Math.max(20,Math.min(1500,r.to-r.from))}catch(e){erq(e)}}if(!k||!k.length)return;const p=dp(D[s]?D[s].p:+k[k.length-1][4]),o=off();bars={};if(DK!==s+tf){laClr();DK=s+tf}
  const cd=new Array(k.length),vd=new Array(k.length);for(let i=0;i<k.length;i++){const x=k[i],t=x[0]/1000-o;bars[t]=[+x[1],+x[2],+x[3],+x[4]];cd[i]={time:t,open:+x[1],high:+x[2],low:+x[3],close:+x[4]};vd[i]={time:t,value:+x[5],color:vc(x[4],x[1])}}
  const f0=firstT;let sh=0;if(!reset&&f0)while(sh<cd.length&&cd[sh].time<f0)sh++;
  nBars=cd.length;firstT=cd[0].time;lastT=cd[cd.length-1].time;prevT=(cd[cd.length-2]||cd[0]).time;
