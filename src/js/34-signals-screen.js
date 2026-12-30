@@ -8,7 +8,7 @@ function sgSpark(s,w,h){const d=D[s],H=d&&d.h;if(!H||H.length<3)return '';const 
  let mn=Math.min(...P),mx=Math.max(...P);if(!(mx>mn)){mx=mn*1.0001+1e-12;mn=mn*.9999}const n=P.length,pts=P.map((v,i)=>(i/(n-1)*w).toFixed(1)+','+(h-2-(v-mn)/(mx-mn)*(h-4)).toFixed(1)).join(' ');
  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${P[n-1]>=P[0]?'var(--g)':'var(--r)'}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`}
 function sgBig(t){const m=t.match(/\$\s?\d[\d.,]*\s?[KMBkmb]?/)||t.match(/×\s?\d+(?:[.,]\d+)?/)||t.match(/[+\-−]\s?\d+(?:[.,]\d+)?%/);return m?m[0].replace(/\s/g,''):''}
-const SGK={imp:'run',pd:'run',ps:'run',lst:'run',ca:'run',rb:'rb',den:'rb',ice:'rb',mg:'rb',ru:'rb',flow:'wh',wh:'wh',lc:'wh',dex:'wh',cex:'wh',sm:'wh',fr:'wh'};
+const SGK={imp:'run',pd:'run',ps:'run',lst:'run',ca:'run',rb:'rb',den:'rb',ice:'rb',mg:'rb',ru:'rb',flow:'wh',wh:'wh',lc:'wh',dex:'wh',cex:'wh',sm:'wh',fr:'wh',bz:'wh'};
 // ===== ТОП СЕЙЧАС: одна оценка 0–100 по монете из всех сигналов сразу — чтобы не читать три колонки
 function sgScore(){const now=Date.now(),S={},g=s=>S[s]||(S[s]={s,v:0,dir:0,why:[]}),add=(s,v,why,dir)=>{if(!D[s]||!D[s].p||cfg.bl.includes(s))return;const o=g(s);o.v+=v;if(dir)o.dir+=dir*v;if(why&&!o.why.includes(why))o.why.push(why)};
  try{for(const s in PM){const o=PM[s];if(!o||!o.st||o.st==='watch'||now-(o.t||0)>15*6e4)continue;add(s,Math.min(35,(o.sc||0)*.4),PMST[o.st]?PMST[o.st][0].replace(/^\S+\s/,'').toLowerCase()+' '+(o.sc||0):'',o.st==='dist'?-1:1);if(o.rv)add(s,Math.min(10,o.rv*2),'объём ×'+o.rv.toFixed(1))}}catch(e){erq(e)}

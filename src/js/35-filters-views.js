@@ -18,7 +18,7 @@ function escTop(){const V=e=>!!e&&!e.hidden&&e.getClientRects().length>0;if(V($(
  for(const [id,f] of [['gamev',()=>gameClose()],['bnn',e=>{e.hidden=true}],['hlp',e=>{e.hidden=true}],['news',e=>e.querySelector('[data-nwx]').click()],['prof',()=>pfClose()],['cfg',null],['feedp',()=>feedToggle(false)],['dwed',e=>{e.hidden=true}],['layp',e=>{e.hidden=true;$('blay').classList.remove('on')}],['vmenu',e=>{e.hidden=true}]]){const e=$(id);if(V(e)){if(!f)return false;f(e);return true}}return false}
 const kc=e=>(e.shiftKey?'Shift+':'')+e.code;let bindSh=false,shT=null;
 // сетка и карта плотностей открываются на месте графика: если сверху Лента, Ончейн или другой раздел, сначала закрываем его, иначе клавиша включала их невидимо
-const hkFree=()=>{if(['ruView','sgView','rdView','ocView','dosView','ghView','pmView','abView'].some(k=>cfg[k]))setView('chart')};
+const hkHid=()=>['ruView','sgView','rdView','ocView','dosView','ghView','pmView','abView','arView'].some(k=>cfg[k]),hkFree=()=>{if(hkHid())setView('chart')};
 function placeRay(){if(!hov)return toast('Наведите курсор на график');const t=hov.time||tOf(hov.pt);if(t==null)return;const pr=snapM(hov.time,hov.y,hov.raw,magFor('ray'));drSnap(sel);(cfg.rays[sel]=cfg.rays[sel]||[]).push({t:t+off(),p:pr});save();lines()}
 document.addEventListener('keydown',e=>{
  if(bind){e.preventDefault();if(/^Shift/.test(e.code)){bindSh=true;return}else{bindSh=false;const cb=kc(e);Object.keys(cfg.hk).forEach(k=>{if(k!==bind&&cfg.hk[k]===cb){cfg.hk[k]='';toast('«'+(HKN[k]||k)+'» теперь без клавиши')}});cfg.hk[bind]=cb;toast('Назначено: '+kn(cb));bind=null;save();syncBtns()}cfgUI();return}
@@ -36,7 +36,7 @@ document.addEventListener('keydown',e=>{
  else if(c===cfg.hk.level){e.preventDefault();setTool('level')}
  else if(c===cfg.hk.ray){e.preventDefault();setTool('ray')}
  else if(cfg.hk.tl&&c===cfg.hk.tl){e.preventDefault();setTool('tl')}
- else if(c===cfg.hk.clr){e.preventDefault();$('tools').querySelector('[data-tl="clr"]').click()}
+ else if(c===cfg.hk.clr){e.preventDefault();/* графика не видно — не стираем с него линии вслепую */if(!hkHid())$('tools').querySelector('[data-tl="clr"]').click()}
  else if(c===cfg.hk.mag){e.preventDefault();$('tools').querySelector('[data-tl="mag"]').click()}
  else if(c===cfg.hk.full){e.preventDefault();$('tools').querySelector('[data-tl="fs"]').click()}
  else if(c===cfg.hk.ruler){e.preventDefault();if(!e.repeat){if(hov)rl={l:hov.l,p:hov.p};else toast('Наведите курсор на график')}}
