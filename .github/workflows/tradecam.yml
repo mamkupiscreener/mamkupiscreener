@@ -1,0 +1,19 @@
+# TradeCam на настоящей Windows: распознавание, слежение за сделкой, запись. Питон берём из установщика, как у пользователя
+name: tradecam-windows
+on:
+  push:
+    branches: ['claude/tradecam-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { part: [read, live, app] } }
+    name: ${{ matrix.part }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: 7z x -y -ort tradecam/TradeCam-Setup.exe runtime > /dev/null
+      - run: rt/runtime/python.exe -X utf8 -u tradecam/tests/windows.py ${{ matrix.part }}
