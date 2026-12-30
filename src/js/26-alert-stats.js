@@ -128,12 +128,12 @@ function keepSave(){try{const n=Date.now(),bt={};
  const rb=[];for(const [k,x] of RB)if(n-x.last<15*6e4)rb.push([k,x]);rb.sort((a,b)=>b[1].last-a[1].last);
  const rbo=rb.slice(0,250).map(([k,x])=>{const o={};for(const f in x){const v=x[f];if(v==null||typeof v!=='object')o[f]=v}o.tr=(x.tr||[]).slice(-20);return [k,o]});
  const pm=Object.values(PM).filter(o=>n-o.seen<30*6e4).map(o=>Object.assign({},o,{spark:(o.spark||[]).slice(-36)}));
- localStorage.setItem('keep',JSON.stringify({t:n,bt,rb:rbo,pm,al:PMAL,ra:rbAlT}))}catch(e){try{localStorage.removeItem('keep')}catch(_){erq(_)}}}
+ localStorage.setItem('keep',JSON.stringify({t:n,bt,rb:rbo,pm,al:PMAL,ra:rbAlT,mg:MGAL,mh:MGH,hot:Object.values(D).filter(d=>d.hot>n).map(d=>[d.s,d.hot,d.hdir,d.hlv])}))}catch(e){try{localStorage.removeItem('keep')}catch(_){erq(_)}}}
 (function keepLoad(){try{const K=lsGet('keep',{bt:{},rb:[],pm:[],al:{},ra:{}});const n=Date.now();
  for(const s in K.bt||{}){const a=K.bt[s].filter(x=>n-x[0]<24*3600e3).map(x=>({t:x[0],side:x[1]?'BUY':'SELL',p:x[2],usd:x[3]}));if(a.length)BT[s]=a.concat(BT[s]||[]).slice(-400)}
  (K.rb||[]).forEach(([k,x])=>{if(n-x.last<15*6e4&&!RB.has(k))RB.set(k,x)});
  (K.pm||[]).forEach(o=>{if(n-o.seen<30*6e4&&!PM[o.s])PM[o.s]=o});
- Object.assign(PMAL,K.al||{});Object.assign(rbAlT,K.ra||{});
+ Object.assign(PMAL,K.al||{});Object.assign(rbAlT,K.ra||{});Object.assign(MGAL,K.mg||{});for(const s in K.mh||{})if(Array.isArray(K.mh[s]))MGH[s]=K.mh[s];(K.hot||[]).forEach(([s,hot,hdir,hlv])=>{if(hot>n)HOT0[s]={hot,hdir,hlv}});
  if(typeof rbVer!=='undefined')rbVer++;btDirty=1;setTimeout(()=>{try{marks();btRender();if(cfg.pmView)pmRender();if(cfg.rbView)rbRender()}catch(e){erq(e)}},2500)}catch(e){erq(e)}})();
 setInterval(()=>{if(window.requestIdleCallback)requestIdleCallback(keepSave,{timeout:8000});else keepSave()},30000);addEventListener('pagehide',keepSave);addEventListener('beforeunload',keepSave);
 // ===== виджет «Лонги» на графике монеты, которая пампится

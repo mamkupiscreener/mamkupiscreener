@@ -121,6 +121,7 @@ function ghGapEnd(){GH.pos=GH.pos.filter(p=>!p.done);GH.hist.sort((a,b)=>b.t1-a.
 function ghGapH(from){const Q=ghGapQ(from,1),n=()=>GH.hist.length+GH.pos.reduce((a,p)=>a+p.ev.length,0)+GTD.reduce((a,g)=>a+GTS[g.id].hist.length,0),a=n();for(const [s,F] of Q){const K=(D[s]&&D[s].h||[]).filter(x=>x[0]>from).map(([t,p])=>[t,p,p,p,p]);if(K.length)for(const f of F)f(K)}if(n()!==a)ghGapEnd()}
 async function ghGapRun(from){const now=Date.now(),[tfq,iv]=gapTf(now-from),Q=ghGapQ(from,iv),L=[...Q.keys()].filter(s=>D[s]),KK={};for(let i=0;i<L.length;i+=4)await Promise.all(L.slice(i,i+4).map(async s=>{const K=await j(`${F}/fapi/v1/klines?symbol=${s}&interval=${tfq}&startTime=${Math.floor(from/iv)*iv}&limit=${Math.min(1500,Math.ceil((now-from)/iv)+2)}`);if(!Array.isArray(K))throw new Error('нет свечей '+s);KK[s]=K}));
  for(const s of L)for(const f of Q.get(s))f(KK[s]);ghGapEnd();return true}
+addEventListener('pagehide',()=>{if(mkLead&&GH.pos.length)ghSave()});   // лучшая цена сделки меняется чаще, чем её события
 function ghTick(){if(ghGap())return;const now=Date.now();let ch=0;for(const p of GH.pos){const d=D[p.s];if(d&&d.p)ch|=ghStep(p,d,now)}
  if(ch){GH.pos=GH.pos.filter(p=>!p.done);ghSave();if(cfg.ghView)ghRender();try{if(ghSel)marks()}catch(e){erq(e)}}else if(cfg.ghView&&GH.pos.length)ghRender()}
 function ghStat(list){const n=list.length;if(!n)return {n:0,sum:0,win:0};const sum=list.reduce((a,x)=>a+x.r,0);return {n,sum,win:list.filter(x=>x.r>0).length/n*100,avg:sum/n}}

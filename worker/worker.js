@@ -165,8 +165,9 @@ const cNames = (s) => { const b = cBase(s); return [b, '1000' + b, '1000000' + b
 const cLike = '(text LIKE ? OR text LIKE ? OR text LIKE ? OR text LIKE ?)', cArgs = (s) => cNames(s).map((x) => '%<code>' + x + '</code>%');
 function isMuted(p, s, k) { const n = Date.now(), m = p.mu || {}; return !!((s && m.s && Object.keys(m.s).some((x) => m.s[x] > n && cBase(x) === cBase(s))) || (k && m.k && m.k[k] > n)); }
 function alSym(text, kb) {
-  try { for (const r of (kb && kb.inline_keyboard) || []) for (const b of r || []) { const m = b && b.url && /#([A-Z0-9]+USDT)\b/.exec(b.url); if (m) return m[1]; } } catch {}
-  const m = /<code>([A-Z0-9]{2,15})<\/code>/.exec(String(text || '')); return m ? (m[1].endsWith('USDT') ? m[1] : m[1] + 'USDT') : '';
+  try { for (const r of (kb && kb.inline_keyboard) || []) for (const b of r || []) { const m = b && b.url && /#([\p{L}\p{N}]+USDT)\b/u.exec(b.url); if (m) return m[1]; } } catch {}
+  // имя бывает из одной буквы (W, S, H) и не латиницей
+  const m = /<code>([\p{Lu}\p{Lo}\p{N}]{1,20})<\/code>/u.exec(String(text || '')); return m ? (m[1].endsWith('USDT') ? m[1] : m[1] + 'USDT') : '';
 }
 function muteKb(kb, s, k) {
   const row = [], c = s ? s.replace('USDT', '') : '';
@@ -1363,7 +1364,7 @@ async function route(req, env) {
     // монеты, по которым пользователь выключил алерты навсегда (из скринера): и сервер 24/7 по ним молчит. В p.mu.s хранится «до» = +10 лет
     if (url.pathname === '/cmute') {
       if (!(await spend(env, a.id))) return json(req, { ok: false, error: 'слишком много изменений за сутки' }, 429);
-      const p = await getPrefs(env, a.id), n = Date.now(), FOR = n + 10 * 365 * 864e5, L = (Array.isArray(data.cm) ? data.cm : []).map((x) => String(x).toUpperCase()).filter((x) => /^[A-Z0-9]{2,20}USDT$/.test(x)).slice(0, 200);
+      const p = await getPrefs(env, a.id), n = Date.now(), FOR = n + 10 * 365 * 864e5, L = (Array.isArray(data.cm) ? data.cm : []).map((x) => String(x).toUpperCase()).filter((x) => /^[\p{L}\p{N}]{1,20}USDT$/u.test(x)).slice(0, 200);
       p.mu = p.mu || {}; p.mu.s = p.mu.s || {}; p.mu.k = p.mu.k || {};
       for (const x in p.mu.s) if (p.mu.s[x] > n + 5 * 365 * 864e5 && !L.includes(x)) delete p.mu.s[x];
       for (const x of L) p.mu.s[x] = FOR;

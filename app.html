@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-A6DWbKwQu6+qWS5r2W8AlhkKTlEYztkHmT1YxfnQbUI=' https://telegram.org/js/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src https:"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-b7XAoyYLE2p0jyjXXwl1wbLW5AHFJpOP3XLtaSWf12o=' https://telegram.org/js/; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; connect-src https:"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <title>mamkupi — алерты</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
@@ -44,7 +44,7 @@ function clean(html){ // разрешаем только b, i, code, br — ка
 const ago=t=>{const s=(Date.now()-t)/1000;return s<60?'только что':s<3600?Math.floor(s/60)+' мин':s<86400?Math.floor(s/3600)+' ч':new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})};
 function dir(x){const s=x.text;if(/фандинга/i.test(s)){const a=/Шорты платят/i.test(s),b=/Лонги платят/i.test(s);if(a&&b)return '';if(a)return 'up';if(b)return 'dn'}   /* «шорты платят лонгам — возможен вынос вверх»: раньше слово «шорт» красило карточку в красный */
  if(/▲|🟢|памп|лонг|покуп|Набирают|Разгон|набирают/i.test(s)&&!/▼|дамп|продаж|продаёт|закрывают/i.test(s))return 'up';if(/▼|🔴|❄|дамп|продаёт|шорт/i.test(s))return 'dn';return ''}
-function coin(x){const m=/<code>([A-Z0-9]{2,15})<\/code>/.exec(x.text)||/\b([A-Z0-9]{2,12})(?:USDT|\/USDT)\b/.exec(x.text);return m?m[1].replace(/USDT$/,''):''}
+function coin(x){const m=/<code>([\p{Lu}\p{Lo}\p{N}]{1,20})<\/code>/u.exec(x.text)||/\b([A-Z0-9]{2,12})(?:USDT|\/USDT)\b/.exec(x.text);return m?m[1].replace(/USDT$/,''):''}
 const SPK={};
 // PEPE с OKX на Binance зовётся 1000PEPE; нет монеты нигде — убираем пустую серую полосу
 const spk=async c=>{for(const n of [c,'1000'+c]){const K=await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${n}USDT&interval=5m&limit=36`).then(r=>r.json());if(Array.isArray(K)&&K.length>2)return K}return null};

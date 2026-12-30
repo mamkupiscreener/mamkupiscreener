@@ -66,13 +66,13 @@ function pcS(v,k){const a=Math.abs(v).toFixed(k);return (+a===0?'':v>0?'+':'−'
 let weakT=0;function sigStrong(gh){if(!gh||!gh.src)return true;try{const g=ghVerdict(gh.src,gh.dir,gh.s);if(!g||/мало сделок/.test(g.t))return true;return g.v>0}catch(e){return true}}   // пока у призрака мало статистики — не режем
 function weakNow(){return Date.now()-weakT<150}
 const TSE={};/* монеты без алертов (просьба 14.12: NEAR весь день спамил) — всплывашки, звук и Telegram по ним молчат; список уходит на сервер 24/7 */
-const cmList=()=>Array.isArray(cfg.coinMute)?cfg.coinMute:[];const cmMuted=s=>!!s&&cmList().includes(/USDT$/.test(s)?s:s+'USDT');
-function cmSym(t,kb){try{const m=JSON.stringify(kb||{}).match(/#([A-Z0-9]+USDT)\b/);if(m)return m[1]}catch(e){erq(e)}const m=/<code>([A-Z0-9]{2,15})<\/code>/.exec(String(t||''));return m?(/USDT$/.test(m[1])?m[1]:m[1]+'USDT'):''}
+const cmList=()=>Array.isArray(cfg.coinMute)?cfg.coinMute:[];/* монета под любым именем: написали PEPE — молчит и 1000PEPE, как на сервере */const cmMuted=s=>{const L=s?cmList():[];if(!L.length)return false;const b=kx(s).b;return L.some(x=>kx(x).b===b)};
+/* имя бывает из одной буквы (W, S, H) и не латиницей (币安人生) */function cmSym(t,kb){let m=null;try{m=/#([\p{L}\p{N}]{1,20})"/u.exec(JSON.stringify(kb||{}))}catch(e){erq(e)}m=m||/<code>([\p{Lu}\p{Lo}\p{N}]{1,20})<\/code>/u.exec(String(t||''));return m?(/USDT$/.test(m[1])?m[1]:m[1]+'USDT'):''}
 function cmSync(){if(!(WORKER_URL&&cfg.auth))return;try{fetch(WORKER_URL+'/cmute',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auth:cfg.auth,cm:cmList()})}).catch(()=>{})}catch(e){erq(e)}}
 // монета уже стоит в заголовке карточки — из текста убираем её (и двоеточие или тире после неё), знаки «+» и «-» перед числом остаются
 function toastMsg(t,s){const c=s.replace('USDT','').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return t.replace(/^[^\p{L}\p{N}]+/u,'').replace(new RegExp('(^|\\s)'+c+'(:?)(?=\\s)'),(m,a,b)=>a?b:'').replace(/^[\s:—–·,]+/,'').replace(/\s+/g,' ').trim()}
 // key — о чём карточка: новое сообщение о том же (той же плотности) заменяет прошлую карточку, а не ложится рядом
-function toast(t,s,ms,gh,key){if(s&&cmMuted(s)){weakT=Date.now();return}if(s&&MUTE_S&&MUTE_S.s===s&&Date.now()-MUTE_S.t<600){weakT=Date.now();return}if(gh&&cfg.strong&&!sigStrong(Object.assign({s},gh))){weakT=Date.now();return}if(!s){const T=$('toasts');for(const o of T.children)if(o.textContent===t){clearTimeout(o._t);o._t=setTimeout(()=>o.remove(),ms||3500);return}
+function toast(t,s,ms,gh,key){if(s&&cmMuted(s)){weakT=Date.now();return}if(s&&!/^🔔/.test(t)&&MUTE_S&&MUTE_S.s===s&&Date.now()-MUTE_S.t<600){weakT=Date.now();return}if(gh&&cfg.strong&&!sigStrong(Object.assign({s},gh))){weakT=Date.now();return}if(s)weakT=0;if(!s){const T=$('toasts');for(const o of T.children)if(o.textContent===t){clearTimeout(o._t);o._t=setTimeout(()=>o.remove(),ms||3500);return}
  if(/ошибк|не подключ|недоступ|не удалось|не отвеча|error|failed|лимит|бан |ban/i.test(t)){const n=Date.now();if(TSE[t]&&n-TSE[t]<30000)return;TSE[t]=n}while(T.children.length>=3)T.firstChild.remove();const e=document.createElement('div');e.className='ts';e.textContent=t;e.title='Клик — закрыть';e.onclick=()=>e.remove();T.appendChild(e);e._t=setTimeout(()=>e.remove(),ms||3500);return}
  const C2=$('ctoasts'),d=D[s],e=document.createElement('div'),kind=/^🔔/.test(t)?'al':/Дамп|❄/.test(t)?'dn':/Памп|🔥/.test(t)?'up':'in';e.className='ct '+kind;e._t0=Date.now();e.dataset.s=s;if(key){e.dataset.k=key;for(const o of [...C2.children])if(o.dataset.k===key)o.remove()}
  const ic={al:'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',up:'<path d="M4 17 10 11l4 4 6-7"/><path d="M15 8h5v5"/>',dn:'<path d="M4 7l6 6 4-4 6 7"/><path d="M15 16h5v-5"/>',in:'<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16h.01"/>'}[kind];
@@ -81,7 +81,7 @@ function toast(t,s,ms,gh,key){if(s&&cmMuted(s)){weakT=Date.now();return}if(s&&MU
 // цена дошла до алерта. o пустая — это первая цена после открытия страницы: если уровень прошли, пока скринер был закрыт, тоже сообщаем (раньше такой алерт молча оставался висеть)
 let ALD=null;   // алерт, который сейчас тянут мышью: {a, p — новая цена}. Пока его держат, по старой цене он не срабатывает
 function chkAl(d,o){let hit=0;cfg.al=cfg.al.filter(a=>{if(a.s!==d.s||ALD&&ALD.a===a)return true;if(!(o==null?(a.dir==='up'?d.p>=a.p:a.dir==='dn'&&d.p<=a.p):(o<a.p&&d.p>=a.p)||(o>a.p&&d.p<=a.p)))return true;alHit(a,d,o==null?', пока скринер был закрыт':'');hit=1;return false});if(hit){save();lines()}}
-function alHit(a,d,late){ALF.add(d.s+'|'+a.p);const v=(+a.p).toFixed(dp(d.p)),c=d.s.replace('USDT',''),tx='🔔 '+c+' достиг '+v+late;arch('al',d.s,'Цена достигла '+v+late,a.dir==='up'?1:-1);if(cfg.aToast)toast(tx,d.s,15000);if(cfg.aSnd){sfx(cfg.sAl);say('Алерт '+c)}if(cfg.aSys)sysN(tx,'Цена '+d.p,d.s);
+function alHit(a,d,late){ALF.add(d.s+'|'+a.p);const v=(+a.p).toFixed(dp(d.p)),c=d.s.replace('USDT',''),tx='🔔 '+c+' достиг '+v+late;arch('al',d.s,'Цена достигла '+v+late,a.dir==='up'?1:-1);const mu=hush('al',d.s);if(cfg.aToast)toast(tx,d.s,15000);if(cfg.aSnd){sfx(cfg.sAl);say('Алерт '+c)}if(cfg.aSys&&!mu)sysN(tx,'Цена '+d.p,d.s);
  if(cfg.tgAl&&alFirst(d.s+a.p)){const cc=tgCard(d,`🔔 <code>${hx(c)}</code> ${a.dir==='up'?'⬆️':'⬇️'} <b>${v}</b>${late}`);tgSend(cc.text,0,cc.kb,'al')}}
 // цена задела уровень и ушла обратно, пока скринер был закрыт или компьютер спал: по текущей цене этого не видно, поэтому смотрим свечи за пропуск
 async function alGap(from){const now=Date.now(),[tfq,iv]=gapTf(now-from),t0=Math.ceil(from/iv)*iv,S=[...new Set(cfg.al.map(a=>a.s))].filter(s=>D[s]&&D[s].p).slice(0,20);if(t0>=now)return;
@@ -99,11 +99,13 @@ function toastUndo(t){document.querySelectorAll('#toasts .tsu:not(.blu)').forEac
 function addAl(s,p){drSnap(s);ALF.delete(s+'|'+p);const c=D[s]?D[s].p:p;cfg.al.push({s,p,dir:p>c?'up':'dn'});save();lines();toast('Алерт '+s.replace('USDT','')+' на '+p.toFixed(dp(c)))}
 // Снятые с торгов монеты биржа отдаёт в общем списке наравне с живыми: цена и объём в них замерли в день делистинга. На Aster таких 71 из 649.
 // Живая монета без единой сделки двое суток не бывает; точный ответ даёт статус из exchangeInfo — раз в 10 минут, так что монету, снятую при открытом скринере, тоже убираем
+// «импульс уже был» (10 минут) переживает перезагрузку: историю цены скринер достраивает по свечам, и тот же импульс приходил второй раз
+const HOT0={};
 const DEAD=new Set(),tkOld=x=>+x.closeTime>0&&Date.now()-x.closeTime>1728e5;
 function deadSet(L){for(const x of L||[]){const s=x.symbol,d=D[s];if(/^(SETTLING|CLOSE|DELIVERING|DELIVERED)$/.test(x.status)){DEAD.add(s);if(d&&!d.dead){d.dead=1;d.vol=0;d.den=null;d.dens=null;dirty=1}}else if(DEAD.delete(s)&&d)d.dead=0}}
 function upd(x){if(!x.s.endsWith('USDT')||x.s.includes('_')||DEAD.has(x.s))return;
  if(!D[x.s]&&/[<>"'`&\\\s]/.test(x.s))return;   // имя монеты попадает в разметку страницы: с такими знаками настоящих монет не бывает
- const d=D[x.s]||(D[x.s]={s:x.s}),o=d.p;d.ch=+x.P;d.vol=+x.q;d.n=+x.n;d.p=+x.c;dirty=1;if(x.L!=null&&x.L!==d.tl){if(d.tl!=null)d.tt=Date.now();d.tl=x.L}if(cfg.al.length)chkAl(d,o);
+ const d=D[x.s]||(D[x.s]=Object.assign({s:x.s},HOT0[x.s])),o=d.p;d.ch=+x.P;d.vol=+x.q;d.n=+x.n;d.p=+x.c;dirty=1;if(x.L!=null&&x.L!==d.tl){if(d.tl!=null)d.tt=Date.now();d.tl=x.L}if(cfg.al.length)chkAl(d,o);
  const n=Date.now(),hs=d.h||(d.h=[]);{const nh=d.nh||(d.nh=[]);if(!nh.length||n-nh[nh.length-1][0]>=2000){nh.push([n,d.n]);while(nh.length>2&&nh[1][0]<=n-60000)nh.shift();const a0=nh[0],dt=(n-a0[0])/1000;if(dt>=30){const avg=d.n/86400;d.tpsN=Math.max(0,(d.n-a0[1])/dt+avg);d.tps=avg>0?d.tpsN/avg:null}}}if(!hs.length||n-hs[hs.length-1][0]>=4000){hs.push([n,d.p]);while(hs[0][0]<n-20*6e4)hs.shift();chLive(d,n);try{pmFastChk(d,n)}catch(e){erq(e)}}if(cfg.scOn&&hs.length)scan(d,n)}
 const okS=d=>!d.dead&&d.vol>=(isEq(d.s)?cfg.mvs:cfg.mvc)*1e6&&!cfg.bl.includes(d.s)&&!(cfg.dHide&&dimmed(d))&&(isEq(d.s)?cfg.showS:cfg.showC);
 const dimmed=d=>!(d.hot>Date.now())&&((cfg.dnOn&&d.natr!=null&&d.natr<cfg.dnN)||(cfg.dmOn&&d.ch!=null&&Math.abs(d.ch)<cfg.dmV));

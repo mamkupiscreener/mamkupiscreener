@@ -4,6 +4,7 @@ let DOS=lsGet('dos',{});for(const k in DOS)if(typeof DOS[k]!=='object')delete DO
 const DOSSUB=()=>cfg.dosSub||(cfg.dosSub=[]);
 // места на 400 карточек: убираем самые давние, но не те, на которые подписаны ★, — иначе подписка пропадала из списка, а робот возвращался под другим именем
 const dosSave=()=>{const n=Object.keys(DOS).length;if(n>400){const S=DOSSUB();Object.keys(DOS).filter(k=>!S.includes(k)).sort((a,b)=>DOS[a].last-DOS[b].last).slice(0,n-400).forEach(k=>delete DOS[k])}try{localStorage.setItem('dos',JSON.stringify(DOS))}catch(e){erq(e)}};
+addEventListener('pagehide',()=>{if(mkLead)dosSave()});   // иначе робот, который стоит дольше получаса, после перезагрузки считался новым; второе окно свою копию поверх главной не пишет
 function dosSig(x){const ub=Math.round(Math.log(Math.max(10,x.usd||10))/Math.log(1.6)),iv=x.iv>0?Math.round(Math.log2(x.iv)*2):'-';return [x.type,x.side,String(x.ex),ub,iv].join('|')}
 function dosName(sig){let h=0;for(const c of sig)h=(h*31+c.charCodeAt(0))>>>0;const base=DOSN[h%DOSN.length],used=new Set(Object.values(DOS).map(d=>d.n));if(!used.has(base))return base;for(let i=2;i<99;i++)if(!used.has(base+'-'+i))return base+'-'+i;return base+'-'+(h%1000)}
 let dosT=0;
@@ -27,7 +28,7 @@ async function dosFill(){if(dosFB||!mkLead||(window.bnBan&&bnBan())||(window.bnB
   if(b==null)H.nx=1;else{if(H.r5==null&&a!=null)H.r5=a;H.r15=b}dosSave();if(cfg.dosView)dosRender()}catch(e){H.nx=1}finally{dosFB=0}}
 setInterval(dosFill,5000);
 function dosStat(d){const r=d.hits.filter(h=>h.r15!=null);if(!r.length)return {n:0};const avg=r.reduce((a,h)=>a+h.r15,0)/r.length;return {n:r.length,avg,win:r.filter(h=>h.r15>0).length/r.length*100}}
-function dosAlert(d,x){try{const st0=dosStat(d);ghOpen('dos',x.s,d.sd==='BUY'?1:-1,`Подписка: ${d.n} появился на монете`,st0.n>=3?Math.max(20,Math.min(95,st0.win)):55,{rid:x.id})}catch(e){erq(e)}const c=x.s.replace('USDT',''),t=`🕵 ${c}: робот «${d.n}» появился здесь · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьюч'} · ${RBT[d.ty][0]} $${fm(x.usd)}`;toast(t,x.s,12000,{src:'dos',dir:d.sd==='BUY'?1:-1});try{sfx(cfg.sRb||cfg.sUp)}catch(e){erq(e)}say(d.n+' на '+c);
+function dosAlert(d,x){try{const st0=dosStat(d);ghOpen('dos',x.s,d.sd==='BUY'?1:-1,`Подписка: ${d.n} появился на монете`,st0.n>=3?Math.max(20,Math.min(95,st0.win)):55,{rid:x.id})}catch(e){erq(e)}const c=x.s.replace('USDT',''),t=`🕵 ${c}: робот «${d.n}» появился здесь · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьюч'} · ${RBT[d.ty][0]} $${fm(x.usd)}`;hush('rb',x.s,{src:'dos',dir:d.sd==='BUY'?1:-1});toast(t,x.s,12000,{src:'dos',dir:d.sd==='BUY'?1:-1});try{sfx(cfg.sRb||cfg.sUp)}catch(e){erq(e)}say(d.n+' на '+c);
  const st=dosStat(d);if(cfg.dosTg){const cc=tgCard(D[x.s]||{s:x.s,p:x.p},`🕵 <b>${hx(d.n)}</b> появился на <code>${hx(c)}</code>\n${RBT[d.ty][0]} ${d.sd==='BUY'?'покупает':'продаёт'} · ${rbExN(x.ex)} ${rbIsSp(x.ex)?'спот':'фьючерсы'} · $${fm(x.usd)}`+(st.n?`\nИстория: ${nP(st.n,'появление','появления','появлений')}, через 15 мин в среднем ${pcS(st.avg,2)}, в плюс ${Math.round(st.win)}%`:''));tgSend(cc.text,0,cc.kb,'rb',{src:'dos',dir:d.sd==='BUY'?1:-1,s:x.s})}
  arch('rb',x.s,`Досье: ${d.n} — ${RBT[d.ty][0]} ${d.sd==='BUY'?'покупает':'продаёт'}`,d.sd==='BUY'?1:-1)}
 function dosShow(v){cfg.dosView=v;$('dosv').hidden=!v;if(v)dosRender(1);vSync()}

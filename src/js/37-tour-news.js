@@ -265,7 +265,7 @@ function tgReturn(){const m=location.hash.match(/tgAuthResult=([^&]+)/);if(!m)re
 
 $('me').onclick=()=>pfOpen();
 // монета из адреса (#SOL). Кривой адрес вроде «#%» не должен останавливать запуск
-const hashSym=()=>{let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){erq(e)}return h.toUpperCase().replace(/[^A-Z0-9]/g,'')};
+const hashSym=()=>{let h=location.hash.slice(1);try{h=decodeURIComponent(h)}catch(e){erq(e)}return h.toUpperCase().replace(/[^\p{L}\p{N}]/gu,'')};
 (async()=>{try{applyTheme();loginGate();mk();tfBtns();syncBtns();oiBuild(0);loadInfo();lqSync();impRender();$('balv').classList.toggle('on',cfg.alOn);$('bden').classList.toggle('on',cfg.denOn);
  const t=await j(F+'/fapi/v1/ticker/24hr');
  t.forEach(x=>{if(!tkOld(x))upd({s:x.symbol,P:x.priceChangePercent,q:x.quoteVolume,n:x.count,c:x.lastPrice})});

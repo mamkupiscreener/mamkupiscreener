@@ -46,7 +46,7 @@ function psChk(s,k,ex){const d=D[s];if(!d||!okS(d))return;const o=+k.o,hi=+k.h,l
  if(fu&&!(psLast[s+'u']>now-120000)){psLast[s+'u']=now;psFire(d,1,up,ru,ex,pv)}
  if(fd&&!(psLast[s+'d']>now-120000)){psLast[s+'d']=now;psFire(d,-1,dn,rd,ex,pv)}}
 function psFire(d,dir,pct,ret,ex,pv){const rp=pv?` · повтор: ${pv.p.toFixed(1)}% был ${Math.max(1,Math.round((Date.now()-pv.t)/6e4))} мин назад`:'';const c=d.s.replace('USDT',''),xn=ex&&ex!=='bin'?PSX[ex]:'',t=`⤒ Прострел ${dir>0?'▲ вверх':'▼ вниз'} ${c}${xn?' · '+xn:''} ${pct.toFixed(1)}% · откат ${Math.round(ret)}%${rp}`;
- if(cfg.psToast)toast(t,d.s,12000);if(cfg.psSnd)sfx(cfg.sPs);if(cfg.psVoice)speak('Прострел '+(dir>0?'вверх ':'вниз ')+c+' '+vPct(pct));
+ hush('ps',d.s);if(cfg.psToast)toast(t,d.s,12000);if(cfg.psSnd)sfx(cfg.sPs);if(cfg.psVoice)speak('Прострел '+(dir>0?'вверх ':'вниз ')+c+' '+vPct(pct));
  if(cfg.psTg){const cc=tgCard(d,`⤒ Прострел ${dir>0?'вверх':'вниз'} <code>${hx(c)}</code>${xn?' · '+xn:''} <b>${pct.toFixed(1)}%</b>, откат ${Math.round(ret)}%${rp}`);tgSend(cc.text,0,cc.kb,'ps')}
  imps.unshift({t:Date.now(),s:d.s,dir,pct,p:d.p,kind:'ps'});arch('ps',d.s,'Прострел '+(xn?xn+' ':'')+(dir>0?'вверх ':'вниз ')+pct.toFixed(1)+'%, откат '+Math.round(ret)+'%'+rp,dir);if(imps.length>50)imps.pop();impDirty=1}
 let spkLast=0;

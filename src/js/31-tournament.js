@@ -11,12 +11,12 @@ const GTD=[
 // эволюция турнира: раз в неделю худший призрак (в минусе за 30 дней) заменяется «потомком» лучшего —
 // берёт настройки лучшего (стоп, тейк, безубыток, трейлинг, время, порог уверенности) с небольшими случайными изменениями.
 // Свои источники сигналов он сохраняет (Пампер остаётся на пампах). «Против толпы» в эволюции не участвует — он контроль
-let GTE=lsGet('gtEvo',{t:0,ov:{},log:[]});
+let GTE=lsGet('gtEvo',{t:0,ov:{},log:[]}),gtNx=0;
 const GTP=['slK','rr','be','tr','tm','minConf'];GTD.forEach(g=>{g.base=g.base||{n:g.n,d:g.d};if(g.fixed){delete GTE.ov[g.id];return}const o=GTE.ov[g.id];if(o)Object.assign(g,o)});
 function gtDesc(g){return `Стоп ${(+g.slK).toFixed(2)} волатильности, ${g.rr?`тейк 1:${(+g.rr).toFixed(1)}`:'без тейка'}${g.be?`, безубыток на +${(+g.be).toFixed(1)} стопа`:''}${g.tr?`, трейлинг с +${(+g.tr[0]).toFixed(1)} стопа`:''}${g.minConf?`, только уверенность от ${g.minConf}%`:''}${g.tm?`, держит до ${g.tm} мин`:', без ограничения по времени'}`}
-function gtEvolve(force){const now=Date.now();if(!force&&now-(GTE.t||0)<7*864e5)return;const from=now-30*864e5;
+function gtEvolve(force){const now=Date.now();if(!force&&(now-(GTE.t||0)<7*864e5||now<gtNx))return;const from=now-30*864e5;
  const st=GTD.filter(g=>!g.inv&&!g.fixed).map(g=>{const L=(GTS[g.id]||{hist:[]}).hist.filter(x=>x.t1>=from);return {g,n:L.length,s:L.reduce((a,x)=>a+x.r,0)}}).filter(o=>o.n>=15).sort((a,b)=>b.s-a.s);
- if(st.length<2){if(force)toast('🧬 Мало данных: нужно хотя бы 2 призрака с 15+ сделками за 30 дней');GTE.t=force?GTE.t:now-6*864e5;return}
+ if(st.length<2){if(force)toast('🧬 Мало данных: нужно хотя бы 2 призрака с 15+ сделками за 30 дней');if(!force)gtNx=now+864e5;/* данных мало — заглянем через сутки, а «последней проверки» ещё не было */return}
  const best=st[0],worst=st[st.length-1];if(worst.s>=0||worst.g.id===best.g.id){GTE.t=now;localStorage.setItem('gtEvo',JSON.stringify(GTE));if(force)toast('🧬 Все в плюсе — заменять некого');return}
  const r=(v,k,mn,mx,st2)=>{const x=v*(1+(Math.random()*2-1)*k);return Math.max(mn,Math.min(mx,Math.round(x/st2)*st2))},B=best.g,ov={};
  ov.slK=r(B.slK||1,.2,.4,2.5,.05);ov.rr=B.rr?r(B.rr,.2,.8,4,.1):(Math.random()<.3?1.5:0);ov.be=B.be?r(B.be,.25,.3,2,.1):(Math.random()<.25?1:0);ov.tr=B.tr?[r(B.tr[0],.2,.5,3,.1),r(B.tr[1],.2,.5,2,.1)]:(Math.random()<.25?[1.2,1]:0);ov.tm=r(B.tm||15,.3,3,120,1);ov.minConf=B.minConf?r(B.minConf,.1,40,90,5):0;
@@ -28,6 +28,8 @@ setInterval(()=>{try{gtEvolve()}catch(e){erq(e)}},36e5);setTimeout(()=>{try{gtEv
 let GTS=lsGet('ghT',Object.fromEntries(GTD.map(g=>[g.id,{pos:[],hist:[]}])));for(const k in GTS){const o=GTS[k];if(typeof o!=='object'){delete GTS[k];continue}for(const q of ['pos','hist'])o[q]=Array.isArray(o[q])?o[q].filter(x=>x&&x.s):[]}
 let gtDirty=0;const gtSave=()=>{for(const k in GTS){const H=GTS[k].hist=GTS[k].hist.slice(0,1500);for(let i=60;i<H.length;i++)delete H[i].ev}   // журнал событий храним у последних 60 сделок каждого призрака — у старых он восстанавливается из входа и выхода
  lsPut('ghT',GTS,i=>{const n=[1000,600,350,200,100,50,20][i];if(!n)return false;for(const k in GTS){const H=GTS[k].hist=GTS[k].hist.slice(0,n);if(n<150)for(let j=10;j<H.length;j++)delete H[j].ev}return true})};setInterval(()=>{if(gtDirty){gtDirty=0;gtSave()}},5000);
+// перенесённый стоп и лучшая цена сделки раньше жили только в памяти: после перезагрузки стоп возвращался на начальный
+addEventListener('pagehide',()=>{if(mkLead&&(gtDirty||GTD.some(g=>GTS[g.id].pos.length))){gtDirty=0;gtSave()}});
 /* ===== разбор «где теряем» (жалоба 21.12: почти все призраки в минусе).
    Все призраки (кроме «Против толпы» — он контроль) торгуют одни сигналы — складываем их сделки за 30 дней в общие корзины:
    источник × направление × тяжи/альты. Корзина, где в среднем теряем больше 0.05% после комиссии на ≥40 сделках, — «сливающая»:
@@ -62,9 +64,9 @@ function gtHvFix(){const g=GTD.find(x=>x.id==='pump'),S=g&&GTS.pump;if(!S)return
  for(const p of S.pos)if(p.tm){delete p.tm;n++}if(n)gtDirty=1}
 function gtTick(){try{gtHvFix()}catch(e){erq(e)}if(cfg.gtOn===false||ghGap())return;const now=Date.now();for(const g of GTD){const S=GTS[g.id];S.pos=S.pos.filter(p=>{const d=D[p.s];return !d||!d.p||gtOne(g,S,p,d,now)})}}
 // true — сделка остаётся открытой
-function gtOne(g,S,p,d,now){const r=(d.p/p.p0-1)*100*p.dir,age=(now-p.t)/6e4;if(r>p.pk)p.pk=r;if(r<(p.mn??0))p.mn=r;
+function gtOne(g,S,p,d,now){const r=(d.p/p.p0-1)*100*p.dir,age=(now-p.t)/6e4,st0=p.stop;if(r>p.pk)p.pk=r;if(r<(p.mn??0))p.mn=r;
   if(g.be&&p.pk>=p.sl*g.be&&p.stop<.1)p.stop=.1;if(g.tr&&p.pk>=p.sl*g.tr[0])p.stop=Math.max(p.stop,p.pk-p.sl*g.tr[1]);
-  let ex='';if(p.tp&&r>=p.tp)ex='тейк';else if(r<=p.stop)ex=p.stop<0?'стоп':p.stop<.2?'безубыток':'трейлинг';else if((p.tm||g.tm)&&age>=(p.tm||g.tm))ex='время';
+  if(p.stop!==st0)gtDirty=1;let ex='';if(p.tp&&r>=p.tp)ex='тейк';else if(r<=p.stop)ex=p.stop<0?'стоп':p.stop<.2?'безубыток':'трейлинг';else if((p.tm||g.tm)&&age>=(p.tm||g.tm))ex='время';
   if(!ex)return true;const ev=(p.ev||[]).concat([{t:now,p:d.p,k:'out',x:`Выход по ${ghP(d.p)}: ${ex}. Итог ${pcS(r-.08,2)} с комиссией.`}]);
   S.hist.unshift({id:p.id,s:p.s,src:p.src,sd:p.sd,dir:p.dir,p0:p.p0,p1:d.p,t:p.t,t1:now,r:r-.08,ex,why:p.why,conf:p.conf,sz:p.sz,sl:p.sl,tp:p.tp,gt:g.id,ev,pk:+(p.pk||0).toFixed(3),mn:+(p.mn||0).toFixed(3)});gtDirty=1;return false}
 setInterval(()=>{try{gtTick()}catch(e){erq(e)}},2000);

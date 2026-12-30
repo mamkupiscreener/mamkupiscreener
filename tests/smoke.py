@@ -73,6 +73,14 @@ async def broken_store(pg):
     return not bad or ' | '.join(bad)
 
 
+def alq(body):
+    """Сценарий про алерты: считает звук (n), голос (v), окна Windows (y) и Telegram (t), в конце возвращает всё как было."""
+    return """(async()=>{const o_={tn,speakNeuro,sysN,tgSend,ghOpen,tgCard,al:cfg.alMute,cm:cfg.coinMute,st:cfg.strong,ld:mkLead,arc:ARC.slice(),im:imps.slice()},K=['iSys','iSnd','iToast','psSnd','psToast','psVoice','aSnd','aToast','aSys','snd','voice','tgOn','scP','scK','scW','pdP','scQ','btcF'],V_=K.map(k=>cfg[k]);
+ const Z={n:0,v:0,y:0,t:[]},zero=()=>{Z.n=Z.v=Z.y=0;Z.t=[];MUTE_S=null;weakT=0;$('ctoasts').innerHTML='';$('toasts').innerHTML=''},cts=()=>[...$('ctoasts').children].map(e=>e.className.split(' ')[1]+':'+e.dataset.s),say_=()=>Z.n+'/'+Z.v+'/'+Z.y+'/'+cts().length;
+ tn=()=>{Z.n++};speakNeuro=()=>{Z.v++;return Promise.resolve(true)};sysN=()=>{Z.y++};tgSend=(t,f,k,kd)=>{Z.t.push(kd);return Promise.resolve(true)};ghOpen=()=>{};cfg.snd=cfg.voice=true;cfg.strong=false;cfg.coinMute=[];cfg.alMute={};mkLead=true;zero();
+ try{""" + body + """}finally{tn=o_.tn;speakNeuro=o_.speakNeuro;sysN=o_.sysN;tgSend=o_.tgSend;ghOpen=o_.ghOpen;tgCard=o_.tgCard;cfg.alMute=o_.al;cfg.coinMute=o_.cm;cfg.strong=o_.st;mkLead=o_.ld;ARC.length=0;ARC.push(...o_.arc);imps.length=0;imps.push(...o_.im);K.forEach((k,i)=>cfg[k]=V_[i]);$('ctoasts').innerHTML='';$('toasts').innerHTML='';MUTE_S=null;weakT=0}})()"""
+
+
 # --- сценарии: имя → JS, который возвращает true или строку с описанием проблемы
 CASES = [
     ('Список монет заполнен', "document.querySelectorAll('#tb tr[data-s]').length>=5||'строк: '+document.querySelectorAll('#tb tr[data-s]').length"),
@@ -150,6 +158,33 @@ CASES = [
         const res={req:urls.length,rows:AO.R.length,r,r2:!!r2&&r2[5]<0,n:c&&c.n,w:c&&c.w,srv:!!(ALS.st.spd&&ALS.st.spd[60].w===1),rb:!!ALS.st.rb};
         return (res.req===1&&res.rows===4&&Math.abs(r[4]-.5)<.01&&Math.abs(r[5]-1.5)<.01&&Math.abs(r[6]-6)<.01&&Math.abs(r[7]-6)<.01&&Math.abs(r[8]-.5)<.01&&res.r2&&res.n===2&&res.w===1&&res.srv&&!res.rb)||JSON.stringify(res)}
         finally{window.fetch=f0;ARC=A0;Object.assign(AO,o);AO.Q=new Map();window.bnBg=bg;mkLead=L0;aoStat()}})()"""),
+    ('Сигналы: выключенный «Прострел» и робот из досье молчат', alq("""cfg.alMute={ps:1,rb:1};cfg.psSnd=cfg.psToast=cfg.psVoice=true;psFire(D.SOLUSDT,1,2,80,'bin');const a=say_();zero();dosAlert({n:'Тест',ty:'buyer',sd:'BUY',hits:[],act:{}},{s:'XRPUSDT',ex:'bin',usd:5000,id:'q1',p:100});const b=say_();return a==='0/0/0/0'&&b==='0/0/0/0'||'звук/голос/окно/карточки: прострел '+a+', досье '+b""")),
+    ('Сигналы: уведомление Windows — только у того, что не заглушено', alq("""cfg.iSys=cfg.iSnd=cfg.iToast=true;cfg.btcF='mark';const R=[],go=(nm,f,want)=>{zero();cfg.alMute={};cfg.coinMute=[];cfg.strong=false;f();const e={t:Date.now(),s:'ADAUSDT',dir:1,pct:12,p:100};fireImp2(D.ADAUSDT,1,12,true,'ADA','🔥 Памп ADA +12% за 5м',e);if((Z.y>0)!==want)R.push(nm+': '+say_())};
+ go('всё включено',()=>{},true);go('тип выключен',()=>{cfg.alMute={pd:1}},false);go('монета без алертов',()=>{cfg.coinMute=['ADAUSDT']},false);const gv=ghVerdict;ghVerdict=()=>({v:-1,t:'❌ плохой'});try{go('только сильные',()=>{cfg.strong=true},false)}finally{ghVerdict=gv}return !R.length||R.join('; ')""")),
+    ('Сигналы: всплывашки выключены, звук включён — монета без алертов всё равно молчит', alq("""cfg.iToast=cfg.psToast=cfg.aToast=false;cfg.iSnd=cfg.psSnd=cfg.psVoice=cfg.aSnd=true;cfg.iSys=cfg.aSys=true;cfg.coinMute=['ADAUSDT'];const R=[];fireImp2(D.ADAUSDT,1,12,true,'ADA','🔥 Памп ADA',{t:Date.now(),s:'ADAUSDT',dir:1,pct:12,p:100});R.push(say_());zero();psFire(D.ADAUSDT,1,2,80,'bin');R.push(say_());zero();alHit({s:'ADAUSDT',p:100,dir:'up'},D.ADAUSDT,'');R.push(say_());zero();cfg.coinMute=[];psFire(D.ADAUSDT,1,2,80,'bin');const ok=Z.n>0&&Z.v>0;return R.every(x=>x==='0/0/0/0')&&ok||'импульс, прострел, алерт: '+R.join(', ')+' обычная '+ok""")),
+    ('Сигналы: заглушенный импульс не убирает ценовой алерт и не глушит звук чужой монеты', alq("""cfg.aToast=cfg.aSnd=cfg.iToast=cfg.iSnd=true;cfg.alMute={imp:1,pd:1};const f=s=>fireImp2(D[s],1,4,false,s.replace('USDT',''),'⚡ Импульс ▲ '+s,{t:Date.now(),s,dir:1,pct:4,p:100}),R=[];
+ alHit({s:'SOLUSDT',p:100,dir:'up'},D.SOLUSDT,'');f('SOLUSDT');if(!cts().includes('al:SOLUSDT'))R.push('карточку алерта убрал импульс той же монеты');zero();
+ f('SOLUSDT');alHit({s:'SOLUSDT',p:100,dir:'up'},D.SOLUSDT,'');if(!cts().includes('al:SOLUSDT')||!Z.n)R.push('алерт после заглушенного импульса: '+say_());zero();
+ f('XRPUSDT');alHit({s:'SOLUSDT',p:100,dir:'up'},D.SOLUSDT,'');if(!cts().includes('al:SOLUSDT')||!Z.n||!Z.v)R.push('звук чужой монеты: '+say_());return !R.length||R.join('; ')""")),
+    ('Свои условия: выключенный тип и «монеты без алертов» — и в сводке «ещё N»', alq("""const S=['ETHUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','ADAUSDT'].map(s=>D[s]),r={id:'q',n:'Правило',c:[{m:'ch',o:'le',v:99}]},R=[];cfg.alMute={ca:1};caFire(r,S);if($('toasts').children.length||cts().length||Z.n)R.push('тип выключен: общих карточек '+$('toasts').children.length+', звук '+Z.n);zero();cfg.alMute={};cfg.coinMute=['ADAUSDT'];const tx=[];tgSend=t=>{tx.push(t);return Promise.resolve(true)};caFire(r,S);const w=[...$('toasts').children].map(e=>e.textContent).join()+tx.slice(3).join();if(/ADA/.test(w))R.push('без алертов, а в сводке: '+w.slice(0,120));zero();cfg.coinMute=['XRPUSDT'];caFire(r,S.slice(0,3));if(!Z.n)R.push('последняя заглушена — молчат все');return !R.length||R.join('; ')""")),
+    ('Листинги: выключенный тип молчит и без фьючерса, монета 1000PEPE находится', alq("""const R=[],a={ex:'Upbit',kind:'new',coins:['НЕТ1'],title:'тест'};cfg.alMute={lst:1};lstAlert(a);if($('toasts').children.length||Z.n||Z.v)R.push('выключен, а пришло: карточек '+$('toasts').children.length+', звук '+Z.n);zero();cfg.alMute={};D['1000PEPEUSDT']=Object.assign({},D.ADAUSDT,{s:'1000PEPEUSDT'});KXI=null;try{lstAlert({ex:'Upbit',kind:'new',coins:['PEPE'],title:'тест'});if(ARC[0].s!=='1000PEPEUSDT'||!cts().join().includes('1000PEPEUSDT'))R.push('PEPE не нашёлся: «'+ARC[0].s+'»')}finally{delete D['1000PEPEUSDT'];KXI=null}return !R.length||R.join('; ')""")),
+    ('«Монеты без алертов» в Telegram: монеты из одной буквы и не латиницей', """(()=>{const R=[];for(const s of ['WUSDT','SUSDT','币安人生USDT','1000PEPEUSDT','SOLUSDT']){const cc=tgCard({s,p:1,vol:1e7},'⚡ Импульс <code>'+s.replace('USDT','')+'</code> +4%');const m=cmSym(cc.text,cc.kb);if(m!==s)R.push(s+' → «'+m+'»');if(cmSym(cc.text,null)!==s)R.push('без кнопки '+s);const h0=location.hash,u=cc.kb.inline_keyboard[0][0].url;history.replaceState(null,'',u.slice(u.indexOf('#')));if(hashSym()!==s.replace('USDT',''))R.push('ссылка '+s+' открывает «'+hashSym()+'»');history.replaceState(null,'',location.pathname+h0)}if(cmSym('⚡ Проверка\\n<code>0.1234</code> · 24ч +1%',null)!=='')R.push('цена принята за монету');return !R.length||R.join(', ')})()"""),
+    ('Свои условия после загрузки: данные догрузились — не алерт', alq("""const ca=cfg.ca,n0=ARC.length;cfg.ca=[{id:'qq',n:'Волатильная',on:true,snd:false,tg:false,c:[{m:'natr',o:'ge',v:.0001}]}];const N=Object.values(D).map(d=>[d,d.natr]);N.forEach(([d])=>d.natr=null);try{caReset(cfg.ca[0]);caCheck();N.forEach(([d])=>d.natr=2);caCheck();const k=ARC.filter(x=>x.k==='ca'&&/Волатильная/.test(x.txt)).length;/* а настоящий вход в условие алерт даёт */N.forEach(([d])=>d.natr=.00001);caCheck();D.SOLUSDT.natr=2;caCheck();const k2=ARC.filter(x=>x.k==='ca'&&/Волатильная/.test(x.txt)).length-k;return k===0&&k2===1||'после загрузки '+k+' алертов, настоящий вход '+k2}finally{caReset(cfg.ca[0]);cfg.ca=ca;N.forEach(([d,v])=>d.natr=v)}""")),
+    ('Призраки турнира: перенесённый стоп переживает закрытие страницы', """(()=>{const g=GTD.find(x=>x.tr||x.be),S0=GTS[g.id].pos.slice(),d=D.LINKUSDT,p0=d.p,ls=localStorage.getItem('ghT');try{GTS[g.id].pos=[];const p={id:'qt1',s:'LINKUSDT',src:'imp',sd:1,dir:1,p0,t:Date.now(),sl:1,tp:0,stop:-1,pk:0,conf:0,gt:g.id,ev:[]};GTS[g.id].pos.push(p);gtDirty=0;gtSave();d.p=p0*1.05;gtOne(g,GTS[g.id],p,d,Date.now());const st=p.stop;if(!(st>-1))return 'стоп не подтянулся';if(gtDirty){gtDirty=0;gtSave()}dispatchEvent(new Event('pagehide'));const q=JSON.parse(localStorage.getItem('ghT'))[g.id].pos.find(x=>x.id==='qt1');return !!q&&Math.abs(q.stop-st)<1e-9||'в памяти стоп '+(q&&q.stop)+', на деле '+st}finally{d.p=p0;GTS[g.id].pos=S0;localStorage.setItem('ghT',ls);gtDirty=1}})()"""),
+    ('Сигналы: робот, плотность и кит — выключенные молчат, монета без алертов тоже', alq("""const R=[],ck=(nm)=>{const x=say_(),b=$('toasts').children.length;if(x!=='0/0/0/0'||b)R.push(nm+' '+x+' общих '+b);zero()},rs=[cfg.rbSnd,cfg.rbVoice,cfg.rbToast,cfg.anOn,cfg.ocPop,cfg.ocMute];cfg.rbSnd=cfg.rbVoice=true;cfg.rbToast=false;cfg.anOn=true;cfg.ocPop=true;cfg.ocMute={};const rb={id:'z',s:'NEARUSDT',ex:'bin',type:'buyer',side:'BUY',usd:5000,conf:80,n:9,iv:3};D.NEARUSDT=Object.assign({},D.ADAUSDT,{s:'NEARUSDT'});
+ try{cfg.coinMute=['NEARUSDT'];rbAlert(rb);ck('робот по монете без алертов');cfg.coinMute=[];cfg.alMute={rb:1,den:1,wh:1,sm:1};rbAlert(rb);ck('робот');anAl({s:'NEARUSDT',side:1,p:99,u0:1e6,usd:9e5,k:50,pv:1,dist:.2,t0:Date.now()-6e5,al:{}},'near',D.NEARUSDT);ck('плотность');ocAlert('sm','','🧠 Умный кошелёк купил XXX','x');ck('умный кошелёк');whMulti({a:'0xabcdef0123',av:1e6,pm:1e5},[['SOLUSDT','кит 1','',0,{dv:5e5,side:1,act:'открыл',c:'SOL'}],['XRPUSDT','кит 2','',0,{dv:9e5,side:1,act:'открыл',c:'XRP'}]]);ck('кит в нескольких монетах');
+ cfg.alMute={};cfg.coinMute=['PEPEUSDT'];if(!cmMuted('1000PEPEUSDT')||cmMuted('PEOPLEUSDT'))R.push('PEPE в списке, а 1000PEPE шлёт');return !R.length||R.join('; ')}finally{[cfg.rbSnd,cfg.rbVoice,cfg.rbToast,cfg.anOn,cfg.ocPop,cfg.ocMute]=rs;delete D.NEARUSDT;delete WHB.SOLUSDT;delete WHB.XRPUSDT}""")),
+    ('Досье: робот по монете, которой ещё нет в списке, — один алерт, и отметка о нём сохраняется при закрытии', """(()=>{const rb0=[...RB],dos0=JSON.stringify(DOS),ls=localStorage.getItem('dos'),sb=(cfg.dosSubs||[]).slice(),D0=DOSSUB().slice(),tg=[cfg.dosTg,tgSend],T=[],R=[];try{RB.clear();const x={id:'dz1',ex:'bin',s:'NOLOADUSDT',type:'buyer',side:'BUY',q:500,p:2,usd:1000,iv:5,conf:80,n:9,first:Date.now()-24e5,last:Date.now(),tr:[],al:1};RB.set('dz1',x);const k=dosSig(x);DOSSUB().push(k);cfg.dosTg=true;tgSend=t=>T.push(t);
+ for(let i=0;i<3;i++)try{x.last=Date.now();dosScan()}catch(e){R.push('упало: '+e.message)}if(T.length!==1||/undefined|NaN/.test(T[0]))R.push('карточек '+T.length+' '+(T[0]||''));
+ DOS[k].act[x.s]=Date.now()-35*6e4;dosSave();dosScan.t=0;DOS[k].act[x.s]=Date.now();dispatchEvent(new Event('pagehide'));const a=JSON.parse(localStorage.getItem('dos'))[k].act[x.s];if(Date.now()-a>6e4)R.push('после закрытия отметка о роботе старая: '+Math.round((Date.now()-a)/6e4)+' мин — он придёт как новый');return !R.length||R.join('; ')}finally{RB.clear();rb0.forEach(([k,v])=>RB.set(k,v));for(const k in DOS)delete DOS[k];Object.assign(DOS,JSON.parse(dos0));const S=DOSSUB();S.length=0;S.push(...D0);[cfg.dosTg,tgSend]=tg;ls==null?localStorage.removeItem('dos'):localStorage.setItem('dos',ls)}})()"""),
+    ('Дневник призрака: почти нулевая сделка — 0,00%, а не «−0,00%»', """(()=>{const n=Date.now(),b=ghTable([{id:'z0',s:'BTCUSDT',src:'imp',dir:1,t:n-9e5,t1:n,p0:1,p1:1,r:-.003,ex:'время',conf:60,sz:1000}]);return !/[−-]0,00%/.test(b)||(b.match(/.{12}−0,00%/g)||[]).join(' | ')})()"""),
+    ('Два окна: закрытие второстепенного не затирает сделки призраков и досье', """(()=>{const K=['ghost','ghT','dos'],ls=K.map(k=>localStorage.getItem(k)),L=mkLead,P=GH.pos.slice();try{GH.pos.push({id:'w2',s:'SOLUSDT',src:'imp',dir:1,p0:1,t:Date.now(),ev:[]});gtDirty=1;K.forEach(k=>localStorage.setItem(k,'"главное"'));mkLead=false;dispatchEvent(new Event('pagehide'));const a=K.filter(k=>localStorage.getItem(k)!=='"главное"');mkLead=true;gtDirty=1;dispatchEvent(new Event('pagehide'));const b=K.filter(k=>localStorage.getItem(k)==='"главное"');return !a.length&&!b.length||'затёрто: '+a+'; главное не сохранило: '+b}finally{mkLead=L;GH.pos=P;K.forEach((k,i)=>ls[i]==null?localStorage.removeItem(k):localStorage.setItem(k,ls[i]))}})()"""),
+    ('Лента: дамп в «Топ сейчас» назван дампом', """(()=>{const a0=ARC.slice(),st=ALS.st.imp;try{ARC.length=0;const n=Date.now();ARC.push({t:n,k:'pd',s:'SOLUSDT',txt:'Дамп −11%',dir:-1,p:100},{t:n-1e3,k:'imp',s:'SOLUSDT',txt:'x',dir:-1,p:100},{t:n-2e3,k:'lst',s:'SOLUSDT',txt:'x',dir:0,p:100});const o=sgScore().find(x=>x.s==='SOLUSDT');if(!o)return 'монеты нет в оценке';if(o.why.includes('памп')||!o.why.includes('дамп'))return 'почему: '+o.why.join(', ');return true}finally{ARC.length=0;ARC.push(...a0)}})()"""),
+    ('Архив: алерт за миг до закрытия страницы не теряется', """(()=>{const a0=ARC.slice(),ls=localStorage.getItem('arc');try{arch('al','SOLUSDT','проверка закрытия',1);dispatchEvent(new Event('pagehide'));return JSON.parse(localStorage.getItem('arc')||'[]').some(x=>x.txt==='проверка закрытия')||'в памяти его нет'}finally{ARC.length=0;ARC.push(...a0);clearTimeout(arSave);if(ls!=null)localStorage.setItem('arc',ls)}})()"""),
+    ('Магнит: пауза по уровню и «импульс уже был» переживают перезагрузку', """(()=>{const ls=localStorage.getItem('keep'),d=D.SOLUSDT,h=[d.hot,d.hdir,d.hlv];try{MGAL['SOLUSDT|1']=Date.now();MGH.SOLUSDT=[Date.now()];d.hot=Date.now()+3e5;d.hdir=1;d.hlv='imp';keepSave();const K=JSON.parse(localStorage.getItem('keep'));return !!(K.mg&&K.mg['SOLUSDT|1']&&K.mh&&K.mh.SOLUSDT&&(K.hot||[]).some(x=>x[0]==='SOLUSDT'))||'в сохранённом нет: '+Object.keys(K).join()}finally{delete MGAL['SOLUSDT|1'];delete MGH.SOLUSDT;[d.hot,d.hdir,d.hlv]=h;if(ls!=null)localStorage.setItem('keep',ls)}})()"""),
+    ('Перезагрузка страницы не присылает тот же импульс второй раз', 'SIG_RELOAD'),
+    ('Скринер в двух окнах: импульсы и прострелы уходят в Telegram один раз', 'SIG_TWO'),
+    ('Турнир: проверки эволюции ещё не было — так и написано', """(()=>{const t0=GTE.t,H={};GTD.forEach(g=>{H[g.id]=GTS[g.id].hist;GTS[g.id].hist=[]});try{GTE.t=0;gtEvolve();const a=gtHTML().match(/🧬 <b>Эволюция.*?<button/s)[0];if(/Последняя проверка/.test(a))return 'пишет: '+a.match(/Последняя проверка[^<]*/)[0];GTE.t=0;const w=gtEvolve.toString().length;return w>0}finally{GTE.t=t0;GTD.forEach(g=>{GTS[g.id].hist=H[g.id]})}})()"""),
     ('Выключенный тип алертов молчит, таблица на месте', """(async()=>{cfg.alMute={imp:1};$('ctoasts').innerHTML='';arch('imp','ETHUSDT','тест выкл',1);toast('Импульс ETH','ETHUSDT',5000);const shown=$('ctoasts').children.length;cfg.alMute={};
         setView('chart');$('cigo').click();for(let i=0,k=0,y=-1;i<60&&k<4;i++){await new Promise(r=>setTimeout(r,100));k=$('cw').scrollTop===y&&y>0?k+1:0;y=$('cw').scrollTop}const t=$('cinfo').textContent;for(let i=0;i<20&&($('cw').scrollTop>0||!i);i++){$('cw').scrollTop=0;await new Promise(r=>setTimeout(r,60))}
         return (shown===0&&/Насколько работают алерты/.test(t)&&/Импульс/.test(t))||('всплывашек '+shown+', карточка '+/Насколько работают алерты/.test(t))})()"""),
@@ -1393,6 +1428,56 @@ CASES = [
 ]
 
 
+async def sig_reload(pg):
+    """Импульс пришёл, страницу перезагрузили через секунды: история цены достраивается по свечам, и тот же импульс не должен прийти снова."""
+    c = await pg.context.browser.new_context(viewport={'width': 1300, 'height': 800}); q = await c.new_page()
+
+    async def rt(r):
+        u = r.request.url; h = {'access-control-allow-origin': '*'}
+        if 'localhost' in u: return await r.continue_()
+        if 'klines' in u:
+            import time
+            n5 = int(time.time() // 300) * 300000; return await r.fulfill(content_type='application/json', headers=h, body=json.dumps([[n5 - (48 - i) * 300000, '100', '100.4', '99.6', '100', '10', 0, '1000', 50, 0, '500'] for i in range(49)]))
+        if 'ticker/24hr' in u: return await r.fulfill(content_type='application/json', headers=h, body=json.dumps(TK))
+        return await r.abort()
+    await q.route('**/*', rt)
+    await q.add_init_script("if(!localStorage.getItem('cfg'))localStorage.setItem('cfg',JSON.stringify({mvc:1,denOn:false,user:{id:1,name:'T'},tourDone:true,newsSeen:'9999',sgMig:1,scQ:false,btcF:'off'}))")
+    async def visit(p, first):
+        await (q.goto(f'http://localhost:{PORT}/', wait_until='domcontentloaded') if first else q.reload(wait_until='domcontentloaded'))
+        for _ in range(40):
+            await q.wait_for_timeout(250)
+            if await q.evaluate("typeof D!=='undefined'&&!!D.ETHUSDT&&!!D.ETHUSDT.k5"): break
+        await q.evaluate("p=>upd({s:'ETHUSDT',P:'4',q:'4500000000',n:'86400',c:String(p)})", p); await q.wait_for_timeout(1900)
+        return await q.evaluate("ARC.filter(x=>x.s==='ETHUSDT'&&(x.k==='imp'||x.k==='pd')).map(x=>x.k).join()")
+    a = await visit(105, True); b = await visit(105.2, False); d = await visit(112, False); await c.close()
+    return (a == 'imp' and b == 'imp' and d == 'pd,imp') or f'после первой загрузки «{a}», после перезагрузки «{b}», выросло до пампа «{d}»'
+
+
+async def sig_two(pg):
+    """Скринер открыт в двух окнах, бот свой: импульс и прострел видят оба, а в Telegram — одно сообщение. Два разных сигнала подряд из одного окна уходят оба."""
+    c = await pg.context.browser.new_context(viewport={'width': 1300, 'height': 800}); sent = []
+
+    async def rt(r):
+        u = r.request.url; h = {'access-control-allow-origin': '*'}
+        if 'localhost' in u: return await r.continue_()
+        if 'api.telegram.org' in u:
+            import urllib.parse
+            sent.append(urllib.parse.unquote(u).split('&text=')[-1].split('\n')[0][:60]); return await r.fulfill(content_type='application/json', headers=h, body='{"ok":true}')
+        if 'ticker/24hr' in u: return await r.fulfill(content_type='application/json', headers=h, body=json.dumps(TK))
+        return await r.abort()
+    await c.route('**/*', rt)
+    await c.add_init_script("if(!localStorage.getItem('cfg'))localStorage.setItem('cfg',JSON.stringify({mvc:1,denOn:false,user:{id:1,name:'T'},tourDone:true,newsSeen:'9999',sgMig:1,scQ:false,btcF:'off',tgMode:'own',tgOn:true,tgT:'1:x',tgC:'1',tgImg:false,tgSc:true,psTg:true}))")
+    A = await c.new_page(); B = await c.new_page()
+    for q in (A, B):
+        await q.goto(f'http://localhost:{PORT}/', wait_until='domcontentloaded')
+        for _ in range(40):
+            await q.wait_for_timeout(150)
+            if await q.evaluate("typeof D!=='undefined'&&!!D.ETHUSDT"): break
+    for q in (A, B): await q.evaluate("psFire(D.ETHUSDT,1,2.1,80,'bin')"); await q.wait_for_timeout(250)
+    one = len(sent); await A.evaluate("psFire(D.ETHUSDT,1,2.4,80,'bin');psFire(D.SOLUSDT,1,2.4,80,'bin')"); await A.wait_for_timeout(500); two = len(sent) - one; await c.close()
+    return (one == 1 and two == 2) or f'два окна — сообщений {one}, одно окно, два сигнала — {two}: {sent}'
+
+
 async def tablet_layout(pg):
     """Планшет стоя и окно в пол-экрана: график во всю ширину, список под ним. Лёжа — рядом, но график не уже списка."""
     bad = []
@@ -1565,6 +1650,8 @@ async def main():
                     await pg.set_viewport_size({'width': 390, 'height': 844})
                     r = await pg.evaluate("""(()=>{const see=v=>{const e=document.querySelector('#rail .rit[data-rv='+v+']');return !!e&&e.getClientRects().length>0};cfg.easy=true;easyApply();const a=['dmap','robots','arb','dos','chain'].filter(see),no=['sig','chart','archive'].filter(v=>!see(v)),ok=!no.length;cfg.easy=false;easyApply();return (!a.length&&ok&&see('robots'))||'видны: '+a.join()+' нет: '+no.join()+' роботы '+see('robots')})()""")
                     await pg.set_viewport_size({'width': 1600, 'height': 900})
+                elif js in ('SIG_RELOAD', 'SIG_TWO'):
+                    r = await (sig_reload if js == 'SIG_RELOAD' else sig_two)(pg)
                 elif callable(js):
                     try: r = await js(pg)
                     except Exception as e: r = str(e).split('\n')[0]

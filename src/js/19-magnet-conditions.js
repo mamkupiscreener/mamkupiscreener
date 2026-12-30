@@ -24,20 +24,22 @@ const CAO={ge:'≥',le:'≤',ab:'по модулю ≥',al:'по модулю �
 const CAP=[['Разгон с объёмом',[['ch5','ab',2],['vb','ge',3]]],['Объём без движения',[['vb','ge',4],['ch15','al',.5]]],['Перекос фандинга',[['fr','ab',.1]]],['Волатильная и ликвидная',[['natr','ge',1],['vol','ge',100]]],['Разгон к плотности',[['ch5','ab',1],['den','le',.3]]]];
 const CAS={},CAI={};
 function caVal(m,d){try{const f=CAM[m],v=f?f[1](d):null;return v==null||!isFinite(v)?null:+v}catch(e){return null}}
+// данных ещё нет (скринер только открыли, монета не дошла по очереди) — это не «не подходит»: иначе после каждой загрузки, как только цифры появлялись, приходила пачка алертов. Плотности рядом может не быть и по-настоящему
+const caWait=(c,d)=>caVal(c.m,d)==null&&!(c.m==='den'&&d.dScan);
 function caOk(c,d){const v=caVal(c.m,d);if(v==null)return false;const x=+c.v;return c.o==='ge'?v>=x:c.o==='le'?v<=x:c.o==='ab'?Math.abs(v)>=x:c.o==='al'?Math.abs(v)<=x:false}
 function caFmt(m,v){if(v==null)return '–';if(m==='vb'||m==='tps')return '×'+v.toFixed(1);if(m==='vol')return '$'+fm(v*1e6);if(m==='cor')return v.toFixed(2);if(m==='fr')return pcS(v,3);if(m==='natr'||m==='den'||m==='spr')return v.toFixed(2)+'%';return pcS(v,Math.abs(v)<10?2:1)}
 const caPool=r=>Object.values(D).filter(d=>d.p&&!isEq(d.s)&&(!r.flt||okS(d)));
 function caNow(r){return (r.c&&r.c.length)?caPool(r).filter(d=>r.c.every(c=>caOk(c,d))).map(d=>d.s):[]}
 function caCheck(){const R=(cfg.ca||[]).filter(r=>r.on!==false&&r.c&&r.c.length);if(!R.length||!mkLead)return;const now=Date.now();
- for(const r of R){const first=!CAI[r.id],hits=[];for(const d of caPool(r)){const k=r.id+'|'+d.s,m=r.c.every(c=>caOk(c,d)),st=CAS[k]||(CAS[k]={m:false,t:0});if(m&&!st.m&&!first&&now-st.t>=(r.cd||30)*6e4){st.t=now;hits.push(d)}st.m=m}
+ for(const r of R){const first=!CAI[r.id],hits=[];for(const d of caPool(r)){if(r.c.some(c=>caWait(c,d)))continue;const k=r.id+'|'+d.s,m=r.c.every(c=>caOk(c,d)),nw=!CAS[k],st=CAS[k]||(CAS[k]={m:false,t:0});if(m&&!st.m&&!first&&!nw&&now-st.t>=(r.cd||30)*6e4){st.t=now;hits.push(d)}st.m=m}
   CAI[r.id]=1;if(hits.length)caFire(r,hits)}}   // первый проход после загрузки или правки правила — только запоминаем, кто уже подходит: без пачки алертов разом
 setInterval(()=>{try{caCheck()}catch(e){erq(e)}},3000);
 function caReset(r){if(!r)return;delete CAI[r.id];for(const k in CAS)if(k.startsWith(r.id+'|'))delete CAS[k]}
-function caFire(r,H){const nm=r.n||'Своё условие',desc=d=>r.c.map(c=>`${CAM[c.m]?CAM[c.m][0].replace(/,[^,]*$/,''):c.m} ${caFmt(c.m,caVal(c.m,d))}`).join(' · '),top=H.slice(0,3),rest=H.slice(3);
- for(const d of top){const c=d.s.replace('USDT',''),t=`✱ ${nm}: ${c} — ${desc(d)}`;toast(t,d.s,14000);try{arch('ca',d.s,nm+': '+desc(d),0)}catch(e){erq(e)}
+function caFire(r,H){const nm=r.n||'Своё условие',off=alMuted('ca'),Q=off?H:H.filter(d=>!cmMuted(d.s)),desc=d=>r.c.map(c=>`${CAM[c.m]?CAM[c.m][0].replace(/,[^,]*$/,''):c.m} ${caFmt(c.m,caVal(c.m,d))}`).join(' · '),top=Q.slice(0,3),rest=Q.slice(3);H.forEach(d=>{if(!Q.includes(d))try{arch('ca',d.s,nm+': '+desc(d),0)}catch(e){erq(e)}});
+ for(const d of top){const c=d.s.replace('USDT',''),t=`✱ ${nm}: ${c} — ${desc(d)}`;hush('ca',d.s);toast(t,d.s,14000);try{arch('ca',d.s,nm+': '+desc(d),0)}catch(e){erq(e)}
   if(r.tg!==false){try{const cc=tgCard(d,`✱ <b>${hx(nm)}</b> <code>${hx(c)}</code>\n${hx(desc(d))}`);tgSend(cc.text,0,cc.kb,'ca')}catch(e){erq(e)}}}
- if(r.snd!==false)try{sfx(cfg.sAl)}catch(e){erq(e)}
- if(rest.length){const L=rest.map(d=>d.s.replace('USDT','')).join(', '),t=`✱ ${nm}: ещё ${rest.length} — ${L}`;toast(t,null,14000);rest.forEach(d=>{try{arch('ca',d.s,nm+': '+desc(d),0)}catch(e){erq(e)}});if(r.tg!==false)try{tgSend(`✱ <b>${hx(nm)}</b>: ещё ${rest.length} — ${hx(L)}`,0,null,'ca')}catch(e){erq(e)}}}
+ if(r.snd!==false&&!off&&Q.length)try{weakT=0;sfx(cfg.sAl)}catch(e){erq(e)}
+ if(rest.length){const L=rest.map(d=>d.s.replace('USDT','')).join(', '),t=`✱ ${nm}: ещё ${rest.length} — ${L}`;if(!off)toast(t,null,14000);rest.forEach(d=>{try{arch('ca',d.s,nm+': '+desc(d),0)}catch(e){erq(e)}});if(r.tg!==false)try{tgSend(`✱ <b>${hx(nm)}</b>: ещё ${rest.length} — ${hx(L)}`,0,null,'ca')}catch(e){erq(e)}}}
 function mgCheck(){if(!mgOn()||!mkLead)return;const now=Date.now(),thr=(cfg.mgP||.4)/100;mgN=mgN.filter(t=>now-t<3e5);
  for(const s of mgCoins()){if(mgN.length>=3)break;const d=D[s],p=d.p,m5=pmCh(d,5);if(m5==null||Math.abs(m5)<.15)continue;const up=m5>0,LV=mgLevels(s);
   const L=LV.filter(l=>up?l.p>p:l.p<p).map(l=>Object.assign({},l,{dist:Math.abs(l.p/p-1)})).filter(l=>l.dist<=thr).sort((a,b)=>a.dist-b.dist);if(!L.length)continue;
