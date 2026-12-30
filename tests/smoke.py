@@ -41,12 +41,15 @@ async def mini_app(pg):
         if '/app/feed' in u:
             if r.request.method != 'POST': return await r.fulfill(status=204, headers=dict(h, **{'access-control-allow-methods': '*'}))
             a = json.loads(r.request.post_data)['after']; hits.append(a); return await r.fulfill(content_type='application/json', headers=h, body=json.dumps(dict(ok=True, items=[x for x in items if x['id'] > a], prefs={}, kinds=[])))
+        if '/klines?symbol=1000SOLUSDT&' in u: return await r.fulfill(content_type='application/json', headers=h, body=json.dumps([[i, '1', '1', '1', str(1 + i / 100)] for i in range(36)]))
+        if '/klines?' in u: return await r.fulfill(content_type='application/json', headers=h, body='{"code":-1121,"msg":"Invalid symbol."}')
         return await r.abort()
+    await q.add_init_script("localStorage.setItem('flt','ps')")
     await q.route('**/*', rt); await q.goto(f'http://localhost:{PORT}/app.html', wait_until='domcontentloaded'); await q.wait_for_timeout(700)
-    r = await q.evaluate("({n:document.querySelectorAll('.cd').length,st:$('st').textContent,kd:[...document.querySelectorAll('.kd')].map(e=>e.textContent),bad:!!window.bad||!!document.querySelector('.bd img,.bd a,[data-u^=\"javascript\"]'),bt:[...document.querySelectorAll('.cd .bt')][0].textContent})")
+    r = await q.evaluate("({n:document.querySelectorAll('.cd').length,st:$('st').textContent,kd:[...document.querySelectorAll('.kd')].map(e=>e.textContent),bad:!!window.bad||!!document.querySelector('.bd img,.bd a,[data-u^=\"javascript\"]'),bt:[...document.querySelectorAll('.cd .bt')][0].textContent,sp:[...document.querySelectorAll('.sp')].map(e=>e.dataset.c+(e.querySelector('svg')?1:0)).join()})")
     n0 = len(hits); await q.evaluate("(async()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});at=0;await tick();await tick(1)})()"); hid = len(hits) - n0
     await q.evaluate("(async()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});at=0;await tick()})()"); vis = len(hits) - n0
-    await c.close(); ok = r['n'] == 3 and r['st'] == 'онлайн · 3 алерта' and r['kd'][1] == '⇄ Арбитраж' and not r['bad'] and 'Терминал' in r['bt'] and 'Плохая' not in r['bt'] and hid == 0 and vis == 1 and not er
+    await c.close(); ok = r['n'] == 3 and r['st'] == 'онлайн · 3 алерта' and r['kd'][1] == '⇄ Арбитраж' and not r['bad'] and 'Терминал' in r['bt'] and 'Плохая' not in r['bt'] and r['sp'] == 'SOL1' and hid == 0 and vis == 1 and not er
     return ok or json.dumps(dict(r, hid=hid, vis=vis, er=er), ensure_ascii=False)
 
 
@@ -1301,6 +1304,11 @@ CASES = [
           q('кит',[ocFut('kDOGS'),ocMu('kDOGS'),ocFut('kSHIB'),ocMu('kSHIB'),ocFut('MOG'),ocMu('MOG'),ocFut('SOL'),ocMu('SOL')],['DOGSUSDT',.001,'1000SHIBUSDT',1,'1000000MOGUSDT',1e6,'SOLUSDT',1]);
           for(const k in gtCt)delete gtCt[k];Object.assign(gtCt,{MOG_USDT:1e4,SOL_USDT:1});delete OIN.gat1000000MOGUSDT;const U=[];window.jx=async u=>{U.push(u);return /contract_stats/.test(u)?[{time:1,open_interest:5e6},{time:301,open_interest:6e6}]:{quanto_multiplier:'10000'}};const a=await oiGet('gat','1000000MOGUSDT');if(!/contract=MOG_USDT/.test(U[0])||a[1][1]!==6e4)e.push('ОИ '+U[0]+' '+JSON.stringify(a))}
         finally{window.jx=j0;for(const k in gtCt)delete gtCt[k];Object.assign(gtCt,gC);for(const s in N)if(O[s])D[s]=O[s];else delete D[s];for(const k in ABAL)if(/MOG|BABYDOGE|DOGS/.test(k))delete ABAL[k];KXI=null;hlSy.clear();H0.forEach(x=>hlSy.add(x))}return !e.length||e.join(' | ')})()"""),
+    ('SKYAI на Bybit зовётся SKYAI1: роботы, принты, арбитраж и запасной источник знают это имя', """(async()=>{const e=[],o=D.SKYAIUSDT,R0=rbSyms,f=window._of,b=byTk,t=byTkT,P=byTkP,j0=window.jx;D.SKYAIUSDT=Object.assign({},D.SOLUSDT,{s:'SKYAIUSDT',p:.02});delete byOur.r;byTk=null;byTkT=0;byTkP=null;
+        try{if(abAl('byb','SKYAI1USDT',.0201).join()!=='SKYAIUSDT,1'||abKey('byb','SKYAI1USDT')!=='SKYAIUSDT')e.push('арбитраж '+abAl('byb','SKYAI1USDT',.0201));if(abAl('byb','SKYAI1USDT',2).join()!=='SKYAI1USDT,1')e.push('чужая цена');if(abAl('gat','SKYAI1_USDT',.02).join()!=='SKYAI1USDT,1')e.push('другая биржа');
+          window._of=async()=>({ok:true,json:async()=>({retCode:0,result:{list:[{symbol:'SKYAI1USDT',lastPrice:'0.0201',markPrice:'0.0201',bid1Price:'0.02',ask1Price:'0.0202',bid1Size:'5',ask1Size:'6',openInterest:'70',price24hPcnt:'0',turnover24h:'1',fundingRate:'0'}]}})});const z=(await byTicks())[0];if([z.symbol,z.lastPrice,z.openInterest].join()!=='SKYAIUSDT,0.0201,70')e.push('запасной '+JSON.stringify(z));
+          const U=[];window.jx=async u=>{U.push(u);return {result:{list:[{timestamp:'1',openInterest:'5'}]}}};delete OIN.bybSKYAIUSDT;await oiGet('byb','SKYAIUSDT').catch(()=>0);if(!/symbol=SKYAI1USDT/.test(U[0]))e.push('ОИ '+U[0])}
+        finally{window._of=f;byTk=b;byTkT=t;byTkP=P;window.jx=j0;delete byOur.r;delete OIN.bybSKYAIUSDT;delete ABAL['byb|SKYAI1USDT'];if(o)D.SKYAIUSDT=o;else delete D.SKYAIUSDT}return !e.length||e.join(' | ')})()"""),
     ('Умные кошельки: удачность покупки считается по свечам биржи, а не по тому, что застала вкладка', """(async()=>{const f0=window.fetch,A=[OC.smo,OC.sm,cfg.ocOff,cfg.smWin],e=[],t=Date.now()-9*36e5,K=up=>Array.from({length:72},(_,i)=>[t+i*3e5,'100',String(i===30?100+up:101),'99','100','1']);cfg.ocOff=false;cfg.smWin=15;
         OC.sm={w1:{sc:0,tot:0,c:[],last:t},w2:{sc:0,tot:0,c:[],last:t},w3:{sc:0,tot:0,c:[],last:t}};OC.smo=[{w:'w1',s:'SOLUSDT',t,f0:1,mx:1},{w:'w2',s:'XRPUSDT',t,f0:1,mx:9},{w:'w3',s:'SOLUSDT',t:Date.now()-36e5,f0:1,mx:1}];
         try{window.fetch=async()=>{throw new Error('сеть')};await smEval();if(OC.smo.length!==3||OC.sm.w1.tot)e.push('сбой сети засчитан как неудача');window.fetch=async u=>new Response(JSON.stringify(K(/SOL/.test(String(u))?20:5)));await smEval();if(OC.sm.w1.sc!==1||OC.sm.w1.tot!==1||OC.sm.w2.sc!==0||OC.sm.w2.tot!==1||OC.sm.w3.tot!==0||OC.smo.length!==1)e.push(JSON.stringify([OC.sm,OC.smo]))}

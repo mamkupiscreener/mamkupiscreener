@@ -18,7 +18,7 @@ let KXI=null,KXT=0;function kxS(b){if(D[b+'USDT'])return b+'USDT';if(!KXI||Date.
 // Исключение — Hyperliquid: kDOGS там, DOGS у нас
 const rbMul=(s,p,ex)=>{const P=D[s]&&D[s].p;if(!(P>0))return 1;const r=P/p,k=kx(s);let m=1;if(k.m===1){if(ex==='hl'&&!hlSy.has(k.b)&&hlSy.has('k'+k.b))m=.001}else{m=10**Math.round(Math.log10(r));if(![1,1e3,1e4,1e6].includes(Math.round(k.m/m)))return 0}return Math.abs(r/m-1)>.35?0:m};
 // как монета Binance называется на Bybit и Bitget, если иначе
-const BYN={'1000SHIBUSDT':'SHIB1000USDT','1000SATSUSDT':'10000SATSUSDT','1000CHEEMSUSDT':'1000000CHEEMSUSDT','1000WHYUSDT':'10000WHYUSDT','1MBABYDOGEUSDT':'1000000BABYDOGEUSDT'},byN=s=>BYN[s]||s;
+const BYN={'1000SHIBUSDT':'SHIB1000USDT','1000SATSUSDT':'10000SATSUSDT','1000CHEEMSUSDT':'1000000CHEEMSUSDT','1000WHYUSDT':'10000WHYUSDT','1MBABYDOGEUSDT':'1000000BABYDOGEUSDT',SKYAIUSDT:'SKYAI1USDT'},byN=s=>BYN[s]||s;
 // MEXC и Bitget присылают пачку сделок от новых к старым. Без разворота соседние заявки одной стороны склеивались в одну большую, и робот на MEXC получал чужой размер
 const oldFirst=(a,t)=>a.length>1&&+a[0][t]>+a[a.length-1][t]?a.slice().reverse():a;
 function rbTrade(ex,s,side,p,q,T){if(!(p>0&&q>0))return;{const m=rbMul(s,p,ex);if(!m)return;if(m!==1){p=+(p*m).toPrecision(12);q/=m}}{const bk=rbBk[ex+'|'+s];if(bk&&bk.bk)bkFill(bk.bk,side,p,q,Date.now());const z=bk&&bk.ub&&bk.ub[side==='BUY'?'SELL':'BUY'],u=z&&(z.p===p?z.u:z.lp===p&&Date.now()-z.lt<300?z.lu:null);if(u){const f=Math.min(q,u.q);u.fill+=p*f;u.fq+=f;if(u.fq>=u.q*.9){u.rf=(u.rf||0)+1;u.fq=0}}}rbCnt[ex]=(rbCnt[ex]||0)+1;rbSt[ex]='ok';const k=ex+'|'+s,c=rbTr[k]||(rbTr[k]={cur:null,sz:new Map()});c.at=Date.now();rbIce(ex,s,side,p,q,T);

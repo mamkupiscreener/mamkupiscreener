@@ -10,7 +10,9 @@ const ABM={};async function abMeta(k,url,ttl,fn){const o=ABM[k];if(o&&Date.now()
 const nfUp=m=>{if(!m.nf)return 0;const p=m.iv*36e5,n=Date.now();return m.nf>n?m.nf:m.nf+Math.ceil((n-m.nf)/p)*p};
 // 1000PEPE на Binance — это PEPE на OKX, Gate, MEXC и споте, SHIB1000 на Bybit. Сводим к имени Binance и множителю цены, иначе таких монет в арбитраже нет
 const ABAL={};
-function abAl(k,raw,p){const n=abN(raw);if(D[n]||!(p>0))return [n,1];const q=kx(n),s=kxS(q.b),P=s&&D[s]&&D[s].p;if(!(P>0))return [n,1];const m=kx(s).m/q.m;if(Math.abs(p*m/P-1)<.3){ABAL[k+'|'+n]=s;return [s,m]}return [n,1]}
+function abAl(k,raw,p){const n=abN(raw);if(D[n]||!(p>0))return [n,1];
+ if(k==='byb')for(const s in BYN)if(BYN[s]===n&&D[s]&&kx(s).m===kx(n).m&&Math.abs(p/D[s].p-1)<.3){ABAL[k+'|'+n]=s;return [s,1]}   // SKYAI на Bybit зовётся SKYAI1
+const q=kx(n),s=kxS(q.b),P=s&&D[s]&&D[s].p;if(!(P>0))return [n,1];const m=kx(s).m/q.m;if(Math.abs(p*m/P-1)<.3){ABAL[k+'|'+n]=s;return [s,m]}return [n,1]}
 const abMu=(p,m)=>m===1?p:+(p*m).toPrecision(10);   // без хвостов вида 0.0040120000000000005
 // цена так, как она стоит на самой бирже: PEPE на OKX — 0.000004, а не 0.004
 // цена без хвостов вроде 98.80987999999999 и без записи 1.2e-7

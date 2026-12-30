@@ -2,7 +2,7 @@
 // Секреты (Settings → Variables and Secrets): BOT_TOKEN, OWNER_ID
 // Хранилище (Settings → Bindings → KV namespace): имя переменной KV — для настроек пользователей
 
-const VERSION = 86;
+const VERSION = 87;
 // проценты со знаком: настоящий минус, а не дефис, и без «-0.0%»
 const pcS = (v, k) => { const a = Math.abs(v).toFixed(k); return (+a === 0 ? '' : v > 0 ? '+' : '−') + a + '%'; };
 // счётчик внешних запросов за запуск: на бесплатном тарифе Cloudflare их не больше 50 — карточки рисуем, пока хватает запаса
@@ -614,12 +614,14 @@ async function srvUsers(env, id, on) {
 }
 // Пороги объёма (×3, ×3 и ×5 к обычному) подобраны вместе с починкой объёма OKX: август–октябрь и отдельно ноябрь — сообщений столько же, сколько было,
 // а монета в следующий час ходит шире обычного в 92% случаев вместо 87–88%. Сторону сигнал не предсказывает: 45–47% продолжений через 15 минут
-const SRV = { minVol: 5e6, pump15: 3, pumpRv: 3, imp5: 2.5, impRv: 3, imp1: 1.8, imp1Rv: 5, cool: 30 * 60e3 };
+const SRV = { minVol: 5e6, mem: 1.5e6, pump15: 3, pumpRv: 3, imp5: 2.5, impRv: 3, imp1: 1.8, imp1Rv: 5, cool: 30 * 60e3 };
 // Сколько наторговали с прошлого снимка a=[цена, объём за сутки], $. OKX отдаёт суточный объём в монетах, и мы умножаем его на цену, поэтому разница самих сумм
 // росла вместе с ценой: INIT 22.12 +3.3% за минуту — «объём ×48» при настоящих ×2.2, а на падении выходил минус, и импульсы вниз почти не приходили (45 из 551)
 const volAdd = (ex, p, v, a) => (ex === 'OKX' ? (v / p - a[1] / a[0]) * p : v - a[1]);
 let TKERR = [];
 // размах цены за сутки, % — мерило «обычной» волатильности монеты
+// на Bybit часть монет зовётся иначе: SKYAI — это SKYAI1, 1000SHIB — SHIB1000. Без этого в Telegram приходило «SKYAI1», кнопка вела на несуществующую монету, а «тишина по монете» не срабатывала
+const BYX = { SKYAIUSDT: 'SKYAI1USDT', '1000SHIBUSDT': 'SHIB1000USDT' }, BYR = Object.fromEntries(Object.entries(BYX).map(([k, v]) => [v, k])), byTo = (s) => BYX[s] || s, byFrom = (s) => BYR[s] || s;
 const rg24 = (h, l) => (h > 0 && l > 0 && h >= l ? (h / l - 1) * 100 : 0);
 async function srvTickers() {
   // Binance → OKX (два раза) → Bybit → Bitget: сервер Cloudflare может оказаться в стране, где одна из бирж закрыта.
@@ -644,7 +646,7 @@ async function srvReserve(why) {
   const num = (x) => +x || 0;
   try { const r = await fetch('https://api.gateio.ws/api/v4/futures/usdt/tickers'); if (r.ok) { const a = await r.json(); if (Array.isArray(a) && a.length) return { ex: 'Gate', L: a.filter((x) => String(x.contract).endsWith('_USDT')).map((x) => [x.contract.replace('_USDT', 'USDT'), num(x.last), num(x.volume_24h_quote), rg24(num(x.high_24h), num(x.low_24h))]) }; why('Gate', 'пусто'); } else why('Gate', 'HTTP ' + r.status); } catch (e) { why('Gate', e); }
   try { const r = await fetch('https://contract.mexc.com/api/v1/contract/ticker'); if (r.ok) { const j = await r.json(), a = j && j.data; if (Array.isArray(a) && a.length) return { ex: 'MEXC', L: a.filter((x) => String(x.symbol).endsWith('_USDT')).map((x) => [x.symbol.replace('_USDT', 'USDT'), num(x.lastPrice), num(x.amount24), rg24(num(x.high24Price), num(x.lower24Price))]) }; why('MEXC', 'пусто'); } else why('MEXC', 'HTTP ' + r.status); } catch (e) { why('MEXC', e); }
-  try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) return { ex: 'Bybit', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [x.symbol, +x.lastPrice, +x.turnover24h, rg24(+x.highPrice24h, +x.lowPrice24h)]), F: a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [x.symbol, +x.fundingRate, +x.nextFundingTime, +x.turnover24h]) }; why('Bybit', (j && j.retMsg) || 'пусто'); } else why('Bybit', 'HTTP ' + r.status); } catch (e) { why('Bybit', e); }
+  try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) return { ex: 'Bybit', L: a.filter((x) => x.symbol.endsWith('USDT')).map((x) => [byFrom(x.symbol), +x.lastPrice, +x.turnover24h, rg24(+x.highPrice24h, +x.lowPrice24h)]), F: a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [byFrom(x.symbol), +x.fundingRate, +x.nextFundingTime, +x.turnover24h]) }; why('Bybit', (j && j.retMsg) || 'пусто'); } else why('Bybit', 'HTTP ' + r.status); } catch (e) { why('Bybit', e); }
   try { const r = await fetch('https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES'); if (r.ok) { const j = await r.json(), a = j && j.data; if (a && a.length) return { ex: 'Bitget', L: a.filter((x) => String(x.symbol).endsWith('USDT')).map((x) => [x.symbol, +x.lastPr, +x.usdtVolume, rg24(+x.high24h, +x.low24h)]) }; why('Bitget', (j && j.msg) || 'пусто'); } else why('Bitget', 'HTTP ' + r.status); } catch (e) { why('Bitget', e); }
   return null;
 }
@@ -687,17 +689,17 @@ function srvCardCfg(K, line1, line2, tzOff) {
 
 function berlinOff() { try { const d = new Date(), s = d.toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }); return Date.parse(s.replace(' ', 'T') + 'Z') - Math.floor(d.getTime() / 1000) * 1000; } catch { return 3600e3; } }
 let klErr = '';
-async function srvKlines(ex, s, n = 90) {
+async function srvKlines(ex, s, n = 90, own) {   // own — только эта биржа: объём с другой сравнивать не с чем
   const get = {
     Binance: async () => { const a = await (await fetch(`https://fapi.binance.com/fapi/v1/klines?symbol=${s}&interval=1m&limit=${n}`)).json(); return a.map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[7] })); },
-    Bybit: async () => { const r = await fetch(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${s}&interval=1&limit=${n}`), x = await r.text(); let j; try { j = JSON.parse(x); } catch { throw new Error('HTTP ' + r.status + ' ' + x.slice(0, 40)); } if (!j.result || !j.result.list) throw new Error('bybit ' + j.retCode + ' ' + j.retMsg); return (j.result.list || []).map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[6] })).reverse(); },
+    Bybit: async () => { const r = await fetch(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${byTo(s)}&interval=1&limit=${n}`), x = await r.text(); let j; try { j = JSON.parse(x); } catch { throw new Error('HTTP ' + r.status + ' ' + x.slice(0, 40)); } if (!j.result || !j.result.list) throw new Error('bybit ' + j.retCode + ' ' + j.retMsg); return (j.result.list || []).map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[6] })).reverse(); },
     Gate: async () => { const a = await (await fetch(`https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=${s.replace('USDT', '_USDT')}&interval=1m&limit=${n}`)).json(); return a.map((k) => ({ t: +k.t * 1000, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.sum || 0 })).sort((x, y) => x.t - y.t); },
     MEXC: async () => { const d = (await (await fetch(`https://contract.mexc.com/api/v1/contract/kline/${s.replace('USDT', '_USDT')}?interval=Min1&start=${Math.floor(Date.now() / 1000) - n * 60}`)).json()).data; return d.time.map((t, i) => ({ t: +t * 1000, o: +d.open[i], h: +d.high[i], l: +d.low[i], c: +d.close[i], v: +(d.amount || [])[i] || 0 })); },
     OKX: async () => { let j = null, last = ''; for (const [path, w] of [['candles', 0], ['history-candles', 0], ['candles', 800], ['mark-price-candles', 0]]) { if (w) await nap(w); const r = await fetch(`https://www.okx.com/api/v5/market/${path}?instId=${s.replace('USDT', '')}-USDT-SWAP&bar=1m&limit=${Math.min(n, 300)}`), x = await r.text(); try { j = JSON.parse(x); } catch { last = path + ' HTTP ' + r.status; j = null; continue; } if (j.data && j.data.length) break; last = path + ' ' + j.code + ' ' + j.msg; j = null; } if (!j) throw new Error('okx ' + last); return (j.data || []).map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[7] || +k[6] || 0 })).reverse(); },
   };
   const why = [];
   // тикеры берутся по порядку Binance → Bybit → OKX: если сейчас ответила только OKX, остальные в этом запуске закрыты
-  for (const e of ex === 'Binance' ? ['Binance', 'Bybit', 'OKX'] : ex === 'Bybit' ? ['Bybit', 'OKX'] : ex === 'Gate' ? ['Gate', 'MEXC'] : ex === 'MEXC' ? ['MEXC', 'Gate'] : ['OKX', 'Bybit', 'Gate']) { try { const K = await get[e](); if (K && K.length >= 20 && K.every((k) => k.h > 0 && k.l > 0)) return K; why.push(e + ' ' + (K ? K.length : 0)); } catch (er) { why.push(e + ' ' + String(er && er.message || er).slice(0, 60)); } }
+  for (const e of own ? [ex] : ex === 'Binance' ? ['Binance', 'Bybit', 'OKX'] : ex === 'Bybit' ? ['Bybit', 'OKX'] : ex === 'Gate' ? ['Gate', 'MEXC'] : ex === 'MEXC' ? ['MEXC', 'Gate'] : ['OKX', 'Bybit', 'Gate']) { try { const K = await get[e](); if (K && K.length >= 20 && K.every((k) => k.h > 0 && k.l > 0)) return K; why.push(e + ' ' + (K ? K.length : 0)); } catch (er) { why.push(e + ' ' + String(er && er.message || er).slice(0, 60)); } }
   klErr = why.join('; ');
   return null;
 }
@@ -816,7 +818,7 @@ async function srvTrades(ex, s, dir) {
   let T = [];
   // размер у Gate и OKX — в контрактах: для долей в процентах это всё равно
   if (ex === 'Gate') { const a = await jf(`https://api.gateio.ws/api/v4/futures/usdt/trades?contract=${gtId(s)}&limit=500`); T = (Array.isArray(a) ? a : []).map((t) => ({ t: Math.round(+t.create_time_ms * 1e3) || +t.create_time * 1e3, u: +t.price * Math.abs(+t.size), b: +t.size > 0 })); }
-  else if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${s}&limit=500`); T = ((j.result && j.result.list) || []).map((t) => ({ t: +t.time, u: +t.price * +t.size, b: t.side === 'Buy' })); }
+  else if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${byTo(s)}&limit=500`); T = ((j.result && j.result.list) || []).map((t) => ({ t: +t.time, u: +t.price * +t.size, b: t.side === 'Buy' })); }
   else if (ex === 'OKX') { const j = await jf(`https://www.okx.com/api/v5/market/trades?instId=${s.replace('USDT', '')}-USDT-SWAP&limit=500`); T = (j.data || []).map((t) => ({ t: +t.ts, u: +t.px * +t.sz, b: t.side === 'buy' })); }
   else { const a = await jf(`https://fapi.binance.com/fapi/v1/aggTrades?symbol=${s}&limit=500`); T = (Array.isArray(a) ? a : []).map((t) => ({ t: +t.T, u: +t.p * +t.q, b: !t.m })); }
   // только последние 15 минут: у тихой монеты 500 сделок — это часы, и старые покупки выдавались за причину движения
@@ -838,14 +840,14 @@ async function srvTrades(ex, s, dir) {
 async function srvOI(ex, s, n) {   // n — за сколько пятиминуток; без него — за час
   if (ex === 'MEXC') return null;
   if (ex === 'Gate') { const a = await jf(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${gtId(s)}&interval=5m&limit=13`), L = (Array.isArray(a) ? a : []).filter((x) => +x.open_interest > 0).sort((x, y) => x.time - y.time); return L.length > 2 ? (+L[L.length - 1].open_interest / +L[n ? Math.max(0, L.length - 1 - n) : 0].open_interest - 1) * 100 : null; }
-  if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${s}&intervalTime=5min&limit=13`); const L = (j.result && j.result.list) || []; return L.length > 2 ? (+L[0].openInterest / +L[n || L.length - 1].openInterest - 1) * 100 : null; }
+  if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${byTo(s)}&intervalTime=5min&limit=13`); const L = (j.result && j.result.list) || []; return L.length > 2 ? (+L[0].openInterest / +L[n || L.length - 1].openInterest - 1) * 100 : null; }
   if (ex === 'OKX') { const j = await jf(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${s.replace('USDT', '')}-USDT-SWAP&period=5m&limit=13`); const L = j.data || []; return L.length > 2 ? (+L[0][1] / +L[n || L.length - 1][1] - 1) * 100 : null; }
   const a = await jf(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${s}&period=5m&limit=13`); return Array.isArray(a) && a.length > 2 ? (+a[a.length - 1].sumOpenInterest / +a[n ? a.length - 1 - n : 0].sumOpenInterest - 1) * 100 : null;
 }
 async function srvFund(ex, s) {
   if (ex === 'MEXC') return null;
   if (ex === 'Gate') { const j = await jf(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${gtId(s)}`); return j && j.funding_rate != null && isFinite(+j.funding_rate) ? +j.funding_rate : null; }
-  if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${s}`); const x = j.result && j.result.list && j.result.list[0]; return x ? +x.fundingRate : null; }
+  if (ex === 'Bybit') { const j = await jf(`https://api.bybit.com/v5/market/tickers?category=linear&symbol=${byTo(s)}`); const x = j.result && j.result.list && j.result.list[0]; return x ? +x.fundingRate : null; }
   if (ex === 'OKX') { const j = await jf(`https://www.okx.com/api/v5/public/funding-rate?instId=${s.replace('USDT', '')}-USDT-SWAP`); return j.data && j.data[0] ? +j.data[0].fundingRate : null; }
   const j = await jf(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${s}`); return j && j.lastFundingRate != null ? +j.lastFundingRate : null;
 }
@@ -869,6 +871,10 @@ function lstCoins(t) {
 }
 // маржа, займы, Binance Alpha, местные сайты OKX: сама монета с биржи не уходит — в список попадает, но не звенит
 const lstMinor = (a) => (a.kind === 'del' && a.ex === 'Binance' && /\b(?:Margin|Loans?|Alpha|Collateral|Earn)\b/.test(a.title) && !/\b(?:Spot|Futures)\b/i.test(a.title)) || /\bOKX (?:Brazil|Australia|TR|US|EEA|Singapore|UAE)\b/.test(a.title);
+// «Binance Futures Will Delist Multiple USDⓈ-M Perpetual Contracts»: какие монеты — написано только внутри анонса. Раньше такие делистинги проходили молча
+const lstMulti = (a) => a.ex === 'Binance' && /\bFutures Will (?:Delist|Launch|List) Multiple\b/i.test(a.title) && !/TradFi/i.test(a.title);
+async function lstBody(a) { try { const j = await jf('https://www.binance.com/bapi/composite/v1/public/cms/article/detail/query?articleCode=' + encodeURIComponent(a.id.slice(3)), 5000);
+  return [...new Set([...String((j && j.data && j.data.body) || '').matchAll(/(?<![A-Z0-9])([A-Z0-9]{1,15})USDT(?![A-Z0-9])/g)].map((m) => m[1]))].slice(0, 30); } catch { return []; } }
 async function lstFetch() {
   const out = [], why = [], ms = (e) => String(e && e.message || e).slice(0, 60);
   try { const j = await jf('https://www.binance.com/bapi/composite/v1/public/cms/article/list/query?type=1&pageNo=1&pageSize=15', 5000); const C = (j && j.data && j.data.catalogs) || []; let n = 0;
@@ -890,16 +896,17 @@ async function srvListings(env, users) {
   const { out, why } = await lstFetch(); const now = Date.now();
   // первый проход по бирже — запоминаем всё без алертов, чтобы не прислать пачку старых анонсов
   const known = {}; for (const r of (await env.DB.prepare('SELECT ex, COUNT(*) AS n FROM lst2 GROUP BY ex').all()).results || []) known[r.ex] = r.n > 0;
-  const fresh = [], A = out.filter((a) => a.title), isF = (a) => known[a.ex] && (!a.t || now - a.t < 6 * 3600e3) && !lstMinor(a) && lstCoins(a.title).length > 0;
+  const fresh = [], A = out.filter((a) => a.title), isF = (a) => known[a.ex] && (!a.t || now - a.t < 6 * 3600e3) && !lstMinor(a) && (lstCoins(a.title).length > 0 || lstMulti(a));
   if (A.length) { const st = env.DB.prepare('INSERT OR IGNORE INTO lst2 (id,seen,al,ex,kind,title,coins,url) VALUES (?,?,?,?,?,?,?,?)'); const res = await env.DB.batch(A.map((a) => st.bind(a.id, now, isF(a) ? 1 : 0, a.ex, a.kind, String(a.title).slice(0, 300), lstCoins(a.title).join(','), a.url || '')));
-    A.forEach((a, i) => { const r = res[i]; if (r && r.meta && r.meta.changes && isF(a)) fresh.push(a); }); }
+    A.forEach((a, i) => { const r = res[i]; if (r && r.meta && r.meta.changes && isF(a)) fresh.push(a); });
+    for (const a of fresh) if (lstMulti(a) && !lstCoins(a.title).length) { a.cs = await lstBody(a); if (a.cs.length) await env.DB.prepare('UPDATE lst2 SET coins=? WHERE id=?').bind(a.cs.join(','), a.id).run(); } }
   if ((await env.KV.get('lstProbe')) !== String(VERSION)) { await env.KV.put('lstProbe', String(VERSION)); await srvLog(env, 'LST', out.length ? 1 : 0, why.join(' · ')); }
   if (Math.floor(now / 60e3) % 60 === 0) { await env.DB.prepare('DELETE FROM lst2 WHERE seen < ?').bind(now - 30 * 864e5).run(); try { await env.DB.prepare("DELETE FROM kc WHERE k LIKE 'gs:%' AND t < ?").bind(now - 864e5).run(); } catch {} }
   const KN = { new: ['🆕', 'Листинг'], del: ['⛔', 'Делистинг'], warn: ['⚠️', 'Предупреждение о делистинге'], ok: ['✅', 'Снято предупреждение о делистинге'] };
   // объявления одной биржи — одним сообщением: Bybit снимает по 7 монет за раз, а раньше всё после пятого терялось
   const G = []; for (const a of fresh) { const g = G.find((x) => x.ex === a.ex && x.kind === a.kind); if (g) g.L.push(a); else G.push({ ex: a.ex, kind: a.kind, url: a.url, L: [a] }); }
   for (const a of G) {
-    const cs = [...new Set(a.L.flatMap((x) => lstCoins(x.title)))].slice(0, 30), k = KN[a.kind] || KN.new, more = a.L.length - 4;
+    const cs = [...new Set(a.L.flatMap((x) => x.cs || lstCoins(x.title)))].slice(0, 30), k = KN[a.kind] || KN.new, more = a.L.length - 4;
     const tt = a.L.slice(0, 4).map((x) => '<i>' + esc(String(x.title).trim().slice(0, 300)) + '</i>').join('\n') + (more > 0 ? `\n<i>… и ещё ${more}</i>` : '');
     const text = `${k[0]} <b>${k[1]} на ${a.ex}</b>${cs.length ? ': ' + cs.map((c) => '<code>' + esc(c) + '</code>').join(', ') : ''}\n${tt}` +
       (a.kind === 'new' ? `\n${a.ex === 'Upbit' ? 'После листинга на Upbit монета часто резко растёт на всех биржах в первые минуты' : 'Монета может резко двигаться сразу после анонса и в момент начала торгов'}` : a.kind === 'ok' ? '\nБиржа сняла с монеты пометку «под риском»: торги продолжаются' : '\nПосле анонса делистинга монету обычно продают') + '\n<i>Сервер 24/7</i>';
@@ -939,7 +946,7 @@ async function srvCardNew(x, ex, fmtP) { const d = await srvCardData(x, ex, fmtP
 // перекос фандинга: |ставка| от 0.1% и до выплаты меньше 10 минут — не больше трёх монет за выплату, текстом (без карточки, чтобы не тратить лимит запросов)
 async function srvFunding(env, T, users) {
   // у OKX в общем списке тикеров нет фандинга — за 10 минут до часа добираем его с Bybit отдельным запросом
-  if ((!T.F || !T.F.length) && new Date().getUTCMinutes() >= 49) { try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) T.F = a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [x.symbol, +x.fundingRate, +x.nextFundingTime, +x.turnover24h]); } } catch {} }
+  if ((!T.F || !T.F.length) && new Date().getUTCMinutes() >= 49) { try { const r = await fetch('https://api.bybit.com/v5/market/tickers?category=linear'); if (r.ok) { const j = await r.json(), a = j && j.result && j.result.list; if (a && a.length) T.F = a.filter((x) => x.symbol.endsWith('USDT') && x.fundingRate !== '' && +x.nextFundingTime > 0).map((x) => [byFrom(x.symbol), +x.fundingRate, +x.nextFundingTime, +x.turnover24h]); if (a && a.length) T.Fx = 'Bybit'; } } catch {} }
   if (!T.F || !T.F.length) return; const now = Date.now();
   const L = T.F.filter((x) => Math.abs(x[1]) >= 0.001 && x[3] >= SRV.minVol && x[2] - now > 0 && x[2] - now <= 10 * 6e4).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
   // отбор монет — как раньше (по монете не чаще раза в 4 часа, если перекос не вырос в полтора раза); но если перекос сразу у нескольких —
@@ -956,9 +963,9 @@ async function srvFunding(env, T, users) {
   if (!Q.length) return;
   const why = (neg) => neg ? 'Шорты платят лонгам: перед выплатой шорты часто закрывают — возможен вынос вверх' : 'Лонги платят шортам: перед выплатой лонги часто закрывают — возможен пролив';
   const frText = (q) => {
-    if (q.length === 1) { const { s, fr, m } = q[0]; return `🛰💸 <b>Перекос фандинга</b> <code>${s.replace('USDT', '')}</code> ${pcS(fr * 100, 3)} — выплата через ${m} мин\n${why(fr < 0)}\n<i>${T.ex} · сервер 24/7</i>`; }
+    if (q.length === 1) { const { s, fr, m } = q[0]; return `🛰💸 <b>Перекос фандинга</b> <code>${s.replace('USDT', '')}</code> ${pcS(fr * 100, 3)} — выплата через ${m} мин\n${why(fr < 0)}\n<i>${T.Fx || T.ex} · сервер 24/7</i>`; }
     const sameM = q.every((x) => x.m === q[0].m), it = (x) => `<code>${x.s.replace('USDT', '')}</code> ${pcS(x.fr * 100, 3)}${sameM ? '' : ` (через ${x.m} мин)`}`, N = q.filter((x) => x.fr < 0), P = q.filter((x) => x.fr >= 0);
-    return `🛰💸 <b>Перекос фандинга</b> у ${q.length} монет${sameM ? ` — выплата через ${q[0].m} мин` : ''}\n` + (N.length && P.length ? `▲ ${N.map(it).join(' · ')}\n${why(true)}\n▼ ${P.map(it).join(' · ')}\n${why(false)}` : `${q.map(it).join(' · ')}\n${why(q[0].fr < 0)}`) + `\n<i>${T.ex} · сервер 24/7</i>`;
+    return `🛰💸 <b>Перекос фандинга</b> у ${q.length} монет${sameM ? ` — выплата через ${q[0].m} мин` : ''}\n` + (N.length && P.length ? `▲ ${N.map(it).join(' · ')}\n${why(true)}\n▼ ${P.map(it).join(' · ')}\n${why(false)}` : `${q.map(it).join(' · ')}\n${why(q[0].fr < 0)}`) + `\n<i>${T.Fx || T.ex} · сервер 24/7</i>`;
   };
   for (const u of users) {
     const pr = await getPrefs(env, u); if (pr.pause || pr.fr === 0 || (pr.quiet && isQuietNow())) continue;
@@ -1000,7 +1007,7 @@ const cUnit = (s, p) => { const m = String(s).match(/^(1000000|10000|1000|1M)(?=
 const cSame = (p, u) => !(p > 0 && u > 0) || Math.abs(Math.log(p / u)) < 0.5;
 async function whyTrades(ex, s, main) {
   const b = s.replace(/USDT$/, ''), n = ex === main ? b : cBase(s);
-  if (ex === 'Bybit') { const r = await jf(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${s}&limit=500`, 2500); return ((r.result && r.result.list) || []).map((x) => ({ t: +x.time, d: x.side === 'Buy' ? 1 : -1, p: +x.price, u: +x.price * +x.size })); }
+  if (ex === 'Bybit') { const r = await jf(`https://api.bybit.com/v5/market/recent-trade?category=linear&symbol=${byTo(s)}&limit=500`, 2500); return ((r.result && r.result.list) || []).map((x) => ({ t: +x.time, d: x.side === 'Buy' ? 1 : -1, p: +x.price, u: +x.price * +x.size })); }
   if (ex === 'Binance') { const a = await jf(`https://fapi.binance.com/fapi/v1/aggTrades?symbol=${s}&limit=500`, 2500); return (Array.isArray(a) ? a : []).map((x) => ({ t: +x.T, d: x.m ? -1 : 1, p: +x.p, u: +x.p * +x.q })); }
   if (ex === 'OKX') { const id = n + '-USDT-SWAP', [r, c] = await Promise.all([jf(`https://www.okx.com/api/v5/market/trades?instId=${id}&limit=500`, 2500), jf(`https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=${id}`, 2500)]), ct = c && c.data && c.data[0] ? +c.data[0].ctVal : 0; const L = ct > 0 ? ((r && r.data) || []).map((x) => ({ t: +x.ts, d: x.side === 'buy' ? 1 : -1, p: +x.px, u: +x.px * +x.sz * ct })) : []; L.ct = ct; return L; }
   if (ex === 'Gate') { const id = n + '_USDT', [r, c] = await Promise.all([jf(`https://api.gateio.ws/api/v4/futures/usdt/trades?contract=${id}&limit=500`, 2500), jf(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${id}`, 2500)]), ct = c ? +c.quanto_multiplier : 0; return ct > 0 && Array.isArray(r) ? r.map((x) => ({ t: Math.round(+x.create_time_ms * 1e3) || +x.create_time * 1e3, d: +x.size > 0 ? 1 : -1, p: +x.price, u: Math.abs(+x.size) * +x.price * ct })) : []; }
@@ -1085,7 +1092,8 @@ async function srvScan(env, plan) {
             await env.DB.prepare('INSERT OR REPLACE INTO srvimg (k,b) VALUES (?,?)').bind('t' + k, btoa(s)).run(); await srvLog(env, 'TESTIMG' + k, r3.ok ? 1 : 0, r3.status + ' ' + (r3.headers.get('x-quickchart-error') || '') + ' ' + b.length); } catch (e) { await srvLog(env, 'TESTIMG' + k, 0, String(e && e.message || e)); } } } } } } catch {}
   // минута — по расписанию, а не по часам: запуск бывает на границе минут, и два снимка попадали в одну минуту, а соседняя пропадала
   const m = Math.floor((plan || Date.now()) / 60e3), cur = {}, RG = {};
-  for (const [s, p, v, rg] of T.L) if (p > 0 && v >= SRV.minVol) { cur[s] = [p, v]; RG[s] = rg || 0; }
+  // помним и монеты с оборотом поменьше: «проснувшаяся» монета проходит $5M как раз во время пампа, и без прошлых снимков сигнал опаздывал на 5–30 минут или пропадал (ACU, MAGIC, GRASS, APR 29–30.12)
+  for (const [s, p, v, rg] of T.L) if (p > 0 && v >= SRV.mem) { cur[s] = [p, v]; RG[s] = rg || 0; }
   await env.DB.prepare('INSERT OR REPLACE INTO px (m,ex,data) VALUES (?,?,?)').bind(m, T.ex, JSON.stringify(cur)).run();
   if (m % 10 === 0) { await env.DB.prepare('DELETE FROM px WHERE m < ?').bind(m - 20).run(); await env.DB.prepare('DELETE FROM srvlog WHERE t < ?').bind(Date.now() - 3 * 864e5).run(); await env.DB.prepare('DELETE FROM smsg WHERE a < ?').bind(Date.now() - 864e5).run(); try { await env.DB.prepare('DELETE FROM sig WHERE t < ?').bind(Date.now() - 30 * 864e5).run(); } catch {} }
   // снимки той же биржи минуту, 5 и 15 минут назад; если cron пропустил минуту — берём соседнюю
@@ -1097,18 +1105,22 @@ async function srvScan(env, plan) {
   if (!users.length && env.OWNER_ID) users = [String(env.OWNER_ID).trim()];
   try { await srvFunding(env, T, users); } catch (e) { await srvLog(env, 'FR', 0, String(e && e.message || e)); }
   if (!snap[5] || !snap[15]) return; // копим историю первые 15 минут
-  const sig = [], cand = [];
+  const sig = [], cand = [], chk = [];
   for (const s in cur) {
-    const [p, v] = cur[s], a5 = snap[5][s], a15 = snap[15][s], a1 = snap[1] && snap[1][s]; if (!a5 || !a15) continue;
+    const [p, v] = cur[s]; if (v < SRV.minVol) continue;
+    const a5 = snap[5][s], a15 = snap[15][s], a1 = snap[1] && snap[1][s]; if (!a5 || !a15) continue;
     const c1 = a1 ? (p / a1[0] - 1) * 100 : 0, c5 = (p / a5[0] - 1) * 100, c15 = (p / a15[0] - 1) * 100, avg5 = v / 288, rv = avg5 > 0 ? Math.max(0, volAdd(T.ex, p, v, a5) / avg5 + 1) : 0;
     // быстрый импульс за последнюю минуту — чтобы не ждать, пока движение наберётся за 5–15 минут
     const rv1 = a1 && avg5 > 0 ? Math.max(0, volAdd(T.ex, p, v, a1) / (v / 1440)) : 0;
     const rg = RG[s] || 0;
     if (cross) { const mg = Math.max(Math.abs(c1) / SRV.imp1, Math.abs(c5) / SRV.imp5, c15 / SRV.pump15); if (mg >= 0.9 && Math.max(Math.abs(c1), Math.abs(c5), Math.abs(c15)) < 60) cand.push([mg, s, v, rg]); continue; }
-    const x = srvRule(s, p, c1, c5, c15, a1 ? rv1 : null, rv, rg); if (x) sig.push(x);
+    const x = srvRule(s, p, c1, c5, c15, a1 ? rv1 : null, rv, rg); if (x) sig.push(x); else if (srvRule(s, p, c1, c5, c15, 99, 99, rg)) chk.push([srvMag({ c1, c5, c15 }), s, v, rg]);
   }
   // кандидаты после смены биржи: не больше четырёх самых сильных, каждому — один запрос свечей
-  for (const [, s, v, rg] of cand.sort((a, b) => b[0] - a[0]).slice(0, 4)) { if (SUB > 24) break; const K = await srvKlines(T.ex, s, 40), x = K && srvByK(s, K, v, rg); if (x) sig.push(x); }
+  for (const [, s, v, rg] of cand.sort((a, b) => b[0] - a[0]).slice(0, 4)) { if (SUB > 24) break; const K = await srvKlines(T.ex, s, 40, true), x = K && srvByK(s, K, v, rg); if (x) sig.push(x); }
+  // цена прошла порог, а объёма «не видно»: суточная сумма заодно теряет сделки суточной давности, и если вчера в это время было бурно, рост объёма прячется (TRUST 29.12: +10% без сообщения).
+  // Таким монетам — не больше двух за минуту — считаем объём по минутным свечам
+  let nk = 0; for (const [, s, v, rg] of chk.sort((a, b) => b[0] - a[0]).slice(0, 12)) { if (nk >= 2 || SUB > 16) break; const mv = await env.DB.prepare('SELECT t FROM srvd WHERE k=?').bind('mv:' + s).first(); if (mv && Date.now() - mv.t < 10 * 6e4) continue; nk++; const K = await srvKlines(T.ex, s, 40, true), x = K && srvByK(s, K, v, rg); if (x) sig.push(x); }
   if (!sig.length) return;
   sig.sort((a, b) => Math.abs(b.c1) - Math.abs(a.c1) || Math.abs(b.c15) - Math.abs(a.c15));
   const now = Date.now();
