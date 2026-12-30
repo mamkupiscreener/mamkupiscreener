@@ -13,6 +13,7 @@ function frAlChk(){if(cfg.frAl===false||!mkLead)return;const thr=(cfg.frAlP||.1)
  for(const k in FRAL)if(now-FRAL[k]>12*36e5)delete FRAL[k]}
 const arr=r=>{if(!Array.isArray(r))throw new Error(r.msg||'ошибка');return r};
 let oiAcc=lsGet('oiacc',{});for(const k in oiAcc)if(!k.startsWith('astnh')&&!Array.isArray(oiAcc[k])||k.startsWith('bgx')&&oiAcc[k].some(z=>!z||z[1]>5e6))delete oiAcc[k];let oiAccT=0;
+for(const k of Object.keys(oiAcc))if(/^(bgt|hl)[^a-z]/.test(k)){oiAcc['1'+k]=oiAcc[k].map(z=>[z[0],z[1]/2]);delete oiAcc[k]}   // накоплено до поправки «одна сторона» — чтобы на графике не было ступеньки вниз вдвое
 function oiAccSave(){if(Date.now()-oiAccT<20000)return;oiAccT=Date.now();const lim=Date.now()-24*36e5;for(const k in oiAcc){oiAcc[k]=oiAcc[k].filter(x=>x[0]>lim);if(!oiAcc[k].length)delete oiAcc[k]}try{localStorage.setItem('oiacc',JSON.stringify(oiAcc))}catch(e){erq(e)}}
 // запрос к бирже: сначала напрямую, при запрете браузера — через воркер. У воркера дневной лимит запросов общий с ботом, поэтому зря его не тратим:
 // «такой монеты нет» (400/404) — ответ окончательный; раздел биржи, который трижды подряд не пустил напрямую, а через воркер ответил, 10 минут идёт сразу через воркер.
@@ -51,24 +52,26 @@ async function oiGet(e,s){const L=kxN(s),k=e+s;if(L.length<2||e==='bin'||e==='by
 // p — цена на бирже, s — имя там (с USDT), S — имя у нас
 function pxOur(p,s,S){const q=D[S]&&D[S].p*kx(s).m/kx(S).m;return !(p>0&&q>0&&Math.abs(Math.log(p/q))>.92)}
 function oiSame(p,s,S){if(!pxOur(p,s,S))throw new Error('нет монеты')}
+// Gate, Bitget и Hyperliquid складывают лонги и шорты вместе, остальные считают одну сторону: их ОИ выглядел вдвое больше, чем есть. Делим пополам.
+// Проверено 30.12: у Gate total_size ровно вдвое больше position_size на всех 1028 контрактах, Bitget сам отдаёт oneSideOpenInterest, у Hyperliquid все 177 чисел чётные в минимальных лотах (у OKX, MEXC и Aster — как попало)
 async function oiGet1(e,s,S=s){   // S — имя на Binance, по нему берём цену
  const b=s.replace('USDT','');let a,hist=true,mult=1;
  if(e==='bin')a=arr(await j(`${F}/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`)).map(x=>[+x.timestamp,+x.sumOpenInterest]);
  else if(e==='byb')a=(await jx(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${byN(s)}&intervalTime=5min&limit=200`)).result.list.map(x=>[+x.timestamp,+x.openInterest]);
  else if(e==='okx'){const r=await jx(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${b}-USDT-SWAP&period=5m&limit=100`);if(!r.data||!r.data.length)throw new Error('нет монеты');oiSame(r.data[0][3]/r.data[0][2],s,S);a=r.data.map(x=>[+x[0],+x[2]])}
- else if(e==='gat'){const c=b+'_USDT';if(Object.keys(gtCt).length&&!gtCt[c])throw new Error('нет монеты');const [st,ct]=await Promise.all([jx(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${c}&interval=5m&limit=200`),jx(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${c}`)]);oiSame(+ct.last_price,s,S);a=st.map(x=>[x.time*1000,x.open_interest*(+ct.quanto_multiplier||1)])}
+ else if(e==='gat'){const c=b+'_USDT';if(Object.keys(gtCt).length&&!gtCt[c])throw new Error('нет монеты');const [st,ct]=await Promise.all([jx(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${c}&interval=5m&limit=200`),jx(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${c}`)]);oiSame(+ct.last_price,s,S);a=st.map(x=>[x.time*1000,x.open_interest*(+ct.quanto_multiplier||1)/2])}
  else if(e==='htx'){const r=await jx(`https://api.hbdm.com/linear-swap-api/v1/swap_his_open_interest?contract_code=${b}-USDT&period=5min&amount_type=2&size=200`);if(!r.data||!r.data.tick||!r.data.tick.length)throw new Error('нет монеты');a=r.data.tick.map(x=>[+x.ts,+x.volume])}
  else if(e==='ast'&&!acc.astnh){try{const r=await jx(`https://fapi.asterdex.com/futures/data/openInterestHist?symbol=${s}&period=5m&limit=500`);if(Array.isArray(r)&&r.length)a=r.map(x=>[+x.timestamp,+x.sumOpenInterest]);else acc.astnh=1}catch(er){acc.astnh=1}}
  if(!a){hist=false;let v;
-  if(e==='bgt')v=+(await jx(`https://api.bitget.com/api/v2/mix/market/open-interest?symbol=${s}&productType=USDT-FUTURES`)).data.openInterestList[0].size;
+  if(e==='bgt')v=+(await jx(`https://api.bitget.com/api/v2/mix/market/open-interest?symbol=${s}&productType=USDT-FUTURES`)).data.openInterestList[0].size/2;
   else if(e==='bgx'){const r=await jx(`https://open-api.bingx.com/openApi/swap/v2/quote/openInterest?symbol=${b}-USDT`);if(!r.data)throw new Error('нет монеты');const pr=D[S]&&D[S].p*kx(s).m/kx(S).m;if(!pr)throw new Error('нет цены');v=+r.data.openInterest/pr}
   else if(e==='mexc'){const c=b+'_USDT',[t,dd]=await Promise.all([jx(`https://contract.mexc.com/api/v1/contract/ticker?symbol=${c}`),acc['mx'+c]?Promise.resolve(acc['mx'+c]):jx(`https://contract.mexc.com/api/v1/contract/detail?symbol=${c}`)]);acc['mx'+c]=dd;if(!t.data||!dd.data)throw new Error('нет монеты');oiSame(+t.data.lastPrice,s,S);v=+t.data.holdVol*(+dd.data.contractSize||1)}
   else if(e==='kuc'){const r=await jx(`https://api-futures.kucoin.com/api/v1/contracts/${b==='BTC'?'XBT':b}USDTM`);if(!r.data)throw new Error('нет монеты');oiSame(+r.data.markPrice,s,S);mult=+r.data.multiplier||1;v=+r.data.openInterest*mult}
   else if(e==='ast')v=+(await jx(`https://fapi.asterdex.com/fapi/v1/openInterest?symbol=${s}`)).openInterest;
   else if(e==='krk'){const now=Date.now();if(!acc._krk||now-acc._krk.t>20000)acc._krk={t:now,d:(await jx('https://futures.kraken.com/derivatives/api/v3/tickers')).tickers};const k=(b==='BTC'?'XBT':b),x=acc._krk.d.find(z=>z.symbol==='PF_'+k+'USD');if(!x)throw new Error('нет монеты');oiSame(+x.markPrice,b,S);v=+x.openInterest}
-  else if(e==='hl'){const now=Date.now();if(!acc._hl||now-acc._hl.t>15000)acc._hl={t:now,d:await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"metaAndAssetCtxs"}'})};const r=acc._hl.d,i=r[0].universe.findIndex(u=>u.name===b||kx(s).m===1e3&&u.name==='k'+kx(s).b);if(i<0)throw new Error('нет монеты');oiSame(+r[1][i].markPx,s,S);v=+r[1][i].openInterest}
+  else if(e==='hl'){const now=Date.now();if(!acc._hl||now-acc._hl.t>15000)acc._hl={t:now,d:await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"metaAndAssetCtxs"}'})};const r=acc._hl.d,i=r[0].universe.findIndex(u=>u.name===b||kx(s).m===1e3&&u.name==='k'+kx(s).b);if(i<0)throw new Error('нет монеты');oiSame(+r[1][i].markPx,s,S);v=+r[1][i].openInterest/2}
   else throw new Error('нет данных');
-  if(!(v>=0))throw new Error('нет монеты');if(e==='bgt'||e==='kuc'){const h=await oiHist(e,s,v,mult);if(h){h.hist=true;return h}}const key=e+s,z=oiAcc[key]=oiAcc[key]||[],now=Date.now();if(!z.length||now-z[z.length-1][0]>=25000)z.push([now,v]);else z[z.length-1]=[now,v];oiAccSave();a=z.slice()}
+  if(!(v>=0))throw new Error('нет монеты');if(e==='bgt'||e==='kuc'){const h=await oiHist(e,s,v,mult);if(h){h.hist=true;return h}}const key=(e==='bgt'||e==='hl'?'1':'')+e+s,z=oiAcc[key]=oiAcc[key]||[],now=Date.now();if(!z.length||now-z[z.length-1][0]>=25000)z.push([now,v]);else z[z.length-1]=[now,v];oiAccSave();a=z.slice()}
  a.sort((x,y)=>x[0]-y[0]);if(!a.length)throw new Error('нет данных');a.hist=hist;return a}
 const uq=a=>[...new Map(a.map(d=>[d.time,d])).values()];
 function agg(a,sec){const bk=new Map(),out=[];let pc=null;for(const x of a){const k=Math.floor(x[0]/1000/sec)*sec;if(!bk.has(k))bk.set(k,[]);bk.get(k).push(x[1])}
@@ -88,7 +91,7 @@ async function oiLong(e,s,t){const P=OIP[t],n=OIN[e+s],b=n||s.replace('USDT','')
  if(e==='bin'){if(window.bnBan&&bnBan())throw new Error('пауза Binance');r=arr(await j(`${F}/futures/data/openInterestHist?symbol=${s}&period=${P[0]}&limit=500`)).map(x=>[+x.timestamp,+x.sumOpenInterest])}
  else if(e==='byb')r=(await jx(`https://api.bybit.com/v5/market/open-interest?category=linear&symbol=${byN(s)}&intervalTime=${P[1]}&limit=200`)).result.list.map(x=>[+x.timestamp,+x.openInterest]);
  else if(e==='okx')r=(await jx(`https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-history?instId=${b}-USDT-SWAP&period=${P[2]}&limit=100`)).data.map(x=>[+x[0],+x[2]]);
- else if(e==='gat'){const c=b+'_USDT',[st,ct]=await Promise.all([jx(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${c}&interval=${P[3]}&limit=200`),jx(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${c}`)]);r=st.map(x=>[x.time*1000,x.open_interest*(+ct.quanto_multiplier||1)])}
+ else if(e==='gat'){const c=b+'_USDT',[st,ct]=await Promise.all([jx(`https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=${c}&interval=${P[3]}&limit=200`),jx(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${c}`)]);r=st.map(x=>[x.time*1000,x.open_interest*(+ct.quanto_multiplier||1)/2])}
  else if(e==='bgt')r=(await jx(`https://api.bitget.com/api/v3/market/open-interest-history?symbol=${b}USDT&period=${P[4]}`)).data.list.map(x=>[+x.timestamp,+x.openInterest,+x.oneSideOpenInterest]);
  return r&&r.filter(x=>x[0]>0&&x[1]>0).map(x=>d===1?x:[x[0],x[1]/d,x[2]/d]).sort((x,y)=>x[0]-y[0])}
 function oiFull(e,s,a){const t=TSEC[tf],now=Date.now();if(!e||!OIP[t]||a.hist===false||!a.length||!/^(bin|byb|okx|gat|bgt)$/.test(e))return a;const k=e+'|'+s+'|'+t;let c=OIL.get(k);
