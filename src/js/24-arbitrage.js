@@ -18,9 +18,12 @@ const abMu=(p,m)=>m===1?p:+(p*m).toPrecision(10);   // без хвостов в�
 // цена без хвостов вроде 98.80987999999999 и без записи 1.2e-7
 const abNum=v=>{const n=+(+v).toPrecision(10);return n&&Math.abs(n)<1e-6?n.toFixed(14).replace(/0+$/,''):String(n)};
 const abPx=(x,p)=>abNum(x.mu&&x.mu!==1?+(p/x.mu).toPrecision(8):p);
-const abKey=(k,raw)=>{const n=abN(raw);return ABAL[k+'|'+n]||n};
+// kPEPE на Hyperliquid — это 1000PEPE: без этого живые цены таких монет не доходили, а стакан kNEIRO не открывался вовсе
+const abHl=n=>String(n).replace(/^k(?=[A-Z])/,'1000'),abKey=(k,raw)=>{const n=abN(k==='hl'?abHl(raw):raw);return ABAL[k+'|'+n]||n};
 async function abFetch(k){const M=new Map(),put=(raw,b,a,l,fr,v,iv,nf)=>{const [s,mu]=abAl(k,raw,l||b);if(!(l>0||b>0))return;if(mu!==1){b=abMu(b,mu);a=abMu(a,mu);l=abMu(l,mu)}const o=M.get(s);M.set(s,Object.assign(o||{},{raw,b:b>0?b:l,a:a>0?a:l,l:l||((b+a)/2),fr:fr!=null&&!isNaN(fr)?fr*100:null,v:v||0,iv:iv||8,nf:nf||0,mu}))};
- if(k==='bin'){const FI=(window.bnBan&&bnBan())?((ABM.binfi||{}).d||{}):await abMeta('binfi',F+'/fapi/v1/fundingInfo',30*6e4,a=>{const o={};(a||[]).forEach(x=>o[x.symbol]=+x.fundingIntervalHours);return o});for(const s in D){const d=D[s];if(d.p&&!d.dead)put(s,d.bid||d.p,d.ask||d.p,d.p,d.fr,d.vol,FI[s]||8,d.nf)}return M}
+ if(k==='bin'){const FI=(window.bnBan&&bnBan())?((ABM.binfi||{}).d||{}):await abMeta('binfi',F+'/fapi/v1/fundingInfo',30*6e4,a=>{const o={};(a||[]).forEach(x=>o[x.symbol]=+x.fundingIntervalHours);return o});/* цены покупки и продажи Binance: раньше вместо них стояла последняя сделка, и связки с Binance выходили выгоднее, чем есть, — на 0.02–0.2%, на редко торгуемых монетах на проценты */
+  let BT={};if(!(window.bnBan&&bnBan())&&!(window.bnBusy&&bnBusy()))try{for(const x of await j(F+'/fapi/v1/ticker/bookTicker'))BT[x.symbol]=x}catch(e){erq(e)}
+  for(const s in D){const d=D[s],q=BT[s]||{};if(d.p&&!d.dead)put(s,+q.bidPrice||d.p,+q.askPrice||d.p,d.p,d.fr,d.vol,FI[s]||8,d.nf)}return M}
  if(k==='byb'){(await jx('https://api.bybit.com/v5/market/tickers?category=linear')).result.list.forEach(t=>{if(t.symbol.endsWith('USDT'))put(t.symbol,+t.bid1Price,+t.ask1Price,+t.lastPrice,+t.fundingRate,+t.turnover24h,+t.fundingIntervalHour||8,+t.nextFundingTime)})}
  else if(k==='okx'){const OM=await abMeta('okxfr','https://www.okx.com/api/v5/public/funding-rate?instId=ANY',60000,r=>{const o={};(r.data||[]).forEach(x=>{const t=+x.fundingTime,n=+x.nextFundingTime;o[x.instId]={fr:+x.fundingRate,iv:n>t?Math.round((n-t)/36e5)||8:8,nf:t}});return o});(await jx('https://www.okx.com/api/v5/market/tickers?instType=SWAP')).data.forEach(t=>{const m=OM[t.instId]||{};if(t.instId.endsWith('-USDT-SWAP'))put(t.instId,+t.bidPx,+t.askPx,+t.last,m.fr,+t.volCcy24h*+t.last,m.iv,m.nf)})}
  else if(k==='bgt'){const FM=await abMeta('bgtfr','https://api.bitget.com/api/v2/mix/market/current-fund-rate?productType=USDT-FUTURES',60000,r=>{const o={};(r.data||[]).forEach(x=>o[x.symbol]={iv:+x.fundingRateInterval||8,nf:+x.nextUpdate||0});return o});(await jx('https://api.bitget.com/api/v2/mix/market/tickers?productType=USDT-FUTURES')).data.forEach(t=>{const m=FM[t.symbol]||{};put(t.symbol,+t.bidPr,+t.askPr,+t.lastPr,+t.fundingRate,+t.usdtVolume,m.iv,m.nf)})}
@@ -28,7 +31,7 @@ async function abFetch(k){const M=new Map(),put=(raw,b,a,l,fr,v,iv,nf)=>{const [
  // у MEXC период выплат у каждой монеты свой (1, 4 или 8 ч). Без него часовой фандинг считался восьмичасовым и рисовал связки с выдуманной прибылью: не узнали период — фандинг не показываем
  else if(k==='mexc'){const MM=await abMeta('mxfr','https://contract.mexc.com/api/v1/contract/funding_rate',6e5,r=>{const o={};(r.data||[]).forEach(x=>o[x.symbol]={iv:+x.collectCycle||8,nf:+x.nextSettleTime||0});return o});(await jx('https://contract.mexc.com/api/v1/contract/ticker')).data.forEach(t=>{if(String(t.symbol).endsWith('_USDT')){const m=MM[t.symbol];put(t.symbol,+t.bid1,+t.ask1,+t.lastPrice,m?+t.fundingRate:null,+t.amount24,m&&m.iv,m&&nfUp(m))}})}
  else if(k==='bgx'){(await jx('https://open-api.bingx.com/openApi/swap/v2/quote/ticker')).data.forEach(t=>{if(String(t.symbol).endsWith('-USDT'))put(t.symbol,+t.bidPrice,+t.askPrice,+t.lastPrice,null,+t.quoteVolume)})}
- else if(k==='hl'){const r=await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"metaAndAssetCtxs"}'});r[0].universe.forEach((u,i)=>{const c=r[1][i];if(c&&!u.isDelisted){const m=M.size;put(u.name.replace(/^k(?=[A-Z])/,'1000'),0,0,+(c.midPx||c.markPx),+c.funding,+c.dayNtlVlm,1,Math.ceil(Date.now()/36e5)*36e5);const e=M.get(abN(u.name.replace(/^k(?=[A-Z])/,'1000')));if(e)e.raw=u.name}})}
+ else if(k==='hl'){const r=await jx('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"metaAndAssetCtxs"}'});r[0].universe.forEach((u,i)=>{const c=r[1][i];if(c&&!u.isDelisted){put(abHl(u.name),0,0,+(c.midPx||c.markPx),+c.funding,+c.dayNtlVlm,1,Math.ceil(Date.now()/36e5)*36e5);const e=M.get(abKey(k,u.name));if(e)e.raw=u.name}})}
  else if(k==='ast'){const AM=await abMeta('astfi','https://fapi.asterdex.com/fapi/v1/fundingInfo',30*6e4,r=>{const o={};(Array.isArray(r)?r:[]).forEach(x=>o[x.symbol]=+x.fundingIntervalHours);return o}),[bk,pi]=await Promise.all([jx('https://fapi.asterdex.com/fapi/v1/ticker/bookTicker'),jx('https://fapi.asterdex.com/fapi/v1/premiumIndex').catch(()=>[])]);const fr={},nf={};pi.forEach(x=>{fr[x.symbol]=+x.lastFundingRate;nf[x.symbol]=+x.nextFundingTime});bk.forEach(t=>put(t.symbol,+t.bidPrice,+t.askPrice,(+t.bidPrice+ +t.askPrice)/2,fr[t.symbol],0,AM[t.symbol]||8,nf[t.symbol]))}
  else if(k==='bin.s'){(await (await fetch('https://api.binance.com/api/v3/ticker/bookTicker')).json()).forEach(t=>{if(t.symbol.endsWith('USDT'))put(t.symbol,+t.bidPrice,+t.askPrice,(+t.bidPrice+ +t.askPrice)/2,null,0)})}
  else if(k==='byb.s'){(await jx('https://api.bybit.com/v5/market/tickers?category=spot')).result.list.forEach(t=>{if(t.symbol.endsWith('USDT'))put(t.symbol,+t.bid1Price,+t.ask1Price,+t.lastPrice,null,+t.turnover24h)})}
@@ -57,7 +60,7 @@ function abDepth(askL,bidL,fee,min){let i=0,jj=0,ra=askL[0]?askL[0][1]:0,rb=bidL
   pts.forEach(P=>{if(at[P]==null&&usd+add>=P){const qq=(P-usd)/pa;at[P]=((rev+qq*pb)/(cost+qq*pa)-1)*100-fee}});usd+=add;cost+=q*pa;rev+=q*pb;ra-=q;rb-=q;if(ra<=1e-12){i++;ra=askL[i]?askL[i][1]:0}if(rb<=1e-12){jj++;rb=bidL[jj]?bidL[jj][1]:0}}
  return {usd,at,avg:cost?((rev/cost-1)*100-fee):null}}
 async function abDeep(o){const key=o.s+'|'+o.bu.k+'|'+o.se.k;try{const [b1,b2]=await Promise.all([abBook(o.bu.k,o.bu.x.raw),abBook(o.se.k,o.se.x.raw)]);if(!b1.A.length||!b2.B.length)throw new Error('пустой стакан');const fee=o.fee;   // у «спот ⇄ спот» комиссия берётся один раз, а не дважды: раньше стакан таких связок всегда казался пустым
-  ABL[key]=Object.assign(ABL[key]||{},{dp:abDepth(b1.A,b2.B,fee,Math.max(0,cfg.abNetMin??0)),bk:[b1,b2],dt:Date.now(),de:''})}catch(e){ABL[key]=Object.assign(ABL[key]||{},{de:e.message,dt:Date.now()})}}
+  ABL[key]=Object.assign(ABL[key]||{},{dp:abDepth(b1.A,b2.B,fee,Math.max(0,cfg.abNetMin??0)),bk:[b1,b2],dt:Date.now(),at:Date.now(),de:''})}catch(e){const L=ABL[key]||(ABL[key]={});L.de=e.message;L.dt=Date.now();/* стакан не пришёл — прежний расчёт годится минуту, а не бесконечно: по нему приходили бы алерты */if(L.dp&&Date.now()-(L.at||0)>6e4)L.dp=L.bk=null}}
 const fr8=x=>x&&x.fr!=null?x.fr/(x.iv||8)*8:null,frH=x=>x&&x.fr!=null?x.fr/(x.iv||8):0;
 const abFeeOf=(a,b)=>cfg.abFee===false?0:((ABFEE[a]||.1)+(ABFEE[b]||.1))*2;
 // статус ввода/вывода (публично отдают только Gate и Bitget)
@@ -110,7 +113,7 @@ function abPairs(md){const [ex,syms]=abSyms(),out=[],now=Date.now();
   out.push({s,sp,net,fee,bu,se,L,vol,fd,key,age:now-st.t0,wd:[abWs(bu.k,s),abWs(se.k,s)]})});
  return out.sort((a,b)=>b.net-a.net)}
 // сколько $ реально проходит по стаканам прямо сейчас (null — ещё не проверили)
-const abReal=o=>{const L=ABL[o.key];return L&&L.dp&&Date.now()-L.dt<6e4?L.dp.usd:null};
+const abReal=o=>{const L=ABL[o.key];return L&&L.dp&&Date.now()-(L.at||L.dt)<6e4?L.dp.usd:null};
 // «спот ⇄ спот» — только эта вкладка и считает перевод монеты; в остальных алерты идут по всем связкам
 const abAlL=()=>cfg.abMode==='ss'?AB:ABA;
 const abAlFit=o=>!o.fund&&o.net>=cfg.abAlP&&o.vol>=(cfg.abVol||5)*1e6&&o.age>=(cfg.abAge||0)*1000;

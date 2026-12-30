@@ -109,10 +109,10 @@ function rbBook(ex,s,B,A){if(!B.length||!A.length)return;{const m=rbMul(s,B[0][0
  if(st.lt&&now-st.lt<250){st.B=B;st.A=A;return}st.lt=now;B=B.slice().sort((a,b)=>b[0]-a[0]).slice(0,20);A=A.slice().sort((a,b)=>a[0]-b[0]).slice(0,20);const mid=(B[0][0]+A[0][0])/2;st.B=B;st.A=A;for(const L of [B,A])for(let i=1;i<L.length;i++){const d=Math.abs(L[i][0]-L[i-1][0]);if(d>0&&!(d>=st.tick*.99))st.tick=d}/* шаг цены — по соседним строкам стакана, а не по первому сдвигу */if(BKR)bkRun(ex,s,st,B,A,now);
  if(st.pv)[[B,st.pv.B,'BUY'],[A,st.pv.A,'SELL']].forEach(([L,P,side])=>{const cnt=new Map();L.concat(P).forEach(x=>cnt.set(x[1],(cnt.get(x[1])||0)+1));const old=new Map(P.slice(1).map(x=>[x[1],x[0]]));
   // лесенка маркетмейкера: если за одно обновление сдвинулись сразу 3+ заявки — это перестановка всего стакана, а не один робот
-  const MV=L.slice(1).filter(([pr,q])=>{const op=old.get(q);return cnt.get(q)===2&&op!=null&&op!==pr});if(MV.length>=3){const Q=st.mq||(st.mq=new Map());if(Q.size>400)Q.clear();for(const x of MV)Q.set(side+x[1],now);st.mmT=now;st.mmN=(st.mmN||0)+1;for(const kk in st.mv)if(kk.startsWith(side))delete st.mv[kk];return}
+  const MV=L.slice(1).filter(([pr,q])=>{const op=old.get(q);return cnt.get(q)===2&&op!=null&&op!==pr});if(MV.length>=3){const Q=st.mq||(st.mq=new Map());if(Q.size>400)Q.clear();for(const x of MV)Q.set(side+x[1],now);for(const kk in st.mv)if(kk.startsWith(side))delete st.mv[kk];return}
   L.slice(1).forEach(([pr,q])=>{if(cnt.get(q)!==2||pr*q<cfg.rbMin)return;const op=old.get(q);if(op==null||op===pr)return;const key=side+q,m=st.mv[key]||(st.mv[key]={n:0,t:now,ds:[],pm0:(D[s]&&D[s].p)||mid});const gap=now-(m.ts||m.t);m.ts=now;m.n++;m.t=now;m.p=pr;const dd=Math.abs(pr/mid-1)*100;m.ds.push(dd);if(m.ds.length>20)m.ds.shift();
    const av=m.ds.reduce((a,x)=>a+x,0)/m.ds.length,dcv=av?Math.sqrt(m.ds.reduce((a,x)=>a+(x-av)**2,0)/m.ds.length)/av:0;
-   if(m.n>=cfg.rbMv){const dp=(D[s]&&D[s].p)||mid,Bs=side==='BUY';rbHit({ex,s,type:'mover',side,q,p:pr,usd:pr*q,n:m.n,dist:dd,dcv,push:(Bs?dp/m.pm0-1:1-dp/m.pm0)*100,near:dd<=(cfg.rbMvNear||1),gap})}})});
+   if(m.n>=Math.max(cfg.rbMv||3,8)){const dp=(D[s]&&D[s].p)||mid,Bs=side==='BUY';rbHit({ex,s,type:'mover',side,q,p:pr,usd:pr*q,n:m.n,dist:dd,dcv,push:(Bs?dp/m.pm0-1:1-dp/m.pm0)*100,near:dd<=(cfg.rbMvNear||1),gap})}})});
  st.pv={B,A};
  if(!st.cl||now-st.cl>10000){st.cl=now;if(st.up)upSweep(st.up,now-90000);for(const kk in st.mv)if(now-st.mv[kk].t>120000)delete st.mv[kk];for(const kk in st.ice)if(now-st.ice[kk].t>20000)delete st.ice[kk]}}
 const rbMuted=(s,q)=>(cfg.rbMute||[]).some(m=>m.s===s&&Math.abs(q/m.q-1)<=Math.max(.05,(cfg.rbTol||0)/100));
@@ -122,15 +122,15 @@ function rbConf(x){if(x.type==='uptick'){const cl=v=>Math.max(0,Math.min(1,v));c
  else{s=.45*cl((x.n-1)/8)+.25*cl(1-(x.dcv||0)/.6)+.2*dur+.1*(rnd(x.q)?0:1)}
  return Math.round(s*100)}
 let rbVer=0;
-function rbIsMM(r){if(r.type!=='uptick'&&r.type!=='mover')return false;const st=rbBk[r.ex+'|'+r.s],now=Date.now(),os=r.side==='BUY'?'SELL':'BUY',near=q=>Math.abs(q/r.q-1)<=.35;
+function rbIsMM(r){if(r.type!=='uptick'&&r.type!=='mover')return false;const st=rbBk[r.ex+'|'+r.s],now=Date.now(),os=r.side==='BUY'?'SELL':'BUY';
  // аптик: маркетмейкер — это та же заявка, которую переставляют и с другой стороны, или строка его лесенки. Прежние признаки (похожая ±7% заявка среди 20 строк напротив, ±35% по кандидатам, любая лесенка на монете за 2 минуты) срабатывали почти всегда
  if(r.type==='uptick'){if(!st)return false;const t=st.mq&&st.mq.get(r.side+r.q);return now-(t||0)<120000||(r.mmv||0)>=2||!!st.up&&upTwin(st.up,r.side,r.q,now)}
- if(st&&st.mmT&&now-st.mmT<120000)return true;
- // такая же заявка (±7% по объёму) стоит и с другой стороны стакана — это маркетмейкер, а не робот
- if(st){const O=r.side==='BUY'?st.A:st.B;if(O&&O.slice(0,20).some(x=>Math.abs(x[1]/r.q-1)<=.07)){st.mmT=now;return true}}
- if(st){if(st.up)for(const a of st.up.q.values())for(const u of a)if(u.side===os&&u.n>=1&&now-u.t<60000&&near(u.q))return true;for(const k in st.mv){const m=st.mv[k];if(k.startsWith(os)&&near(+k.slice(os.length))&&m.n>=1&&now-m.t<60000)return true}}
- for(const y of RB.values())if(y.ex===r.ex&&y.s===r.s&&y.side===os&&(y.type==='uptick'||y.type==='mover')&&near(y.q)&&now-y.last<60000)return true;return false}
-function rbHit(r){if((r.type==='uptick'||r.type==='mover')&&rbIsMM(r)){for(const [k,y] of RB)if(y.ex===r.ex&&y.s===r.s&&(y.type==='uptick'||y.type==='mover')&&Math.abs(y.q/r.q-1)<=(r.type==='uptick'?.03:.35))RB.delete(k);r=Object.assign({},r,{type:'mm',side:'BUY',key:'mm'+(+(+r.q).toPrecision(2))})}
+ // переставляшка: строка лесенки или та же заявка (±3%), которую переставляют и с другой стороны. Однажды увидели пару — помним 10 минут.
+ // Раньше хватало похожей (±7%) заявки среди 20 строк напротив или любой лесенки на монете за 2 минуты — так отсеивались почти все. 20–25 минут стаканов Binance, Bybit, Bitget и Gate, 40 монет:
+ // в списке было 24 робота, а на перемешанных размерах — 19–21, то есть почти все случайные. С этой проверкой и от 8 перестановок — 8 против 1–2. Правило подбирали на этих же записях, поэтому проверили на новой (30.12, Gate и Bitget, 12 минут, 40 монет, 22 из них новые): было 12 против 6–12, стало 13 против 2–3
+ if(!st)return false;const m=st.mv[r.side+r.q],O=os==='BUY'?st.B:st.A,tw=x=>Math.abs(x/r.q-1)<=.03;if(m&&now-(m.mm||0)<6e5)return true;
+ if(now-(st.mq&&st.mq.get(r.side+r.q)||0)<120000||!!O&&O.some(x=>x[1]===r.q)||!!st.up&&upTwin(st.up,r.side,r.q,now)||Object.keys(st.mv).some(k=>k.startsWith(os)&&now-st.mv[k].t<120000&&tw(+k.slice(os.length)))){if(m)m.mm=now;return true}return false}
+function rbHit(r){if((r.type==='uptick'||r.type==='mover')&&rbIsMM(r)){for(const [k,y] of RB)if(y.ex===r.ex&&y.s===r.s&&(y.type==='uptick'||y.type==='mover')&&Math.abs(y.q/r.q-1)<=.03)RB.delete(k);r=Object.assign({},r,{type:'mm',side:'BUY',key:'mm'+(+(+r.q).toPrecision(2))})}
  if(!cfg.rbT.includes(r.type)||rbMuted(r.s,r.q)||rbHv().has(r.s))return;const id=[r.ex,r.s,r.type,r.side,r.key!=null?r.key:+(+r.q).toPrecision(6)].join('|'),now=Date.now();let x=RB.get(id);const H=r.hist;delete r.hist;
  if(x){Object.assign(x,r,{last:now});if(H){const lt=x.tr.length?x.tr[x.tr.length-1].t:0;H.filter(e=>e.t>lt).forEach(e=>{x.tr.push(e);x.vol+=e.u});if(x.tr.length>200)x.tr.splice(0,x.tr.length-200)}else if(x.type==='ice')x.vol=x.usd}
  else{x=Object.assign({id,first:now,last:now,p0:D[r.s]&&D[r.s].p?D[r.s].p:r.p,tr:H?H.slice():[],al:0},r);x.vol=H?H.reduce((a,e)=>a+e.u,0):x.type==='ice'?x.usd:0;if(H&&H.length)x.first=Math.min(now,H[0].t);RB.set(id,x);rbsAdd(x);if(cfg.rbView&&!rbRaf)rbRaf=requestAnimationFrame(()=>{rbRaf=0;rbRender()})}
@@ -248,9 +248,10 @@ function rbPz(x){const a=[],t=x.tr||[];for(let i=Math.max(1,t.length-60);i<t.len
 function rbAvg(x){const a=x.pz||rbPz(x);return a.length?a.reduce((q,w)=>q+w,0)/a.length:Math.max(0,x.last-x.first)/Math.max(1,(x.n||2)-1)}
 function rbWait(x){const a=rbAvg(x),m=cfg.rbStopMn==null?60:+cfg.rbStopMn;return m?Math.max(m*1e3,a*1.5):Math.max(1e3,a)}
 // связь с лентой биржи: нет связи — тишина ничего не значит, после переподключения отсчёт начинается заново
-function rbLink(ex){const k=String(ex).split('.')[0],n=rbIsSp(ex)?'s'+k:({bin:'bint',ast:'astt'})[k]||k,w=rbWs[n];return w&&w.readyState===1?w._op||1:0}
-function rbStopTick(){if(!cfg.rbStopAl)return;const now=Date.now();RB.forEach(x=>{if(x.al!==1||x.stopped||!rbwAl(x))return;const up=rbLink(x.ex);if(!up||!rbSyms.includes(x.s))return;const la=Math.max(x.last,x.sa||0),w=rbWait(x);if(now-Math.max(la,up)<=w)return;x.stopped=1;
- const a=rbAvg(x)/1e3,v=x.side==='BUY'?'покупал':'продавал',sec=z=>z<10?z.toFixed(1):Math.round(z),t=`🤖 Робот остановился: ${rbTn(x)} ${x.s.replace('USDT','')} · ${rbExN(x.ex)} · набрал $${fm(x.vol||x.usd)} за ${rbDur(la-x.first)}${x.type==='buyer'||x.type==='seller'||x.type==='clock'?x.flow?` · тишина ${rbDur(now-la)}`:` · ${v} в среднем раз в ${sec(a)} с, молчит ${rbDur(now-la)}`:''}`;toast(t,x.s,12000);arch('rb',x.s,t);if(cfg.rbTg)tgSend(t,0,null,'rb')})}
+// у Binance и Aster сделки и стакан идут разными соединениями: аптика и переставляшку видно только по стакану
+function rbLink(ex,ty){const k=String(ex).split('.')[0],n=rbIsSp(ex)?'s'+k:(ty==='uptick'||ty==='mover'?{bin:'bind',ast:'astd'}:{bin:'bint',ast:'astt'})[k]||k,w=rbWs[n];return w&&w.readyState===1?w._op||1:0}
+function rbStopTick(){if(!cfg.rbStopAl)return;const now=Date.now();RB.forEach(x=>{if(x.al!==1||x.stopped||!rbwAl(x))return;const up=rbLink(x.ex,x.type);if(!up||!rbSyms.includes(x.s))return;const la=Math.max(x.last,x.sa||0),w=rbWait(x);if(now-Math.max(la,up)<=w)return;x.stopped=1;
+ const a=rbAvg(x)/1e3,v=x.side==='BUY'?'покупал':'продавал',sec=z=>z<10?z.toFixed(1):Math.round(z),t=`🤖 Робот остановился: ${rbTn(x)} ${x.s.replace('USDT','')} · ${rbExN(x.ex)} · ${x.type==='uptick'||x.type==='mover'?`заявка $${fm(x.usd)}${x.fill?', налили $'+fm(x.fill):''}, работал`:`набрал $${fm(x.vol||x.usd)} за`} ${rbDur(la-x.first)}${x.type==='buyer'||x.type==='seller'||x.type==='clock'?x.flow?` · тишина ${rbDur(now-la)}`:` · ${v} в среднем раз в ${sec(a)} с, молчит ${rbDur(now-la)}`:''}`;toast(t,x.s,12000);arch('rb',x.s,t);if(cfg.rbTg)tgSend(t,0,null,'rb')})}
 setInterval(()=>{try{rbStopTick()}catch(e){erq(e)}},2000);
 const rbDur=ms=>{const s=Math.round(ms/1000);return s<60?s+' с':s<3600?Math.floor(s/60)+' мин':Math.floor(s/3600)+' ч '+Math.floor(s%3600/60)+' мин'};
 const rbPm=s=>{try{const o=PM[s];if(o&&(o.st==='run'||o.st==='sq'))return 3;if(o&&o.st==='acc')return 2;if(PMS[s]&&D[s]&&D[s].p>PMS[s].p)return 1}catch(e){erq(e)}return 0},rbPmB=s=>{const v=rbPm(s);return v>=3?' <span class="rbpm" title="Монета пампится">🚀</span>':v===2?' <span class="rbpm" title="В монете набирают позицию">🧲</span>':v===1?' <span class="rbpm" title="Был памп — монета выше старта">↗</span>':''};
