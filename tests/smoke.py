@@ -609,6 +609,7 @@ CASES = [
         const b={key:'sp2',s:'ETHUSDT',side:-1,p:d.p*1.003,u0:2e6,usd:2e6,k:30,t0:now-2e3,seen:now,st:'stand',al:{},dist:.3,pv:2,eat:0};anAl(b,'near',d);
         const c={key:'sp3',s:'ETHUSDT',side:1,p:d.p*.997,u0:2e6,usd:2e6,k:30,t0:now-2e3,seen:now,st:'stand',al:{},dist:.3,pv:2,eat:0};anAl(c,'near',d);await new Promise(r=>setTimeout(r,60));anTgD=6000;window.tgSend=tg0;
         const near=sent.filter(h=>/подходит/.test(h));return (near.length===2&&/уже снимали/.test(near[0])&&!/уже снимали/.test(near[1]))||JSON.stringify(sent.map(h=>h.slice(0,90)))})()"""),
+    ('Алерт на графике: линию и ценник тянут мышью, карточку можно переставить', lambda pg: mouse_alert(pg)),
     ('Линейка: зажатое колёсико, Shift + левая и кнопка слева — на графике, в ОИ, арбитраже, у роботов и в сделке призрака', lambda pg: mouse_ruler(pg)),
     ('Версия сайта совпадает с первой записью «Что нового»', """NEWS[0].v===APPV||('APPV '+APPV+' ≠ NEWS '+NEWS[0].v)"""),
     ('Киты: позиции со вчера — не новость, кит вне топа забывается, сбой ответа ничего не закрывает', """(async()=>{const e=[],sent=[],tg0=window.tgSend,j0=window.jx,wl0=OC.wl,pos0=OC.pos,ev0=OC.ev,wm=cfg.whMin,a='0xtestwhale0000000000000000000000000000beef',d=D.BTCUSDT,ls=localStorage.getItem('onch');window.tgSend=t=>{sent.push(t);return Promise.resolve(true)};
@@ -1599,6 +1600,66 @@ async def drag_wheel(pg):
         return True if ok else f'кадров {d[0]}, мимо {d[1]}, худшее {d[2]:.0f}px; свеча под курсором {l0}→{l1}, после отпускания {l2}→{l3}; сами {own}, вернули {back}; рисований за 20 кадров {loops}'
     except Exception as e:
         return str(e).split('\n')[0]
+
+
+async def mouse_alert(pg):
+    """Настоящая мышь. Линия ценового алерта едет за курсором, график под ней стоит; Esc возвращает, Ctrl+Z отменяет; пока держим, по старой цене не срабатывает. Карточка алерта переезжает и не открывает монету."""
+    bad = []
+    try:
+        await pg.evaluate("""(async()=>{setView('chart');document.querySelectorAll('#news').forEach(e=>e.remove());$('ctoasts').innerHTML='';$('toasts').innerHTML='';window._ma={al:cfg.al,st:cfg.alSt,at:cfg.ctAt,s:sel,to:cfg.aToast,sn:cfg.aSnd,tg:cfg.tgAl,sy:cfg.aSys,on:cfg.alOn,p:D[sel].p,A:ARC.slice()};delete cfg.ctAt;cfg.aToast=cfg.aSnd=cfg.tgAl=cfg.aSys=cfg.alOn=false;cfg.alSt='min';alevDraw();
+            setTool(null);chart.timeScale().resetTimeScale();chart.priceScale('right').applyOptions({autoScale:true});await new Promise(r=>setTimeout(r,250));const H=$('chart').clientHeight,L=cs.coordinateToPrice(H*.3);cfg.al=[{s:sel,p:+L.toFixed(dp(L)),dir:'up'}];lines()})()""")
+        await pg.wait_for_timeout(150)
+        b = await pg.evaluate("(()=>{const r=$('chart').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()"); X = b[0] + b[2] * .45
+        yy = lambda: pg.evaluate("$('chart').getBoundingClientRect().top+cs.priceToCoordinate((ALD&&ALD.mv?ALD:cfg.al.find(a=>a.s===sel)).p)")
+        pr = lambda: pg.evaluate("(cfg.al.find(a=>a.s===sel)||{}).p")
+        rng = lambda: pg.evaluate("(()=>{const r=chart.timeScale().getVisibleLogicalRange();return Math.round((r.from-cs.data().length)*10)/10})()")
+
+        async def pull(x, dy, drop=True):
+            y = await yy(); await pg.mouse.move(x, y - 30); await pg.mouse.move(x, y); await pg.wait_for_timeout(40)
+            if not await pg.evaluate("$('chart').classList.contains('alh')"): bad.append('курсор над алертом не меняется')
+            await pg.mouse.down()
+            for i in range(1, 7): await pg.mouse.move(x + i * 6, y + dy * i / 6)
+            await pg.wait_for_timeout(60); z = await yy()
+            if abs(z - y - dy) > 2: bad.append(f'линия не у курсора: {z - y:.0f} вместо {dy}')
+            if drop: await pg.mouse.up(); await pg.wait_for_timeout(60)
+        p0, r0 = await pr(), await rng(); await pull(X, 60); p1 = await pr()
+        if not p1 < p0: bad.append(f'цена не изменилась {p0} → {p1}')
+        if await rng() != r0: bad.append('график уехал вместе с алертом')
+        if await pg.evaluate("alPL.size!==1||cfg.al.length!==1||cfg.al[0].dir!==(cfg.al[0].p>D[sel].p?'up':'dn')||!JSON.parse(localStorage.cfg).al.some(a=>a.p===cfg.al[0].p)"): bad.append('сторона или сохранение')
+        await pg.keyboard.press('Control+z'); await pg.wait_for_timeout(60)
+        if await pr() != p0: bad.append('Ctrl+Z не вернул')
+        await pull(b[0] + b[2] - 25, 40)
+        if not await pr() < p0: bad.append('за ценник на шкале не тянется')
+        p2 = await pr(); await pull(X, -50, False); await pg.keyboard.press('Escape'); await pg.mouse.up(); await pg.wait_for_timeout(60)
+        if await pr() != p2 or await pg.evaluate("!!ALD||document.body.classList.contains('aldr')"): bad.append('Esc не вернул на место')
+        # держим алерт, а цена проходит старый уровень: молчим; поставили выше — алерт жив
+        await pg.evaluate("(()=>{const a=cfg.al[0],d=D[sel];a.p=+cs.coordinateToPrice($('chart').clientHeight*.4).toFixed(dp(d.p));a.dir='up';lines()})()"); await pull(X, -60, False)
+        await pg.evaluate("(()=>{const a=ALD.a;chkAl({s:sel,p:a.p*1.0001,ch:0,vol:1},a.p*.9999)})()"); n = await pg.evaluate("cfg.al.length"); await pg.mouse.up(); await pg.wait_for_timeout(60)
+        if n != 1 or await pg.evaluate("cfg.al.length") != 1: bad.append('сработал, пока его держали')
+        # мимо линии — обычный график
+        y = await yy(); await pg.mouse.move(X, y + 40); await pg.mouse.down()
+        for i in range(1, 7): await pg.mouse.move(X + i * 10, y + 40)
+        await pg.wait_for_timeout(120); r1 = await rng(); await pg.mouse.up()
+        if r1 == r0: bad.append('график перестал двигаться мимо линии')
+        # карточка алерта
+        await pg.evaluate("$('toasts').innerHTML='';window._ms=sel;toast('🔔 ETH достиг 1',Object.keys(D).find(s=>s!==sel),20000)"); await pg.wait_for_timeout(400)
+        box = lambda: pg.evaluate("(()=>{const e=document.querySelector('#ctoasts .ct');if(!e)return null;const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()")
+        c = await box(); cx, cy = c[0] + 30, c[1] + 20; await pg.mouse.move(cx, cy); await pg.mouse.down()
+        for i in range(1, 8): await pg.mouse.move(cx - i * 20, cy + i * 60)
+        await pg.mouse.up(); await pg.wait_for_timeout(120); d = await box()
+        if not d: bad.append('карточка закрылась от перетаскивания')
+        elif abs(d[0] - c[0] + 140) > 3 or abs(d[1] - c[1] - 420) > 3: bad.append(f'карточка не там: {d[0] - c[0]:.0f}, {d[1] - c[1]:.0f}')
+        if await pg.evaluate("sel!==_ms"): bad.append('перетаскивание открыло монету')
+        await pg.evaluate("$('ctoasts').innerHTML='';toast('🔔 ETH достиг 2',Object.keys(D).find(s=>s!==sel),20000)"); await pg.wait_for_timeout(400); e = await box()
+        if not d or abs(e[0] + e[2] / 2 - d[0] - d[2] / 2) > 3 or e[1] + e[3] > await pg.evaluate("innerHeight"): bad.append('новая карточка не на новом месте')
+        await pg.mouse.move(e[0] + 30, e[1] + 20); await pg.mouse.down(); await pg.mouse.move(e[0] + 90, e[1] - 200); await pg.mouse.move(e[0] + 30 + 140, e[1] + 20 - (e[1] - c[1])); await pg.mouse.up(); await pg.wait_for_timeout(120); f = await box()
+        if await pg.evaluate("!!cfg.ctAt") or not f or abs(f[1] - c[1]) > 3: bad.append('не вернулась на обычное место')
+        return True if not bad else '; '.join(bad)
+    except Exception as e:
+        return ('; '.join(bad) + ' ' + str(e).split('\n')[0]).strip()
+    finally:
+        await pg.mouse.move(5, 5)
+        await pg.evaluate("(()=>{if(!window._ma)return;const o=_ma;cfg.al=o.al;cfg.alSt=o.st;if(o.st===undefined)delete cfg.alSt;if(o.at)cfg.ctAt=o.at;else delete cfg.ctAt;cfg.aToast=o.to;cfg.aSnd=o.sn;cfg.tgAl=o.tg;cfg.aSys=o.sy;cfg.alOn=o.on;ARC=o.A;DRU.length=0;$('ctoasts').innerHTML='';$('toasts').innerHTML='';ctPlace();if(sel!==o.s)pick(o.s);chart.timeScale().resetTimeScale();save();lines();alevDraw();delete window._ma})()")
 
 
 async def mouse_ruler(pg):
